@@ -1,0 +1,47 @@
+<title>Jogo de comidinha</title>
+<meta name="claude:search" content="Jogo de restaurante em 3D para criança pequena, jogável por toque no tablet. Uma chef anota pedidos na mesa, corta, frita e cozinha no ponto certo, monta o prato e entrega; o cliente mostra um certinho ou um X. Também: jogo de cozinha, cooking game, restaurante infantil.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light;padding:0!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#FFE3CF;color:#33263A;font:700 18px/1.2 "Baloo 2","Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.bub{position:absolute;left:0;top:0;background:#fff;border-radius:28px;padding:8px 14px;display:flex;gap:8px;align-items:center;transform-origin:0 100%;box-shadow:0 6px 0 #0001;will-change:transform}
+.bub::after{content:"";position:absolute;left:14px;bottom:-13px;border:solid transparent;border-width:14px 20px 0 0;border-top-color:#fff}
+.bub img{width:clamp(56px,11vmin,104px);height:auto;aspect-ratio:1;display:block}
+.bub.l{transform-origin:100% 100%}.bub.l::after{left:auto;right:14px;border-width:14px 0 0 20px}
+.bub img,#tk img{background:#DDF1EB;border-radius:22%}
+.bub.big img{width:clamp(76px,17vmin,150px)}
+.bub i{font-style:normal;color:#EE4B43;font-weight:800;font-size:clamp(34px,7vmin,60px);line-height:1;padding:0 8px}
+.pop{animation:pop .4s cubic-bezier(.3,1.7,.5,1) backwards}
+@keyframes pop{from{transform:scale(0)}}
+#tk{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));background:#fff;border-radius:22px;padding:8px 12px;display:flex;gap:6px;box-shadow:0 6px 0 #0001;border-top:10px solid #FFCF45}
+#tk img{width:clamp(48px,10vmin,88px);aspect-ratio:1;display:block}
+#rt{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center}
+#hearts{display:flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:6px 16px 6px 12px;font-size:26px;box-shadow:0 6px 0 #0001}
+button{font:inherit;color:inherit;border:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+button:focus-visible{outline:4px solid #3F5488;outline-offset:3px}
+#snd{width:56px;height:56px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 6px 0 #0001}
+#hand{position:absolute;left:0;top:0;width:clamp(64px,13vmin,110px);will-change:transform;filter:drop-shadow(0 5px 0 #0002)}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding-bottom:max(6vh,env(safe-area-inset-bottom,0px));pointer-events:auto}
+#start h1{margin:0;font-size:clamp(34px,8vmin,76px);font-weight:800;line-height:1;color:#fff;-webkit-text-stroke:.24em #EE4B43;paint-order:stroke fill;text-align:center;padding:0 16px}
+#go{width:clamp(104px,22vmin,170px);aspect-ratio:1;border-radius:50%;background:#4FB36B;box-shadow:0 10px 0 #35874d;display:grid;place-items:center}
+#go:active{transform:translateY(6px);box-shadow:0 4px 0 #35874d}
+#go svg{width:56%;margin-left:8%}
+#iris{position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;border-radius:50%;background:#FF7A66;transform:scale(0);transition:transform .45s ease-in}
+#iris.on{transform:scale(1)}
+#err{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#FFE3CF}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+<canvas id="c"></canvas>
+<div id="ui">
+ <div id="bubs"></div>
+ <div id="tk" hidden></div>
+ <div id="rt"><div id="hearts" hidden><svg width="30" height="28" viewBox="0 0 30 28" aria-hidden="true"><path d="M15 27C5 19 1 14 1 8.500 1 4 4.500 1 8.300 1 11 1 13.600 2.500 15 5c1.400-2.500 4-4 6.700-4C25.500 1 29 4 29 8.500 29 14 25 19 15 27z" fill="#EE4B43"/></svg><span id="n">0</span></div>
+ <button id="snd" aria-label="Ligar ou desligar o som"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#33263A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11v8h5l7 6V5l-7 6z" fill="#33263A"/><path id="on" d="M21 10c2.500 3 2.500 7 0 10M25 6c4.500 5 4.500 13 0 18"/><path id="off" d="M21 12l6 6m0-6l-6 6" hidden/></svg></button></div>
+ <svg id="hand" hidden viewBox="0 0 64 76" aria-hidden="true"><circle id="tapc" cx="20" cy="12" r="10" fill="none" stroke="#FFCF45" stroke-width="4"/><path d="M14 13a6 6 0 0 1 12 0v22l3-1a5 5 0 0 1 8 1 5 5 0 0 1 8 2 5 5 0 0 1 9 4v14c0 12-7 19-18 19-10 0-14-4-18-11L6 47c-3-5 3-9 7-5l1 2z" fill="#FFCFAA" stroke="#33263A" stroke-width="3" stroke-linejoin="round"/></svg>
+ <div id="start"><h1>Jogo de comidinha</h1><button id="go" aria-label="Jogar"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 6l25 14L9 34z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg></button></div>
+ <div id="iris"></div>
+</div>
+<script>
