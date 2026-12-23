@@ -18,8 +18,17 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f3dcb8;color:#4a3328;
 #tk{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));border-radius:20px;padding:9px 12px 10px;display:flex;gap:8px;border-top:9px solid #e58b34}
 #tk img{width:clamp(52px,11vmin,96px)}
 #rt{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center}
-#hearts{display:flex;align-items:center;gap:8px;border-radius:99px;padding:8px 18px 8px 14px;font-size:28px;line-height:1}
-#hearts,#snd,#casa{background:#fffaf1;box-shadow:0 2px 3px #4a332826,0 8px 18px #4a332830}
+/* marcador do dia: o sol anda um passo por cliente; por onde passou fica o coração; no fim, a lua */
+#day{--p:clamp(28px,5.4vmin,42px);position:relative;display:flex;align-items:center;height:58px;border-radius:99px;padding:0 10px;transition:background .8s .3s}
+#day>span{width:var(--p);height:var(--p);flex:none;display:grid;place-items:center}#day svg{display:block;width:100%}
+.passo::before{content:"";width:22%;aspect-ratio:1;border-radius:50%;background:#e3cba6;grid-area:1/1}.passo:not(:empty)::before{opacity:0}
+#day .passo svg{grid-area:1/1;width:74%;animation:pop .4s .35s cubic-bezier(.3,1.7,.5,1) backwards}
+#day .passo svg:nth-child(2){width:46%;translate:62% 46%;filter:drop-shadow(0 0 1.500px #fffaf1) drop-shadow(0 0 1.500px #fffaf1)}
+#day .lua svg{width:80%;fill:#ecdcc0;stroke:#dcc7a4;transition:fill .5s .4s,stroke .5s .4s}
+.sol{position:absolute;left:10px;top:50%;margin-top:calc(var(--p)*-.5);transform:translateX(calc(var(--g)*var(--p)));transition:transform .7s cubic-bezier(.4,1.4,.6,1),opacity .4s .5s}
+#day .sol svg{width:116%;margin:-8%}.sol.pula svg{animation:pula .6s}@keyframes pula{40%{transform:translateY(-22%) rotate(45deg) scale(1.2)}}
+#day.noite{background:#5a5396}.noite .sol{opacity:0}#day.noite .lua svg{fill:#ffdf7e;stroke:#ffc93c}
+#day,#snd,#casa{background:#fffaf1;box-shadow:0 2px 3px #4a332826,0 8px 18px #4a332830}
 button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
 button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 #snd,#casa{width:58px;height:58px;border-radius:50%;display:grid;place-items:center}
@@ -45,40 +54,10 @@ button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 #cards button:disabled{opacity:0;animation:none}
 #cards button:active{transform:translateY(4px) scale(.96)}
 #cards img{display:block;width:100%;aspect-ratio:1;border-radius:20%;background:radial-gradient(circle at 50% 40%,#fdf2d8,#f6deb0);pointer-events:none}
-/* casinhas dos restaurantes: telhado e a foto de dentro; fechada = cinza, colorindo de baixo para cima */
-#rooms{position:absolute;z-index:1;left:max(18px,env(safe-area-inset-left,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:clamp(8px,1.4vw,18px)}
-.casinha{background:none;--w:clamp(58px,min(9.2vw,15.5vh),132px);--r:#e58560;position:relative;display:block;width:var(--w);flex:none;filter:drop-shadow(0 3px 5px #4a332845)}
-.casinha[data-room=praia]{--r:#2aa7d6}.casinha[data-room=fazenda]{--r:#cf4433}.casinha[data-room=neve]{--r:#3d5f9e}
-.telhado{display:block;height:calc(var(--w)*.34);background:var(--r);clip-path:polygon(50% 0,100% 82%,100% 100%,0 100%,0 82%)}
-.sala{position:relative;display:block;width:88%;aspect-ratio:1;margin:0 auto;border:calc(var(--w)*.055) solid #fffaf1;border-top:0;border-radius:0 0 18% 18%;overflow:hidden;background:#fffaf1}
-.sala img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.cinza{filter:grayscale(1) brightness(1.12) contrast(.7)}
-.cor{clip-path:inset(calc((1 - var(--k))*100%) 0 0 0);transition:clip-path .9s ease-out}
-.casinha.fechada .telhado{background:#b3aba3}
-.casinha.aqui{transform:scale(1.13);margin:0 calc(var(--w)*.07)}.casinha.aqui .sala{border-color:#ffc93c}
-.casinha:active{transform:scale(.95)}
-.cadeado{position:absolute;left:50%;top:62%;width:42%;transform:translate(-50%,-50%);overflow:visible}
-.casinha.nega{animation:nega .45s}
-.casinha.nova{animation:nova .7s infinite alternate ease-in-out}
-@keyframes nega{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
-@keyframes nova{to{transform:scale(1.14)}}
-#prox{--w:46px;filter:none;margin:-10px -8px -8px 4px}#prox .telhado{background:var(--r)}
-#hearts.ganhou{animation:ganhou .6s}@keyframes ganhou{40%{transform:scale(1.22)}}
-#abriu{position:absolute;inset:0;display:grid;place-items:center;background:#4a332899;pointer-events:auto;animation:surge .3s}
-@keyframes surge{from{opacity:0}}
-#abriu .casinha{--w:min(56vw,52vh);animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards;transition:transform .2s}
-#abriu .cadeado{animation:nega .45s .55s;transition:opacity .4s .25s,translate .6s .15s ease-in}
-#abriu .arco{transition:transform .25s;transform-origin:29px 22px}
-#abriu .soltou .arco{transform:rotate(38deg)}#abriu .soltou .cadeado{opacity:0;translate:0 60%}
-#abriu .pronta{animation:nova .7s infinite alternate ease-in-out}
-#abriu .raios{position:absolute;left:50%;top:55%;width:230%;aspect-ratio:1;transform:translate(-50%,-50%) scale(0);border-radius:50%;background:repeating-conic-gradient(#ffe08a 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(#000 20%,transparent 68%);mask:radial-gradient(#000 20%,transparent 68%);transition:transform .7s cubic-bezier(.3,1.5,.5,1)}
-#abriu .soltou .raios{transform:translate(-50%,-50%) scale(1);animation:gira 14s linear infinite .7s}
-@keyframes gira{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
-@media(orientation:portrait){#rooms{left:0;right:0;justify-content:center;top:max(88px,env(safe-area-inset-top,0px))}#rooms .casinha{--w:clamp(58px,17vw,150px)}}
 #iris{position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;border-radius:50%;background:#3fa892;transform:scale(0);transition:transform .45s ease-in}
 #iris.on{transform:scale(1)}
 #load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#f3dcb8;transition:opacity .5s}
 #load.fim{opacity:0}
 #load svg{width:clamp(120px,26vmin,220px);animation:panela .7s infinite alternate ease-in-out;will-change:transform}
 @keyframes panela{from{transform:translateY(5px) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
-@media(prefers-reduced-motion:reduce){.pop,.gauge.now>div,.casinha,.raios{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.pop,.gauge.now>div,.passo svg,.sol svg{animation:none!important}}

@@ -34,6 +34,11 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 
 Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica (`CFG.risco`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
 
+### Rua, expediente e progresso
+- A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) é a tela inicial e o fim do expediente. O Igor adorou os prédios.
+- Metas somadas em `CFG.metas`; um expediente dá 4 corações, mais um por sobremesa. O progresso fica no aparelho (`src/game/progress.ts`): corações, restaurantes abertos e o ponto do dia.
+- Testes, sem gravar nada: `?admin-coracoes=14` (o último restaurante alcançado espera o toque para abrir), `?admin-restaurante=praia` (tudo aberto), `?admin-expediente=1` (o dia acaba depois de um cliente).
+
 ### Próximas receitas (ideias do Igor)
 - **Confeitaria**: o bolo já existe como sobremesa; falta misturar a massa e ter mais receitas. Pode ser um quarto botão na tela de início.
 

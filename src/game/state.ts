@@ -1,6 +1,6 @@
 import type { FoodId } from '../models/types';
 
-export type Mode = 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'stir' | 'bell';
+export type Mode = 'street' | 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'stir' | 'bell';
 /** O que ela escolhe na tela inicial. */
 export type Menu = 'meal' | 'pizza' | 'snack';
 /** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`, passando por `via`. `rot` gira a mão (graus); `turn` = raio do círculo em volta de `a` (mexer). `k` = o que está ensinando. */
@@ -10,7 +10,7 @@ export interface Handler { down?(x: number, y: number): void; move?(x: number, y
 
 /** Estado que o jogo todo enxerga. */
 export const S = {
-  mode: 'title' as Mode, menu: 'meal' as Menu, hint: null as (() => Hint) | null, idle: 0, down: false, served: 0,
+  mode: 'busy' as Mode, menu: 'meal' as Menu, hint: null as (() => Hint) | null, idle: 0, down: false, served: 0,
   /** segundos desde o último toque, de verdade (`idle` pode ser adiantado por hintNow) */
   still: 0,
   /** quantas vezes ela já fez cada coisa sozinha */

@@ -43,6 +43,8 @@ export const sfx = {
   yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { note(f, .28, .25, 'triangle', i * .11); note(f * 2, .2, .08, 'sine', i * .11); }),
   sad: () => [392, 370, 349, 311].forEach((f, i) => note(f, i === 3 ? .8 : .24, .3, 'triangle', i * .24, i === 3 ? 250 : f * .97)),
   munch: () => { for (let i = 0; i < 4; i++) noise(.09, .35, 1100 + i * 90, 1.5, i * .28); }, burn: () => { note(300, .3, .15, 'sawtooth', 0, 180); noise(.8, .25, 4200, .6); },
+  /** cadeado soltando */ unlock: () => { noise(.05, .4, 3400, 2); note(1900, .12, .22, 'triangle', .02, 2500); noise(.05, .35, 2400, 2, .16); note(1200, .2, .2, 'triangle', .16); },
+  /** corrente caindo */ chain: () => { for (let i = 0; i < 9; i++) { note(2300 + Math.random() * 1500, .07, .07, 'triangle', i * .055); noise(.04, .13, 4200, 3, i * .055); } },
   whoosh: () => noise(.35, .2, 500, .7, 0, 1800), coin: () => { note(988, .1, .25, 'triangle'); note(1319, .35, .25, 'triangle', .08); },
 };
 const LOOPS = { fry: [.1, 5200, .5], boil: [.16, 420, 1.5], pour: [.2, 1150, 1.1] } as const;

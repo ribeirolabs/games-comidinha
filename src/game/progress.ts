@@ -1,52 +1,60 @@
-import { ROOM_IDS, ROOMS } from '../models/rooms';
+import { ROOM_IDS } from '../models/rooms';
 import type { RoomId } from '../models/rooms/types';
 import { clamp } from '../core/util';
-import { sfx } from './audio';
-import { $, cover } from './ui';
+import { CFG } from './config';
+import { $ } from './ui';
 
-/** Corações e restaurantes: cada cliente feliz dá um coração, que nunca se perde. Fica guardado no aparelho. */
-const KEY = 'comidinha-progresso', q = new URLSearchParams(location.search), admin = q.has('admin-coracoes') || q.has('admin-restaurante'); // nos testes, nada é gravado
-export const P = { hearts: 0, room: 'casa' as RoomId, /** restaurantes que ela já viu abrir */ seen: ['casa'] as RoomId[] };
-try { const d = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (d.hearts > 0) P.hearts = Math.floor(d.hearts); if (Array.isArray(d.seen)) P.seen = ROOM_IDS.filter(i => i === 'casa' || d.seen.includes(i)); if (ROOM_IDS.includes(d.room)) P.room = d.room; } catch { /* sem memória: começa do zero */ }
-if (q.has('admin-coracoes')) { P.hearts = Number(q.get('admin-coracoes')) || 0; P.room = 'casa'; P.seen = ROOM_IDS.filter(isOpen); } // ?admin-coracoes=3: começa com três
-if (q.has('admin-restaurante')) { P.hearts = Math.max(P.hearts, 99); P.seen = [...ROOM_IDS]; const r = q.get('admin-restaurante') as RoomId; P.room = ROOM_IDS.includes(r) ? r : 'casa'; } // ?admin-restaurante=praia: tudo aberto, começando nele
-if (!isOpen(P.room)) P.room = 'casa';
-const save = () => { if (!admin) try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* sem memória */ } };
-
-function isOpen(id: RoomId) { return P.hearts >= ROOMS[id].hearts; }
-const next = () => ROOM_IDS.find(i => !isOpen(i));
-/** Quanto falta para abrir, de 0 a 1: conta a partir do restaurante anterior. */
-function filled(id: RoomId) { const i = ROOM_IDS.indexOf(id), a = i ? ROOMS[ROOM_IDS[i - 1]].hearts : 0, b = ROOMS[id].hearts; return b > a ? clamp((P.hearts - a) / (b - a), 0, 1) : 1; }
-
-const LOCK = '<svg class="cadeado" viewBox="0 0 40 46" aria-hidden="true"><path class="arco" d="M11 22v-8a9 9 0 0 1 18 0v8" fill="none" stroke="#4a3328" stroke-width="5" stroke-linecap="round"/><rect x="4" y="20" width="32" height="24" rx="7" fill="#ffc93c" stroke="#4a3328" stroke-width="3.500"/><circle cx="20" cy="30" r="3.500" fill="#4a3328"/><path d="M20 31v6" stroke="#4a3328" stroke-width="3.500" stroke-linecap="round"/></svg>';
-/** Casinha com a figura do restaurante; fechado fica cinza e vai se colorindo de baixo para cima. */
-function house(id: RoomId, k: number) { const s = cover(`room:${id}`); return `<span class="telhado"></span><span class="sala"><img class="cinza" src="${s}" alt="" draggable="false"><img class="cor" src="${s}" alt="" draggable="false" style="--k:${k}"></span>`; }
-
-/** Fileira de casinhas da tela de início. */
-export function paintRooms(go: (id: RoomId) => void) {
-  $('rooms').replaceChildren(...ROOM_IDS.map(id => {
-    const b = document.createElement('button'), open = isOpen(id); b.dataset.room = id; b.className = `casinha ${open ? 'aberta' : 'fechada'}${id === P.room ? ' aqui' : ''}${open && !P.seen.includes(id) ? ' nova' : ''}`; b.setAttribute('aria-label', NAMES[id]);
-    b.innerHTML = house(id, open ? 1 : filled(id)) + (open ? '' : LOCK); b.onclick = () => { if (isOpen(id)) { if (id !== P.room) go(id); else sfx.tap(); return; } sfx.nope(); b.classList.remove('nega'); void b.offsetWidth; b.classList.add('nega'); };
-    return b;
-  }));
+/** Corações, restaurantes e expediente. Cada prato certo dá um coração, que nunca se perde. Fica guardado no aparelho. */
+const KEY = 'comidinha-progresso', q = new URLSearchParams(location.search), admin = ['coracoes', 'restaurante', 'expediente'].some(k => q.has('admin-' + k)); // nos testes, nada é gravado
+export const P = {
+  hearts: 0, room: 'casa' as RoomId,
+  /** restaurantes que ela já abriu */
+  seen: ['casa'] as RoomId[],
+  /** corações que já voaram até um prédio da rua */
+  shown: 0,
+  /** o expediente de hoje: um número por cliente atendido, com os corações que ele deu */
+  day: [] as number[],
+};
+const goal = (id: RoomId) => CFG.metas[id];
+const num = (v: unknown) => typeof v === 'number' && v > 0 ? Math.floor(v) : 0;
+try {
+  const d = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; P.hearts = num(d.hearts); P.shown = Math.min(P.hearts, 'shown' in d ? num(d.shown) : P.hearts); if (Array.isArray(d.day)) P.day = d.day.map(num);
+  if (Array.isArray(d.seen)) P.seen = ROOM_IDS.filter(i => i === 'casa' || d.seen.includes(i)); if (ROOM_IDS.includes(d.room)) P.room = d.room;
+} catch { /* sem memória: começa do zero */ }
+if (q.has('admin-coracoes')) { // ?admin-coracoes=14: começa com 14; o último restaurante alcançado espera ela abrir
+  P.hearts = P.shown = num(Number(q.get('admin-coracoes'))); P.day = []; P.room = 'casa'; const got = ROOM_IDS.filter(i => P.hearts >= goal(i)); P.seen = got.length > 1 ? got.slice(0, -1) : got;
 }
-const NAMES: Record<RoomId, string> = { casa: 'Casinha', praia: 'Praia', fazenda: 'Fazenda', neve: 'Chalé na neve', arvore: 'Casa na árvore', trem: 'Trem', castelo: 'Castelo', mar: 'Fundo do mar', espaco: 'Nave espacial' };
+if (q.has('admin-restaurante')) { P.hearts = P.shown = Math.max(P.hearts, goal(ROOM_IDS[ROOM_IDS.length - 1])); P.seen = [...ROOM_IDS]; const r = q.get('admin-restaurante') as RoomId; P.room = ROOM_IDS.includes(r) ? r : 'casa'; } // ?admin-restaurante=praia: tudo aberto, começando nele
+if (q.has('admin-expediente')) CFG.expediente = Math.max(1, num(Number(q.get('admin-expediente')))); // ?admin-expediente=1: o dia acaba depois de um cliente
+if (!P.seen.includes(P.room)) P.room = 'casa';
+if (P.day.length >= CFG.expediente) P.day = [];
+const save = () => { if (!admin) try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* sem memória: vale até fechar */ } };
 
-/** Coração no canto, com a figura do próximo restaurante enchendo ao lado. */
-export function paintHearts() {
-  $('hearts').hidden = !P.hearts; $('n').textContent = String(P.hearts); const n = next(), e = $('prox'); e.hidden = !n; if (!n) return;
-  if (e.dataset.room !== n) { e.dataset.room = n; e.innerHTML = house(n, 0); void e.offsetWidth; } e.querySelector<HTMLElement>('.cor')!.style.setProperty('--k', String(filled(n)));
-}
-export function addHeart() { P.hearts++; save(); paintHearts(); const e = $('hearts'); e.classList.remove('ganhou'); void e.offsetWidth; e.classList.add('ganhou'); }
-export function enterRoom(id: RoomId) { P.room = id; if (!P.seen.includes(id)) P.seen.push(id); save(); }
-/** Restaurante que acabou de abrir e ela ainda não viu. */
-export const fresh = () => ROOM_IDS.find(i => isOpen(i) && !P.seen.includes(i));
+export const isOpen = (id: RoomId) => P.seen.includes(id);
+/** Já tem corações para abrir e espera o toque dela. */
+export const ready = (id: RoomId) => !isOpen(id) && P.shown >= goal(id);
+/** Quanto do prédio está pintado com `n` corações: conta a partir do restaurante anterior. */
+export function filled(id: RoomId, n: number) { const i = ROOM_IDS.indexOf(id), a = i ? goal(ROOM_IDS[i - 1]) : 0, b = goal(id); return b > a ? clamp((n - a) / (b - a), 0, 1) : 1; }
+/** Para qual prédio vai o coração número `n`. */
+export const target = (n: number) => ROOM_IDS.find(i => goal(i) >= n);
+/** `first` = primeiro prato certo deste cliente; a sobremesa conta para o mesmo. */
+export function addHeart(first: boolean) { P.hearts++; if (first || !P.day.length) P.day.push(1); else P.day[P.day.length - 1]++; save(); }
+/** Os corações que ainda não voaram; a partir daqui contam como entregues. Devolve quantos já tinham voado. */
+export function deliverHearts() { const from = P.shown; P.shown = P.hearts; save(); return from; }
+export function openRoom(id: RoomId) { if (!isOpen(id)) P.seen.push(id); save(); }
+export function enterRoom(id: RoomId) { P.room = id; save(); }
+export const dayOver = () => P.day.length >= CFG.expediente;
+export function newDay() { P.day = []; save(); }
 
-/** A festa de abrir: a casinha aparece fechada, o cadeado solta e ela se colore. Termina quando a menina toca nela. */
-export function celebrate(id: RoomId) {
-  return new Promise<void>(done => {
-    const e = $('abriu'), b = document.createElement('button'); b.className = 'casinha'; b.dataset.room = id; b.setAttribute('aria-label', NAMES[id]); b.innerHTML = '<span class="raios"></span>' + house(id, 0) + LOCK; e.replaceChildren(b); e.hidden = false; sfx.pop();
-    let ok = false; setTimeout(() => { b.classList.add('soltou'); b.querySelector<HTMLElement>('.cor')!.style.setProperty('--k', '1'); sfx.yay(); }, 1100); setTimeout(() => { ok = true; b.classList.add('pronta'); }, 2100);
-    b.onclick = () => { if (!ok) return; ok = false; sfx.tap(); done(); };
-  });
+// ---- marcador do dia: o sol anda um passo por cliente e vira lua; atrás dele ficam os corações ----
+const HEART = '<svg viewBox="0 0 30 28"><path d="M15 27C5 19 1 14 1 8.500 1 4 4.500 1 8.300 1 11 1 13.600 2.500 15 5c1.400-2.500 4-4 6.700-4C25.500 1 29 4 29 8.500 29 14 25 19 15 27z" fill="#e8472f"/></svg>';
+const SUN = `<svg viewBox="0 0 44 44"><g stroke="#f5a524" stroke-width="4" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => `<path d="M22 6V3" transform="rotate(${i * 45} 22 22)"/>`).join('')}</g><circle cx="22" cy="22" r="12" fill="#ffc93c" stroke="#f5a524" stroke-width="2.500"/></svg>`;
+const MOON = '<svg viewBox="0 0 44 44"><path d="M28 5a17.500 17.500 0 1 0 11 24A14.500 14.500 0 0 1 28 5z" stroke-width="2.500" stroke-linejoin="round"/></svg>';
+/** Desenha o dia até agora: um coração por cliente que já foi embora, e o sol no próximo. */
+export function paintDay() {
+  const e = $('day'), n = CFG.expediente, gone = P.day.length; if (e.childElementCount !== n + 2) e.innerHTML = '<span class="passo"></span>'.repeat(n) + `<span class="lua">${MOON}</span><span class="sol">${SUN}</span>`;
+  for (let i = 0; i < n; i++) { const c = e.children[i], h = Math.min(2, P.day[i] ?? 0); if (c.childElementCount !== h) c.innerHTML = HEART.repeat(h); }
+  e.style.setProperty('--g', String(gone)); e.classList.toggle('noite', gone >= n); e.hidden = false;
 }
+/** O coração acabou de ser ganho: o sol pula. */
+export function cheerDay() { const s = $('day').querySelector<HTMLElement>('.sol'); if (!s) return; s.classList.remove('pula'); void s.offsetWidth; s.classList.add('pula'); }

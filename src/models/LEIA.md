@@ -119,3 +119,9 @@ Milk-shake:
 - `kit.ts`: `Build` (junta por material), `box`, `sheet`, `floorSheet`, `wood`, `disk`, `drape`, `plant`, `quad` + `lightMat` (mancha de sol).
 - Textura de restaurante novo: chave com `r-<id>-` (`roomKey`). Ela só carrega quando a menina entra lá.
 - Conferir: `R=praia node ferramentas/foto.mjs salon/gente saida.png` (também `salon/titulo`, `salon/emPe`, `salon/gentePerto`, `salon/bancada`).
+
+## street.ts (a rua onde ela escolhe o restaurante)
+- `makeStreet(): Street`; um prédio por restaurante, na ordem de `ROOM_IDS`, cada um montado por uma função com o nome do id (`BUILD`). Cabe em 3.7 de largura por uns 4 de altura, com a porta para +z; `FRONT` = z da corrente, `SMOKE` = boca da chaminé, `TONE` = tom claro antes da pintura
+- `setPaint(id, k)`: tinta de baixo para cima (0 nada, 1 quase até a ponta, 2 tudo), feita no shader. `setDusk(1)` = entardecer, com as janelas acesas (`M.glass()`)
+- Deitado, uma fileira; em pé, duas. `look(x, meia largura)` esconde o que está fora da tela
+- Conferir: `node ferramentas/foto.mjs street/dia saida.png`; também `tarde`, `emPe`, `emPeTarde` e um por prédio (`street/casa`)

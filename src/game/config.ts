@@ -1,8 +1,13 @@
+import type { RoomId } from '../models/rooms/types';
 import type { Menu } from './state';
 import { EXTRAS, FLAVORS, FROSTS, FRUITS, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
 
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
 export const CFG = {
+  /** clientes por expediente: depois deles o dia acaba e ela volta para a rua */
+  expediente: 4,
+  /** corações somados para abrir cada restaurante. Um expediente dá 4, mais um por sobremesa: uns 5 */
+  metas: { casa: 0, praia: 4, fazenda: 14, neve: 24, arvore: 35, trem: 47, castelo: 59, mar: 72, espaco: 85 } as Record<RoomId, number>,
   /** raw = até ficar no ponto; ok = quanto dura o ponto */
   ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 }, pasta: { raw: 7, ok: 8 }, bacon: { raw: 5, ok: 6 }, steak: { raw: 5, ok: 5.5 }, beans: { raw: 7, ok: 8 }, cake: { raw: 6, ok: 6.5 } } as Record<string, { raw: number; ok: number }>,
   /** depois do ponto, até queimar de vez */

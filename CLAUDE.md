@@ -12,13 +12,15 @@ O estado atual e as próximas etapas estão em `HANDOFF.md`.
 - **Só efeitos sonoros por enquanto.** Sem falas; os diálogos serão gerados depois. No protótipo, `say()` guarda o texto de cada fala no momento certo.
 
 ## Fluxo decidido
-Na tela de início ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou lanche. A casinha volta ao início.
+O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza para o lado: ela toca no restaurante e a chef anda até lá. Fechado = prédio num tom claro, ainda sem pintura, com corrente e cadeado de coração. Depois ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou lanche. A casinha no canto volta para a rua sem perder nada.
 1. Tocar no cliente (ou arrastar a chef até ele): a chef anda até a mesa e anota o pedido.
 2. O pedido aparece em desenhos.
 3. Tocar na cozinha: a chef vai até lá.
 4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão à carbonara: quebrar os três ovos na tigela (um arrasto só; quebram sozinhos em sequência), pôr queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza (a doce leva creme de chocolate e fruta, sem queijo): cortar o recheio, abrir a massa com o rolo, espalhar o molho, pôr queijo e recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
 5. Entregar ao cliente e esperar a reação: certinho ou X.
 6. Às vezes, depois do prato certo, o mesmo cliente fica e pede sobremesa: sorvete, bolo ou milk-shake, com o sabor e o enfeite do pedido. A primeira é sempre sorvete, a mais curta. Vale para os três modos.
+7. **Expediente:** acaba depois de 4 clientes (`CFG.expediente`). No canto, o sol anda um passo por cliente, deixa um coração e vira lua. Nunca se interrompe um pedido.
+8. **Fim do expediente:** a mesma rua, ao entardecer. Os corações do dia voam até o próximo prédio, que vai sendo pintado de baixo para cima. Com todos (`CFG.metas`), o cadeado balança e **é ela que toca para abrir**. Errar nunca tira coração.
 
 ## Mecânicas decididas
 - **Ponto da comida:** existe a hora certa de tirar. Comida queimada ou crua piora a avaliação do cliente.
