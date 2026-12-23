@@ -320,13 +320,21 @@ function squirtGeo(id: SauceId): Geo {
   const body = sheet(QN, QV, (u, v) => { const i = Math.round(u * QN), a = v * 2 * PI, r = QR * (1 + .1 * Math.sin(i * .5)); t.subVectors(pts[Math.min(QN, i + 1)], pts[Math.max(0, i - 1)]).normalize(); s.crossVectors(t, up).normalize(); n.crossVectors(s, t); const c = Math.cos(a) * r, y = Math.sin(a) * r; return [pts[i].x + s.x * c + n.x * y, pts[i].y + s.y * c + n.y * y, pts[i].z + s.z * c + n.z * y]; }, (u, v) => [u * 6, v]);
   const g = mergeGeometries([cap, body])!; g.userData.start = cap.index!.count; return g;
 }
-/** Risco de molho crescendo de -x para +x. */
-export function makeSquirt(id: SauceId): { obj: THREE.Group; setTime(k: number): void } {
-  const src = memo('snack:risco' + id, () => { const g = squirtGeo(id); g.userData.shared = true; g.computeBoundingSphere(); return g; }), g = new THREE.BufferGeometry(); // mesmos vértices, trecho desenhado próprio
-  for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere; g.userData.shared = true;
-  const m = sauceMat(id), line = mesh(g, m), tip = mesh(share('ponta', () => ball(QR * 1.06, 10, 6)), m), obj = group(line, tip), p: V3 = [0, 0, 0], start = src.userData.start as number;
-  const setTime = (k: number) => { k = clamp(k, 0, 1); obj.visible = k > 0; const n = Math.floor(k * QN + 1e-4); g.setDrawRange(0, start + n * QV * 6); squirtAt(k, id, p); tip.position.set(p[0], p[1], p[2]); };
-  setTime(0); return { obj, setTime };
+/** Risco de molho. `setTime` cresce de -x para +x; `paint(a, b)` mostra só o trecho entre a e b (0..1) e devolve quanto já tem molho. */
+export function makeSquirt(id: SauceId): { obj: THREE.Group; setTime(k: number): void; paint(a: number, b: number): number } {
+  const src = memo('snack:risco' + id, () => { const g = squirtGeo(id); g.userData.shared = true; g.computeBoundingSphere(); return g; }), g = new THREE.BufferGeometry(); // mesmos vértices, trechos desenhados próprios
+  for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]); g.boundingSphere = src.boundingSphere; g.userData.shared = true;
+  const from = src.index!.array, start = src.userData.start as number, SEG = QV * 6, idx = new THREE.BufferAttribute(from.slice(start), 1), has = new Uint8Array(QN); idx.setUsage(THREE.DynamicDrawUsage); g.setIndex(idx);
+  const m = sauceMat(id), line = mesh(g, m), end = () => mesh(share('ponta', () => ball(QR * 1.06, 10, 6)), m), ends = [end(), end()], obj = group(line, ...ends), p: V3 = [0, 0, 0]; let n = 0, lo = QN, hi = 0;
+  const paint = (a: number, b: number) => {
+    const i0 = Math.max(0, Math.floor(Math.min(a, b) * QN)), i1 = Math.min(QN, Math.ceil(Math.max(a, b) * QN)); let ch = false;
+    for (let i = i0; i < i1; i++) if (!has[i]) { has[i] = 1; for (let q = 0, o = n * SEG, f = start + i * SEG; q < SEG; q++) idx.array[o + q] = from[f + q]; n++; ch = true; }
+    if (ch) { idx.needsUpdate = true; lo = Math.min(lo, i0); hi = Math.max(hi, i1); squirtAt(lo / QN, id, p); ends[0].position.set(p[0], p[1], p[2]); squirtAt(hi / QN, id, p); ends[1].position.set(p[0], p[1], p[2]); }
+    obj.visible = n > 0; g.setDrawRange(0, n * SEG); return n / QN;
+  };
+  const setTime = (k: number) => { has.fill(0); n = 0; lo = QN; hi = 0; paint(0, clamp(k, 0, 1)); };
+  obj.userData.free = () => { for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.dispose(); }; // os vértices são de todos; só o índice é deste
+  setTime(0); return { obj, setTime, paint };
 }
 const bottleM = () => memo('snack:bisnagaM', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .15, clearcoatRoughness: .5, normalMap: bumps.soft(), normalScale: N2(.08) }));
 /** Rótulo sem texto: tomate no ketchup, sementinhas e flor na mostarda. */

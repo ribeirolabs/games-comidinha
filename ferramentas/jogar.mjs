@@ -10,13 +10,13 @@ const st = () => p.evaluate(() => ({ m: game.S.mode, h: game.hint, s: game.S.ser
 const until = async (f, ms = 50000) => { const t = Date.now(); let s; while (Date.now() - t < ms) { s = await st(); if (f(s)) return s; await p.waitForTimeout(40); } await shot('TRAVOU'); throw Error('travou ' + JSON.stringify(s)); };
 const rest = ms => p.waitForTimeout(ms / vel);
 const tap = async a => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.up(); };
-const drag = async (a, c) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 3 }); await p.mouse.move(...c, { steps: 3 }); await p.mouse.up(); };
+const drag = async (a, c, via) => { await p.mouse.move(...a); await p.mouse.down(); if (via) { await p.mouse.move(...via, { steps: 4 }); await rest(500); for (let k = 1; k <= 10 && await p.evaluate(() => game.S.down); k++) { await p.mouse.move(via[0] + (c[0] - via[0]) * k / 10, via[1] + (c[1] - via[1]) * k / 10); await rest(120); if (k === 3 || k === 6) await shot('passando'); } } else { await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 3 }); await p.mouse.move(...c, { steps: 3 }); } await p.mouse.up(); };
 await p.addInitScript(() => { const g = window.engasgos = []; let l = performance.now(); const f = t => { if (t - l > 60) g.push([Math.round(t - l), window.game?.S.mode, window.game?.S.said]); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); window.tarefas = []; new PerformanceObserver(o => o.getEntries().forEach(e => tarefas.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); });
 try {
-  const t0 = Date.now(); await p.goto(`${base}?q=${q}&vel=${vel}&dpr=1${pedido ? '&admin-pedido=' + pedido : ''}`); await p.waitForSelector('#start button:not([disabled])', { timeout: 60000 }); console.log('pronto para jogar em', Date.now() - t0, 'ms'); await p.evaluate(() => { engasgos.length = 0; }); await p.waitForTimeout(700); await rest(500); await shot('titulo'); await p.click(`[data-menu=${menu}]`);
+  const t0 = Date.now(); await p.goto(`${base}?q=${q}&vel=${vel}&dpr=1${pedido ? '&admin-pedido=' + pedido : ''}${process.env.SOBREMESA ? '&admin-sobremesa=' + process.env.SOBREMESA : ''}`); await p.waitForSelector('#start button:not([disabled])', { timeout: 60000 }); console.log('pronto para jogar em', Date.now() - t0, 'ms'); await p.evaluate(() => { engasgos.length = 0; }); await p.waitForTimeout(700); await rest(500); await shot('titulo'); await p.click(`[data-menu=${menu}]`);
   for (let r = 0; r < +rounds; r++) {
-    let s = await until(s => s.m === 'salon' && s.h); await rest(600); // depois de um X, o pedido continua: vai direto para a cozinha
-    const denovo = r > 0 && s.s === certos; certos = s.s; if (!denovo) { await shot('salao'); await tap(s.h.a); await until(s => /Eu quero/.test(s.said)); await rest(2300); await shot('pedido'); }
+    let s = await until(s => s.m === 'salon' && s.h); await rest(600); // depois de um X ou na sobremesa, já há pedido: vai direto para a cozinha
+    const denovo = await p.evaluate(() => !!game.debug.order && !game.debug.carry); certos = s.s; if (!denovo) { await shot('salao'); await tap(s.h.a); await until(s => /Eu quero/.test(s.said)); await rest(2300); await shot('pedido'); }
     s = await until(s => s.m === 'salon' && s.h && (denovo || /cozinha/.test(s.said))); await rest(300); await shot('cozinha'); await tap(s.h.a);
     let last = '', put = 0; const novo = async m => { if (m !== last) { last = m; await rest(500); await shot(m); return true; } return false; };
     for (;;) { // cozinha: segue a dica de cada etapa, com os mesmos gestos dela
@@ -32,10 +32,10 @@ try {
         else await rest(150);
       }
       else if (mode === 'veg' && s.m === 'plate' && s.h.b && put++ >= 100) { await tap(await p.evaluate(() => game.bell())); await rest(900); }
-      else if (s.h.b) { if (s.m === 'plate' && mode === 'veg' && put < 100) put = 100; await drag(s.h.a, s.h.b); await rest(s.m === 'drop' ? 700 : 500); await shot(s.m); await rest(s.m === 'drop' ? 700 : 300); }
+      else if (s.h.b) { if (s.m === 'plate' && mode === 'veg' && put < 100) put = 100; await drag(s.h.a, s.h.b, s.h.via); await rest(s.m === 'drop' ? 700 : 500); await shot(s.m); await rest(s.m === 'drop' ? 700 : 300); }
       else { await shot('pronto'); await tap(s.h.a); await rest(900); }
     }
-    s = await until(s => s.m === 'salon' && s.h && /Leva/.test(s.said)); await rest(300); await shot('levar'); await tap(s.h.a); await until(s => /Eca|Ué|Hum|Nossa|Uau/.test(s.said) && s.m === 'busy'); await rest(900); await shot('reacao'); s = await st(); console.log(`rodada ${r + 1}:`, s.said, '| certos:', s.s);
+    s = await until(s => s.m === 'salon' && s.h && /Leva/.test(s.said)); await rest(300); await shot('levar'); await tap(s.h.a); await until(s => /Eca|Ué|Hum|Nossa|Uau/.test(s.said) && s.m === 'busy'); await rest(900); await shot('reacao'); s = await st(); if (s.s > certos) for (let k = 0; k < 5; k++) { await rest(450); await shot('comendo'); } console.log(`rodada ${r + 1}:`, s.said, '| certos:', s.s);
   }
   await until(s => s.m === 'salon' && s.h); await shot('fim'); console.log('maiores engasgos (ms, etapa, fala):', JSON.stringify(await p.evaluate(() => engasgos.sort((a, b) => b[0] - a[0]).slice(0, 8)))); console.log(errs ? `${errs} erros` : 'tudo certo');
 } catch (e) { console.log(e.message.slice(0, 600)); errs++; }

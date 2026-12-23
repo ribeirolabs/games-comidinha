@@ -11,13 +11,19 @@ export type SnackId = 'burger' | 'hotdog';
 export type ExtraId = 'cheese' | 'lettuce' | 'tomato' | 'ketchup' | 'mustard';
 /** receita longa do modo refeição, e o que vai para as panelas nela */
 export type PastaId = 'carbonara' | 'pasta' | 'bacon';
-export type FoodId = MealId | PastaId | 'pizza' | ToppingId | SnackId | ExtraId;
+/** sobremesa: a taça, os sabores e as coberturas */
+export type FlavorId = 'strawberry' | 'chocolate' | 'vanilla';
+export type SweetId = 'sprinkles' | 'syrup' | 'cherry';
+export type DessertId = 'icecream' | FlavorId | SweetId;
+export type FoodId = DessertId | MealId | PastaId | 'pizza' | ToppingId | SnackId | ExtraId;
 export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot'];
 export const COOK: MealId[] = ['fish', 'egg', 'rice'];
 export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato'];
+export const FLAVORS: FlavorId[] = ['strawberry', 'chocolate', 'vanilla'];
+export const SWEETS: SweetId[] = ['sprinkles', 'syrup', 'cherry'];
 export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato'], hotdog: ['ketchup', 'mustard'] };
 /** nome com artigo */
-export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon' };
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', icecream: 'o sorvete', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja' };
 
 export interface Food {
   obj: THREE.Group;

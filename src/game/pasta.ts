@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { back, onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { mix } from '../core/util';
 import { makeCarbonara, NEST_IN_PAN, makeMixBowl, makePanMix, makePasta, makeSpoon, makeWhisk } from '../models/carbonara';
@@ -14,6 +14,7 @@ import { did, hintNow, S, say, teach, type Cooked } from './state';
 
 /** Carbonara: bater ovo com queijo, cozinhar o macarrão e o bacon (fogão), e juntar tudo na frigideira. */
 const PZ = .1, tapped = (x: number, y: number) => Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14;
+const NEST = [[-.33, .12], [.33, .16], [0, -.36]];
 interface Thing { o: THREE.Object3D; home: Vec3; done?: boolean; drop(): Promise<void> }
 
 /** Leva as coisas até o meio, na ordem: a de depois volta e a da vez balança. Termina quando todas entraram. */
@@ -52,15 +53,18 @@ async function stir(tool: THREE.Object3D, X: number, Y: number, R: number, set: 
 
 /** Tigela: ovo, queijo e batedor. */
 export async function mixStage() {
-  const bowl = makeMixBowl(), egg = makeRawEgg(), cheese = makeCheeseBowl(), whisk = makeWhisk(), halo = makeRing(1.6);
+  const bowl = makeMixBowl(), eggs = [0, 1, 2].map(makeRawEgg), tray = new THREE.Group(), cheese = makeCheeseBowl(), whisk = makeWhisk(), halo = makeRing(1.6);
   await nextStage({ w: 9.4, h: 5.8, z: -.15 }, g => {
-    const p = makePlate(.95); p.position.set(-3.2, 0, .1); egg.position.set(-3.2, .08, .1); cheese.position.set(3.2, 0, .1); bowl.obj.position.set(0, 0, PZ); halo.position.set(0, .02, PZ); halo.visible = whisk.visible = false; g.add(p, egg, cheese, bowl.obj, halo, whisk);
+    eggs.forEach((e, i) => { e.scale.setScalar(.86); e.position.set(NEST[i][0], .08, NEST[i][1]); }); tray.add(makePlate(.95), ...eggs); tray.position.set(-3.2, 0, .1); cheese.position.set(3.2, 0, .1); bowl.obj.position.set(0, 0, PZ); halo.position.set(0, .02, PZ); halo.visible = whisk.visible = false; g.add(tray, cheese, bowl.obj, halo, whisk);
   });
-  say('Vamos fazer macarrão! Primeiro o ovo!');
+  say('Vamos fazer macarrão! Primeiro os ovos!');
   await bring([
-    { o: egg, home: [-3.2, .08, .1], async drop() {
-      await fly(egg, [0, 1.7, PZ], undefined, .35, .3); egg.visible = false; let c = 0; const cues: [number, () => void][] = [...EGG_CUES.knock.map((k): [number, () => void] => [k, sfx.knock]), [EGG_CUES.open, sfx.crack], [EGG_CUES.plop, sfx.plop]];
-      await tween(2.2, k => { bowl.setEgg(k); while (c < cues.length && k >= cues[c][0]) cues[c++][1](); }, k => k); say('Agora o queijo!');
+    { o: tray, home: [-3.2, 0, .1], async drop() { // arrasta uma vez; os três quebram sozinhos, um atrás do outro
+      await fly(tray, [-2.75, .25, .1], undefined, .3, .2); const g = tray.parent!; eggs.forEach(e => g.attach(e));
+      await Promise.all(eggs.map(async (e, i) => {
+        await wait(i * 1.15); await fly(e, [0, 1.7, PZ], 1, .35, .3); e.visible = false; let c = 0; const cues: [number, () => void][] = [...EGG_CUES.knock.map((k): [number, () => void] => [k, sfx.knock]), [EGG_CUES.open, sfx.crack], [EGG_CUES.plop, sfx.plop]];
+        await tween(1.8, k => { bowl.setEgg(k, i); while (c < cues.length && k >= cues[c][0]) cues[c++][1](); }, k => k);
+      })); void fly(tray, [-3.2, 0, .1], undefined, .3, .1); say('Agora o queijo!');
     } },
     { o: cheese, home: [3.2, 0, .1], async drop() {
       await fly(cheese, [1.35, 1.6, PZ - .2], undefined, .3, .3); sfx.grains(); await tween(.95, u => { cheese.rotation.z = 1.9 * Math.min(1, u * 2.4); bowl.setCheese(u); }, u => u); sfx.plop(); await tween(.25, u => cheese.scale.setScalar(Math.max(.01, 1 - u))); cheese.visible = false;

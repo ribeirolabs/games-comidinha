@@ -16,8 +16,9 @@ Na tela de início ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou
 1. Tocar no cliente (ou arrastar a chef até ele): a chef anda até a mesa e anota o pedido.
 2. O pedido aparece em desenhos.
 3. Tocar na cozinha: a chef vai até lá.
-4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão à carbonara: quebrar o ovo na tigela, pôr queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza: cortar o recheio, abrir a massa com o rolo, espalhar o molho, pôr queijo e recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
+4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão à carbonara: quebrar os três ovos na tigela (um arrasto só; quebram sozinhos em sequência), pôr queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza: cortar o recheio, abrir a massa com o rolo, espalhar o molho, pôr queijo e recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
 5. Entregar ao cliente e esperar a reação: certinho ou X.
+6. Às vezes, depois do prato certo, o mesmo cliente fica e pede sobremesa: sorvete, com o sabor e a cobertura do pedido. É uma etapa curta, sem fogo. Vale para os três modos.
 
 ## Mecânicas decididas
 - **Ponto da comida:** existe a hora certa de tirar. Comida queimada ou crua piora a avaliação do cliente.
@@ -25,6 +26,8 @@ Na tela de início ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou
 - **Corte:** um gesto só, passar o dedo ao longo da linha, de cima para baixo, com a faca acompanhando. Uma passada, um corte; a faca vai para a próxima linha e o gesto se repete. Nunca a comida inteira numa passada só.
 - **A ajuda some** (mãozinha, linha amarela, anel no chão): cada coisa é ensinada só nas duas primeiras vezes (`helping()` em `src/game/state.ts`). Depois, só volta se ela ficar parada muito tempo ou tentar de um jeito que não funciona.
 - **Arroz:** primeiro a água na panela, depois o arroz.
+- **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima.
+- **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
 - **Receitas longas** (carbonara) só depois dos primeiros pedidos, e vêm sozinhas, sem acompanhamento.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.

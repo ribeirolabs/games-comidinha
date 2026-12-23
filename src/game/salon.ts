@@ -9,7 +9,7 @@ import { makeBadge, makeRing, makeSmoke } from '../models/props';
 import { CHAIR_Z, makeSalon, makeSalonWorld, TABLE_H, TABLE_X, TABLE_Z } from '../models/salon';
 import { NAME, type FoodId, type Person, type Puff, type Salon } from '../models/types';
 import { sfx } from './audio';
-import { bag, randomOrder } from './config';
+import { bag, randomDessert, randomOrder, wantsDessert } from './config';
 import { kitchen } from './kitchen';
 import { did, helping, S, say, type Cooked, type Menu } from './state';
 import { $, bubble, img, iris, mark, ticket, type Bubble } from './ui';
@@ -19,11 +19,12 @@ export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.35, 1.45, -
 const near = (c: Customer): Shot => ({ t: [c.x + .35, 1.45, -.6], w: 4.7, h: 3.3, pitch: .2 });
 const KIT = [4.75, -1.55], LANE = 1.25;
 
-interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'ordered' | 'out'; b?: Bubble; items?: FoodId[] }
+interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'ordered' | 'out'; b?: Bubble; items?: FoodId[]; sweet?: boolean }
 const cust: Customer[] = [], puffs = new Set<Puff>(), trail: THREE.Mesh[] = [];
 let world: World, room: Salon, chef: Person, ring: THREE.Object3D, ringS = [1, 1], spot = '';
 let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, eat: Bite[] = []; const nOrd: Record<Menu, number> = { meal: 0, pizza: 0, snack: 0 };
 const forced = new URLSearchParams(location.search).get('admin-pedido')?.split(',') as FoodId[] | undefined; // ?admin-pedido=egg,rice,tomato fixa o pedido (testes)
+const forcedSweet = new URLSearchParams(location.search).get('admin-sobremesa')?.split(',') as FoodId[] | undefined; // ?admin-sobremesa=icecream,vanilla,cherry: sobremesa já no primeiro cliente (vazio = sorteada)
 const nextLook = bag([1, 2, 3, 4, 5]);
 
 export function initSalon() {
@@ -34,7 +35,7 @@ export function initSalon() {
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
 /** Tudo que ainda vai entrar no salão, para preparar no carregamento. */
-const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard']];
+const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard']];
 export function salonExtras(): THREE.Object3D[] { const l = [1, 2, 3, 4, 5].map(i => makePerson(i).obj); return [...l, makeBadge(true), makeBadge(false), makeSmoke().obj, confetti(0, true), ...MEALS.map(m => plated(m.map(id => ({ id, v: 1 }))).obj)]; }
 let active = true;
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
@@ -77,6 +78,11 @@ function route(x: number, z: number) { const p: number[][] = [], c = chef.obj.po
 const toTable = (c: Customer) => walk(route(c.x + 1.24, TABLE_Z + .1), -1.2);
 
 // ---- pedido e entrega ----
+/** O balão do cliente mostra o pedido em desenhos, um de cada vez. */
+async function showOrder(c: Customer, items: FoodId[]) {
+  const b = bubble(() => [c.x - .42, 2.12, CHAIR_Z + .3], [], true, true); for (const i of items) { const m = img(i); m.className = 'pop'; b.inn.append(m); sfx.pop(); await wait(.6); }
+  await wait(1.7); b.rm();
+}
 const busy = () => { S.mode = 'busy'; S.hint = null; spot = ''; $('casa').hidden = true; };
 async function goCustomer(c: Customer) {
   busy(); sfx.tap(); did(carry ? 'deliver' : 'customer'); await toTable(c);
@@ -84,9 +90,7 @@ async function goCustomer(c: Customer) {
   else if (order && c !== order.c) { say('Já, já eu volto!'); await wait(1.1); }
   else {
     c.b?.rm(); chef.pose = 'note'; c.p.pose = 'table'; await moveShot(near(c)); order ??= { c, items: c.items ??= newItems() };
-    const b = bubble(() => [c.x - .42, 2.12, CHAIR_Z + .3], [], true, true); say(`Eu quero ${lista(order.items)}, por favor!`);
-    for (const i of order.items) { const m = img(i); m.className = 'pop'; b.inn.append(m); sfx.pop(); await wait(.6); }
-    await wait(1.7); b.rm(); c.st = 'ordered'; ticket(order.items); chef.pose = 'idle'; await moveShot(SHOT.salon); say('Agora vamos para a cozinha!');
+    say(`Eu quero ${lista(order.items)}, por favor!`); await showOrder(c, order.items); c.st = 'ordered'; ticket(order.items); chef.pose = 'idle'; await moveShot(SHOT.salon); say('Agora vamos para a cozinha!');
   }
   S.mode = 'salon'; hint();
 }
@@ -130,7 +134,10 @@ async function deliver(c: Customer) {
   if (j.ok) { sfx.yay(); conf = confetti(c.x); S.served++; await wait(.5); $('hearts').hidden = false; $('n').textContent = String(S.served); sfx.coin(); await wait(2.3); }
   else { sfx.sad(); if (j.show) bb = bubble(() => [c.x - 1.95, .75, TABLE_Z + .3], [img(...j.show!), ...(j.q ? [mark('?')] : [])]); await wait(3); }
   bb?.rm(); dispose(b); dispose(d); conf?.(); puffs.clear(); carry = dish = null; chef.pose = 'idle'; chef.face = 'ok';
-  if (j.ok) {
+  if (j.ok && !c.sweet && (forcedSweet || wantsDessert(S.served))) { // gostou e fica para a sobremesa
+    c.sweet = true; c.p.face = 'ok'; c.p.pose = 'table'; chef.pose = 'note'; order = { c, items: c.items = forcedSweet?.[0] ? [...forcedSweet] : randomDessert() }; say('Agora eu quero a sobremesa!'); await showOrder(c, order.items);
+    ticket(order.items); chef.pose = 'idle'; await moveShot(SHOT.salon); S.mode = 'salon'; hint();
+  } else if (j.ok) {
     order = null; c.st = 'out'; say('Tchau! Obrigado!'); c.p.pose = 'wave'; c.p.face = 'ok'; await moveShot(SHOT.salon); await tween(.4, k => c.p.obj.scale.setScalar(Math.max(.01, 1 - k))); dispose(c.p.obj); cust.splice(cust.indexOf(c), 1);
     if (!cust.length) await spawn(); S.mode = 'salon'; hint(); if (S.served >= 2 && cust.length < 2) { const e = era; void wait(4).then(() => { if (e === era && cust.length < 2) return spawn(); }); }
   } else { c.p.face = 'ok'; c.p.pose = 'table'; await moveShot(SHOT.salon); ticket(order!.items); say('Vamos fazer de novo?'); S.mode = 'salon'; hint(); }

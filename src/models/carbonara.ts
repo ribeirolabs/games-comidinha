@@ -339,18 +339,20 @@ export function makeCarbonara(v: number, vBacon = mix(.75, 1, Math.min(v, 1)) + 
 
 // ---- tigela ----
 const BR = 1.35, BH = .75, LIP = BH - .02;
+/** onde cai cada um dos três ovos */
+const EGG_AT = [[-.3, .12], [.27, .2], [.02, -.3]];
 /** raio interno da tigela na altura y, e o contrário (perfil de makeBowl em props.ts) */
 const POOL_IN = `float rin(float y) { if (y < .09) return mix(.6, .675, clamp((y - .06) / .03, 0., 1.)); if (y < .2475) return mix(.675, 1.02, (y - .09) / .1575); if (y < .525) return mix(1.02, 1.2495, (y - .2475) / .2775); return mix(1.2495, 1.302, clamp((y - .525) / .22, 0., 1.)); }
   float wall(float r) { if (r < .675) return .075; if (r < 1.02) return mix(.09, .2475, (r - .675) / .345); if (r < 1.2495) return mix(.2475, .525, (r - 1.02) / .2295); return mix(.525, .745, clamp((r - 1.2495) / .0525, 0., 1.)); }`;
-function pool(yolk: THREE.Vector2) {
-  const u = { uY: { value: .16 }, uSl: { value: new THREE.Vector2() }, uMix: { value: 0 }, uTw: { value: 0 }, uYk: { value: yolk } }, m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .26, transparent: true }); m.customProgramCacheKey = () => 'carb:tigela'; const cs = [lin('#f1e6b4'), lin('#f59a12'), lin(CREAM), lin('#ffc83f')];
+function pool(yolks: THREE.Vector2[]) {
+  const u = { uY: { value: .16 }, uSl: { value: new THREE.Vector2() }, uMix: { value: 0 }, uTw: { value: 0 }, uYk: { value: yolks } }, m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .26, transparent: true }); m.customProgramCacheKey = () => 'carb:tigela'; const cs = [lin('#f1e6b4'), lin('#f59a12'), lin(CREAM), lin('#ffc83f')];
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { uC: { value: cs } }); const head = `varying vec3 vP; uniform float uY, uMix, uTw; uniform vec2 uSl, uYk; ${NOISE}`;
+    Object.assign(s.uniforms, u, { uC: { value: cs } }); const head = `varying vec3 vP; uniform float uY, uMix, uTw; uniform vec2 uSl, uYk[3]; ${NOISE}`;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head} ${POOL_IN}`).replace('#include <begin_vertex>', `float py = uY; vec2 q = position.xz * rin(dot(uSl, uSl) > .01 ? .745 : uY); for (int i = 0; i < 6; i++) { py = clamp(uY + dot(q, uSl), .06, .745); q = mix(q, position.xz * rin(py), .7); } py = uY + dot(q, uSl); vec3 transformed = vec3(q.x, py, q.y); vP = vec3(q.x, length(position.xz), q.y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${head} uniform vec3 uC[4]; uniform mat3 normalMatrix; vec2 gr; ${POOL_IN}`)
       .replace('#include <map_fragment>', `float r = length(vP.xz); if (dot(uSl, uSl) > .01 && uY + dot(vP.xz, uSl) < wall(r) - .004) discard; // fundo da tigela já seco
         float an = uTw * (1.25 - r) * .8 + uTw * .25; vec2 p = mat2(cos(an), sin(an), -sin(an), cos(an)) * vP.xz; float n = tn(vec3(p * 3.4 + 9., 1.)), n2 = tn(vec3(p * 8. + 4., 5.));
-        float f = smoothstep(.02, .3, uMix), e = smoothstep(.45, .95, uMix), y = smoothstep(.36, .28, distance(p, uYk) + (n - .5) * .3 * f); // a gema estica em espiral e some no creme
+        float f = smoothstep(.02, .3, uMix), e = smoothstep(.45, .95, uMix), y = smoothstep(.28, .21, min(distance(p, uYk[0]), min(distance(p, uYk[1]), distance(p, uYk[2]))) + (n - .5) * .3 * f); // a gema estica em espiral e some no creme
         float st = smoothstep(.42, .62, n * .7 + n2 * .3); vec3 c = mix(uC[0], uC[2], f * .8); c = mix(c, uC[3], st * f * .75); c = mix(c, uC[1], y * (1. - f * .35)); c = mix(c, uC[2], e);
         float ph = atan(vP.z, vP.x) * 2. + r * 13. + uTw * 1.2, am = smoothstep(.05, .3, uMix) * mix(1., .55, e); float w = am * .11 * cos(ph) * smoothstep(.05, .3, r); gr = w * normalize(vP.xz + 1e-4); c *= 1. + .5 * w; c *= 1. - .16 * smoothstep(.93, 1., vP.y);
         diffuseColor.rgb = c; diffuseColor.a = smoothstep(0., .1, uMix) * mix(.8, 1., f);`)
@@ -362,20 +364,19 @@ function pool(yolk: THREE.Vector2) {
 const CN = 150;
 const cheeseSeeds = () => memo('carb:queijoLugares', () => { const r = rng(61), a = new Float32Array(CN * 6); for (let i = 0; i < CN; i++) { const f = i * 2.39996, d = Math.sqrt((i + .5) / CN) * .72; a.set([Math.cos(f) * d + (r() - .5) * .08, Math.sin(f) * d + (r() - .5) * .08, r() * TAU, (r() - .5) * .7, r(), .8 + r() * .5], i * 6); } return a; });
 /** Tigela de bater: ovo, queijo ralado e o creme. */
-export function makeMixBowl(): { obj: THREE.Group; setEgg(k: number): void; setCheese(k: number): void; setMix(k: number): void; setPour(k: number): void } {
-  const bowl = makeBowl(BR, BH, '#86a59d'), egg = makeEggBreak(), fried = egg.obj.children[1], yolkO = fried.children[1], EG = .92, FY = .085, yolk = new THREE.Vector2(yolkO.position.x * EG, yolkO.position.z * EG), s = pool(yolk), obj = new THREE.Group();
-  const col = memo('carb:lascaM', () => new THREE.MeshStandardMaterial({ color: '#ffd978', roughness: .6, side: THREE.DoubleSide, emissive: '#ffd978', emissiveIntensity: .1 })), ch = new THREE.InstancedMesh(share('lasca', () => flake(.092, .0145, .024)), col, CN), D = cheeseSeeds(); ch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); quiet(ch, 0); ch.receiveShadow = true; ch.visible = false; egg.obj.visible = false;
-  obj.add(bowl, egg.obj, s.o, ch); let kEgg = 0, kCh = 0, kMix = 0, kPour = 0, level = .17; const [K1, K2] = EGG_CUES.knock, OP = EGG_CUES.open;
+export function makeMixBowl(): { obj: THREE.Group; setEgg(k: number, i?: number): void; setCheese(k: number): void; setMix(k: number): void; setPour(k: number): void } {
+  const bowl = makeBowl(BR, BH, '#86a59d'), eggs = EGG_AT.map(() => makeEggBreak()), fried = eggs.map(e => e.obj.children[1]), EG = .72, FY = .085, yolks = eggs.map((_, i) => { const y = fried[i].children[1].position; return new THREE.Vector2(EGG_AT[i][0] + y.x * EG, EGG_AT[i][1] + y.z * EG); }), s = pool(yolks), obj = new THREE.Group();
+  const col = memo('carb:lascaM', () => new THREE.MeshStandardMaterial({ color: '#ffd978', roughness: .6, side: THREE.DoubleSide, emissive: '#ffd978', emissiveIntensity: .1 })), ch = new THREE.InstancedMesh(share('lasca', () => flake(.092, .0145, .024)), col, CN), D = cheeseSeeds(); ch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); quiet(ch, 0); ch.receiveShadow = true; ch.visible = false; for (const e of eggs) e.obj.visible = false;
+  obj.add(bowl, ...eggs.map(e => e.obj), s.o, ch); const kEgg = [0, 0, 0]; let kCh = 0, kMix = 0, kPour = 0, level = .17; const K2 = EGG_CUES.knock[1], OP = EGG_CUES.open;
   const flakes = () => {
     ch.visible = kCh > 0 && kMix < .85 && kPour <= 0; if (!ch.visible) return;
     for (let i = 0; i < CN; i++) {
-      const o = i * 6, e = D[o + 4], t = clamp((kCh - e * .55) / .45, 0, 1), f = 1 - t * t, gone = 1 - smoothstep(.12 + e * .4, .32 + e * .5, kMix), r = Math.hypot(D[o], D[o + 1]), an = -kMix * 9 * (1.25 - r), c = Math.cos(an), n = Math.sin(an), near = Math.max(0, 1 - Math.hypot(D[o] - yolk.x, D[o + 1] - yolk.y) / .34), y = Math.max(FY + .085 + near ** .5 * .15 * (1 - smoothstep(0, .15, kMix)), kMix > 0 ? mix(FY + .085, level + .012, smoothstep(0, .12, kMix)) : 0), g = 1 - .45 * f;
+      const o = i * 6, e = D[o + 4], t = clamp((kCh - e * .55) / .45, 0, 1), f = 1 - t * t, gone = 1 - smoothstep(.12 + e * .4, .32 + e * .5, kMix), r = Math.hypot(D[o], D[o + 1]), an = -kMix * 9 * (1.25 - r), c = Math.cos(an), n = Math.sin(an), near = Math.max(0, 1 - Math.min(Math.hypot(D[o] - yolks[0].x, D[o + 1] - yolks[0].y), Math.hypot(D[o] - yolks[1].x, D[o + 1] - yolks[1].y), Math.hypot(D[o] - yolks[2].x, D[o + 1] - yolks[2].y)) / .27), y = Math.max(FY + .085 + near ** .5 * .12 * (1 - smoothstep(0, .15, kMix)), kMix > 0 ? mix(FY + .085, level + .012, smoothstep(0, .12, kMix)) : 0), g = 1 - .45 * f;
       M4.compose(P.set((D[o] * c - D[o + 1] * n) * g, y + 1.55 * f, (D[o] * n + D[o + 1] * c) * g), Q.setFromEuler(E.set(D[o + 3] + f * 5 * (e - .5), D[o + 2] + f * 3 - an, D[o + 3] * .6)), SZ.setScalar(t > 0 ? D[o + 5] * gone : 0)); ch.setMatrixAt(i, M4);
     } ch.instanceMatrix.needsUpdate = true;
   };
   const look = () => {
-    egg.obj.visible = kEgg > 0 && kMix < .12 && kPour <= 0; s.o.visible = kMix > .001 && kPour < .985; s.u.uMix.value = kMix; s.u.uTw.value = kMix * 9; level = mix(.17, .33, smoothstep(0, .5, kMix)); ch.position.y = 0;
-    fried.scale.set(1, 1 - .75 * smoothstep(0, .12, kMix), 1); fried.rotation.y = -kMix * 6;
+    for (let i = 0; i < 3; i++) { eggs[i].obj.visible = kEgg[i] > 0 && kMix < .12 && kPour <= 0; fried[i].scale.set(1, 1 - .75 * smoothstep(0, .12, kMix), 1); fried[i].rotation.y = -kMix * 6; } s.o.visible = kMix > .001 && kPour < .985; s.u.uMix.value = kMix; s.u.uTw.value = kMix * 9; level = mix(.17, .33, smoothstep(0, .5, kMix)); ch.position.y = 0;
   };
   // na tigela virada, o creme continua na horizontal e encosta na borda de baixo
   s.o.onBeforeRender = () => {
@@ -383,9 +384,10 @@ export function makeMixBowl(): { obj: THREE.Group; setEgg(k: number): void; setC
   };
   return {
     obj,
-    setEgg(k) {
-      kEgg = clamp(k, 0, 1); egg.setTime(kEgg); look(); // o mesmo ovo da frigideira, levado até a borda da tigela, que é mais alta e mais larga
-      const go = smoothstep(0, .15, kEgg), back = smoothstep(K2 + .035, OP - .06, kEgg), a = go * (1 - back); egg.obj.position.set(-.23 * a, mix(mix(.3, .45, go), FY, back), 0); egg.obj.scale.setScalar(kEgg > OP ? mix(1, EG, smoothstep(OP, OP + .1, kEgg)) : 1); void K1;
+    setEgg(k, i = 0) {
+      k = kEgg[i] = clamp(k, 0, 1); const e = eggs[i]; e.setTime(k); look(); // o mesmo ovo da frigideira, levado até a borda da tigela, que é mais alta e mais larga
+      const go = smoothstep(0, .15, k), back = smoothstep(K2 + .035, OP - .06, k), a = go * (1 - back), t = smoothstep(OP - .12, OP, k); // e cada um cai no seu canto
+      e.obj.position.set(-.23 * a + EGG_AT[i][0] * t, mix(mix(.3, .45, go), FY + i * .014, back), EGG_AT[i][1] * t); e.obj.scale.setScalar(k > OP ? mix(1, EG, smoothstep(OP, OP + .1, k)) : 1);
     },
     setCheese(k) { kCh = clamp(k, 0, 1); flakes(); },
     setMix(k) { kMix = clamp(k, 0, 1); look(); flakes(); },

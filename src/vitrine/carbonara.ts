@@ -10,13 +10,13 @@ const K: Shot = { t: [0, .3, -.05], w: 11.1, h: 5.9, pitch: .82 }, near = (h = 2
 const put = <T extends THREE.Object3D>(s: THREE.Object3D, o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); s.add(o); return o; };
 const world = () => { const w = makeKitchenWorld(); w.scene.add(makeKitchenRoom()); return w; };
 /** várias peças em grade */
-function grid(n: number, f: (g: THREE.Group, i: number) => Up | void, dx = 3.3, dz = 2.9, cols = 3, shot = K): View {
+export function grid(n: number, f: (g: THREE.Group, i: number) => Up | void, dx = 3.3, dz = 2.9, cols = 3, shot = K): View {
   const w = world(), ups: Up[] = [], rows = Math.ceil(n / cols);
   for (let i = 0; i < n; i++) { const g = new THREE.Group(), r = Math.floor(i / cols), c = Math.min(cols, n - r * cols); put(w.scene, g, (i % cols - (c - 1) / 2) * dx, 0, (r - (rows - 1) / 2) * dz); const u = f(g, i); if (u) ups.push(u); }
   return { world: w, shot, update: (d, t) => ups.forEach(u => u(d, t)) };
 }
 const pot = (g: THREE.Group, v: number): Up => { g.add(makePot()); const p = makePotPasta(); put(g, p.obj, 0, .05, 0); if (v > 0) p.setDone(v); return p.update; };
-const bowl = (g: THREE.Group, i: number, whisk = true) => { const b = makeMixBowl(); g.add(b.obj); const [e, c, m] = [[.0001, 0, 0], [.27, 0, 0], [.6, 0, 0], [1, 0, 0], [1, .5, 0], [1, 1, 0], [1, 1, .1], [1, 1, .4], [1, 1, 1]][i]; b.setEgg(e); b.setCheese(c); b.setMix(m); if (m && whisk) put(g, makeWhisk(), .1, .12, .1); return b; };
+const bowl = (g: THREE.Group, i: number, whisk = true) => { const b = makeMixBowl(); g.add(b.obj); const [e, c, m] = [[.0001, 0, 0], [.27, 0, 0], [.6, 0, 0], [1, 0, 0], [1, .5, 0], [1, 1, 0], [1, 1, .1], [1, 1, .4], [1, 1, 1]][i]; for (const n of [0, 1, 2]) b.setEgg(Math.max(0, Math.min(1, e < 1 ? e * 2 - n * .6 : 1)), n); b.setCheese(c); b.setMix(m); if (m && whisk) put(g, makeWhisk(), .1, .12, .1); return b; };
 const pan = (g: THREE.Group, i: number) => { g.add(makePan()); const p = makePanMix(1, 1); put(g, p.obj, 0, .12, 0); const [a, c, m] = [[.0, 0, 0], [.45, 0, 0], [1, 0, 0], [1, .5, 0], [1, 1, .3], [1, 1, 1]][i]; p.setPasta(a); p.setCream(c); p.setMix(m); };
 const dish = (g: THREE.Group, v: number, e = 0) => { g.add(makePlate(1.8)); const c = makeCarbonara(v); put(g, c.obj, 0, .144, 0); if (e) c.setEaten(e); };
 export const views: Record<string, () => View> = {

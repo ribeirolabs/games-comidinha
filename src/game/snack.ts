@@ -4,6 +4,7 @@ import { makeBell, makePlate, makeRing, makeSmoke } from '../models/props';
 import { makeBottle, makePart, makeSquirt, SAUSAGE_Y, squirtAt } from '../models/snack';
 import type { ExtraId, Puff, SnackId } from '../models/types';
 import { sfx } from './audio';
+import { CFG } from './config';
 import { at, fly, local, nextStage } from './kitchen';
 import { did, hintNow, S, say, teach, type Cooked } from './state';
 import { MEAT } from './stove';
@@ -33,30 +34,41 @@ export async function snackStage(kind: SnackId, v: number, want: ExtraId[]): Pro
   const get = (id: Id) => src.find(s => s.id === id), filled = () => src[0].on && want.every(i => get(i)!.on), ready = () => filled() && (get('top')?.on ?? true);
   const next = () => src.find(s => !s.on && (s.id === 'meat' || (s.id === 'top' ? filled() : want.includes(s.id)))), fits = (s: Src) => s.id === 'meat' || (src[0].on && (s.id === 'top' ? filled() : want.includes(s.id)));
   S.mode = 'plate'; say(burger ? 'Vamos montar o hambúrguer!' : 'Vamos montar o cachorro-quente!'); hintNow();
-  S.hint = () => { const n = next(); return n ? { k: 'plate', a: project(at(n.home[0], .4, n.home[2])), b: project(at(0, .4, PZ)) } : { k: 'bell', a: project(at(BELL[0], .5, BELL[1])) }; };
+  // ---- molho: ela segura a bisnaga de ponta-cabeça e o risco aparece conforme passa por cima ----
+  const sauces = (['ketchup', 'mustard'] as const).filter(i => want.includes(i)).map(id => { const q = makeSquirt(id); q.obj.position.set(0, .13, PZ); q.obj.scale.setScalar(SNACK); if (!burger) stage.add(q.obj); return { id, q, amt: 0 }; }), sauceOf = (s: Src) => sauces.find(z => z.id === s.id), L = .84 * SNACK, H = 1.5, tip: Vec3 = [0, 0, 0], aim: Vec3 = [0, 0, 0]; let over = false, turn = 0, kNow = 0, kLast = 0, tick = 0;
+  const tipAt = (k: number, id: 'ketchup' | 'mustard') => { squirtAt(k, id, tip); tip[0] *= SNACK; tip[1] = .19 + tip[1] * SNACK; tip[2] = PZ + tip[2] * SNACK; };
+  S.hint = () => { const n = next(), z = n && sauceOf(n); if (n && z) return { k: 'squirt', a: project(at(n.home[0], .8, n.home[2])), via: project(at(L, 1, PZ)), b: project(at(-L, 1, PZ)) }; return n ? { k: 'plate', a: project(at(n.home[0], .4, n.home[2])), b: project(at(0, .4, PZ)) } : { k: 'bell', a: project(at(BELL[0], .5, BELL[1])) }; };
   async function place(s: Src) {
-    s.on = true; did('plate'); S.mode = 'busy';
-    if (s.id === 'ketchup' || s.id === 'mustard') { // aperta sozinha, seguindo o risco
-      const q = makeSquirt(s.id), P = (k: number): Vec3 => { const a = squirtAt(k, s.id as 'ketchup'); return [a[0] * SNACK, .13 + a[1] * SNACK + .06, PZ + a[2] * SNACK]; }; q.obj.position.set(0, .13, PZ); q.obj.scale.setScalar(SNACK); q.setTime(0); stage.add(q.obj);
-      const H = 1.5, o = s.o, tip = P(0); await Promise.all([fly(o, [tip[0], tip[1] + H, tip[2]], undefined, .4, .4), tween(.4, k => { o.rotation.x = Math.PI * k; })]); sfx.squirt();
-      await tween(1, k => { q.setTime(k); const a = P(k); o.position.set(a[0], a[1] + H, a[2]); }, k => k); await Promise.all([fly(o, s.home, undefined, .4, .6), tween(.4, k => { o.rotation.x = Math.PI * (1 - k); })]);
-    } else {
-      const y = burger ? pile : .13 + SAUSAGE_Y * SNACK; await fly(s.o, [0, y, PZ], SNACK, .3, .5); if (s.fit) void tween(.2, s.fit); pile += s.h * SNACK; sfx.plop();
-      if (s.id === 'top') await tween(.25, k => { s.o.scale.y = SNACK * (1 - .16 * Math.sin(k * Math.PI)); });
-    }
+    s.on = true; did('plate'); S.mode = 'busy'; const y = burger ? pile : .13 + SAUSAGE_Y * SNACK; await fly(s.o, [0, y, PZ], SNACK, .3, .5); if (s.fit) void tween(.2, s.fit); pile += s.h * SNACK; sfx.plop();
+    if (s.id === 'top') await tween(.25, k => { s.o.scale.y = SNACK * (1 - .16 * Math.sin(k * Math.PI)); });
     S.mode = 'plate'; if (ready()) { sfx.plim(); say('Agora toca o sino!'); } hintNow();
+  }
+  /** solta a bisnaga: se já passou bastante, o resto se completa; senão ela volta e o que caiu fica */
+  async function endSauce(s: Src) {
+    const z = sauceOf(s)!, a = turn, o = s.o; S.mode = 'busy'; if (over) z.amt = z.q.paint(kLast, kNow); over = false; // passada muito rápida também vale
+    const enough = z.amt > CFG.risco; if (enough) { s.on = true; did('squirt'); }
+    await Promise.all([fly(o, s.home, undefined, .4, .6), tween(.35, k => { o.rotation.x = Math.PI * a * (1 - k); }), enough ? tween(.35, k => { z.q.paint(0, k); }, k => k) : wait(0)]); turn = 0; o.rotation.x = 0;
+    if (!enough) teach('squirt'); S.mode = 'plate'; if (ready()) { sfx.plim(); say('Agora toca o sino!'); } hintNow();
   }
   async function refuse(s: Src) { sfx.nope(); teach('plate'); const o = s.o; S.mode = 'busy'; await fly(o, s.home, undefined, .3, .3); await tween(.4, k => { o.rotation.z = Math.sin(k * Math.PI * 4) * .16; }); o.rotation.z = 0; S.mode = 'plate'; }
   let drag: Src | null = null;
-  const stop = onTick((dt, t) => { for (const p of puffs) p.update(dt, t); if (S.mode === 'plate') bell.obj.scale.setScalar(ready() ? 1 + Math.abs(Math.sin(T * 5)) * .1 : 1); halo.visible = !!drag; });
+  const stop = onTick((dt, t) => { for (const p of puffs) p.update(dt, t); if (S.mode === 'plate') bell.obj.scale.setScalar(ready() ? 1 + Math.abs(Math.sin(T * 5)) * .1 : 1); halo.visible = !!drag;
+    const z = drag && src[0].on && sauceOf(drag); if (!z) return; // a bisnaga vira e segue o risco; o dedo manda só no quanto
+    const o = drag!.o, e = 1 - Math.exp(-dt * 20); turn += ((over ? 1 : 0) - turn) * e; o.rotation.x = Math.PI * turn; if (over) { tipAt(kNow, z.id); aim[0] = tip[0]; aim[1] = tip[1] + H; aim[2] = tip[2]; }
+    o.position.set(o.position.x + (aim[0] - o.position.x) * e, o.position.y + (aim[1] - o.position.y) * e, o.position.z + (aim[2] - o.position.z) * e);
+    if (over && turn > .85 && Math.abs(kNow - kLast) > .004) { z.amt = z.q.paint(kLast, kNow); kLast = kNow; if (T - tick > .2) { tick = T; sfx.squeeze(); } if (z.amt > .97) { const d = drag!; drag = null; void endSauce(d); } }
+  });
   S.handlers.plate = {
     down(x, y) {
       const q = local(x, y, .3); if (Math.hypot(q[0] - BELL[0], q[2] - BELL[1]) < .95) { if (src[0].on && (!burger || get('top')!.on)) { S.mode = 'busy'; fin(); } else { sfx.bell(); hintNow(); } return; }
-      let m = 1.05; drag = null; for (const s of src) { if (s.on) continue; const h = s.id === 'ketchup' || s.id === 'mustard' ? local(x, y, .8) : q, d = Math.hypot(h[0] - s.home[0], h[2] - s.home[2]); if (d < m) { m = d; drag = s; } } if (drag) sfx.tap();
+      let m = 1.05; drag = null; for (const s of src) { if (s.on) continue; const h = s.id === 'ketchup' || s.id === 'mustard' ? local(x, y, .8) : q, d = Math.hypot(h[0] - s.home[0], h[2] - s.home[2]); if (d < m) { m = d; drag = s; } } if (drag) { sfx.tap(); aim[0] = drag.home[0]; aim[1] = .3; aim[2] = drag.home[2]; over = false; turn = 0; }
     },
-    move(x, y) { if (!drag) return; const q = local(x, y, .8); drag.o.position.set(q[0], .8, q[2]); },
-    up(x, y) { if (!drag) return; const s = drag, q = local(x, y, .8), tap = Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14; drag = null; if (!tap && Math.hypot(q[0], q[2] - PZ) > 2.3) return void fly(s.o, s.home, undefined, .3, .3); void (fits(s) ? place(s) : refuse(s)); },
+    move(x, y) {
+      if (!drag) return; const q = local(x, y, .8), z = src[0].on && sauceOf(drag);
+      if (z) { const e = local(x, y, 1), k = (e[0] / L + 1) / 2, on = Math.abs(e[0]) < L + .4 && Math.abs(e[2] - PZ) < 1; kNow = Math.min(1, Math.max(0, k)); if (on && !over) kLast = kNow; over = on; aim[0] = q[0]; aim[1] = .8; aim[2] = q[2]; return; }
+      drag.o.position.set(q[0], .8, q[2]); },
+    up(x, y) { if (!drag) return; const s = drag, q = local(x, y, .8), tap = Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14; drag = null; if (src[0].on && sauceOf(s)) return void endSauce(s); if (!tap && Math.hypot(q[0], q[2] - PZ) > 2.3) return void fly(s.o, s.home, undefined, .3, .3); void (fits(s) ? place(s) : refuse(s)); },
   };
   await end; did('bell'); S.hint = null; sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5); stop();
-  return [{ id: kind, v }, ...want.filter(i => get(i)!.on).map(id => ({ id, v: 1 }))];
+  return [{ id: kind, v }, ...want.filter(i => get(i)!.on || (sauces.find(z => z.id === i)?.amt ?? 0) > .25).map(id => ({ id, v: 1 }))];
 }

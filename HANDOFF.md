@@ -28,8 +28,11 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo e tomate conforme o pedido.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
 
+- **Sobremesa** (qualquer modo): taça de sorvete de morango, chocolate ou creme, com granulado, calda ou cereja. O mesmo cliente pede depois do prato: a primeira vez no segundo prato certo, depois às vezes (`CFG.sobremesaDepois`, `CFG.chanceSobremesa`). Para testar: `?admin-sobremesa=icecream,vanilla,cherry` (já no primeiro cliente; vazio = sorteada) ou `?admin-pedido=icecream,chocolate,sprinkles` (direto como pedido).
+
+Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica (`CFG.risco`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
+
 ### Próximas receitas (ideias do Igor)
-- **Sobremesa do mesmo cliente:** depois do prato, ele pede um doce em vez de ir embora.
 - **Confeitaria**, com bolo: misturar a massa, assar, cobrir e enfeitar. Pode ser um quarto botão na tela de início.
 
 ### Escolhas para confirmar

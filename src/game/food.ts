@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { makeCarbonara } from '../models/carbonara';
+import { makeIceCream } from '../models/icecream';
 import { makeFood } from '../models/foods';
 import { makeCutTopping, makePizza } from '../models/pizza';
 import { makePlate } from '../models/props';
 import { makeSnack } from '../models/snack';
 import { makeCutVeg } from '../models/prep';
-import { VEG, type ExtraId, type Food, type FoodId, type MealId, type ToppingId } from '../models/types';
+import { biter } from './bite';
+import { FLAVORS, SWEETS, VEG, type ExtraId, type FlavorId, type SweetId, type Food, type FoodId, type MealId, type ToppingId } from '../models/types';
 
 /** Comidas que ela busca na tigela e corta na tábua. */
 export type CutId = 'tomato' | 'carrot' | 'broccoli' | 'pepperoni' | 'mushroom';
@@ -27,10 +29,10 @@ export interface Bite { bite(k: number): void; v: number; at: [number, number] }
 /** Prato pronto, como sai da cozinha. */
 export function plated(items: { id: FoodId; v: number }[]): { obj: THREE.Group; bites: Bite[] } {
   const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id); obj.add(makePlate(1.8));
-  const shrink = (o: THREE.Object3D, s: number) => (k: number) => { o.scale.setScalar(Math.max(.01, s * (1 - k))); o.visible = k < 1; };
-  if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
+  if (id === 'icecream') { const c = makeIceCream(rest.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .14; c.obj.scale.setScalar(1.5); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
+  else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
   else if (id === 'pizza') { const p = makePizza(rest as ToppingId[]); p.complete(v); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }
-  else if (id === 'burger' || id === 'hotdog') { const o = makeSnack(id, rest as ExtraId[], v); o.position.y = .13; o.scale.setScalar(1.2); obj.add(o); bites.push({ bite: shrink(o, 1.2), v, at: [0, 0] }); }
-  else for (const i of items) { const f = served(i.id, i.v).obj, s = SLOT[i.id]!; f.position.set(s[0], .13, s[1]); f.scale.setScalar(s[2]); obj.add(f); bites.push({ bite: shrink(f, s[2]), v: i.v, at: [s[0], s[1]] }); }
+  else if (id === 'burger' || id === 'hotdog') { const o = makeSnack(id, rest as ExtraId[], v); o.position.y = .13; o.scale.setScalar(1.2); obj.add(o); bites.push({ bite: biter(o, 6), v, at: [0, 0] }); }
+  else for (const i of items) { const f = served(i.id, i.v).obj, s = SLOT[i.id]!; f.position.set(s[0], .13, s[1]); f.scale.setScalar(s[2]); obj.add(f); bites.push({ bite: biter(f, items.length > 1 ? 3 : 6, i.id === 'fish' ? -1 : 1, i.id === 'rice' ? f.children.slice(0, 2) : []), v: i.v, at: [s[0], s[1]] }); }
   return { obj, bites };
 }

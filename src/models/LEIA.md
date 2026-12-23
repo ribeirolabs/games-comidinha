@@ -63,7 +63,21 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makePotPasta(): { obj, setDone(v), update(dt, t) }` origem no fundo interno da panela, como `makePotRice`, com a mesma água no começo: 0 = fios duros em leque, saindo da panela; amolecem e afundam; 1 = macarrão cozido, enrolado e úmido; 2 = seco e queimado
 - `makePasta(v): Group` macarrão escorrido, monte de raio ≈.62 apoiado em y=0 (0 cru e duro, 1 no ponto, 2 queimado)
 - `makeBacon(v): { obj, setDone(v) }` cubinhos de bacon espalhados em raio ≈.75, y=0: rosado, dourado, queimado
-- `makeMixBowl(): { obj, setEgg(k), setCheese(k), setMix(k), setPour(k) }` tigela funda e aberta, raio ≈1.35, altura ≈.75, apoiada em y=0. `setEgg` = o ovo inteiro em (0, 1.7, 0) bate na borda, quebra e cai dentro (sons em `EGG_CUES`); `setCheese` = queijo ralado caindo de y≈1.7; `setMix` = gema, clara e queijo virando creme amarelo liso; `setPour` = esvazia enquanto a tigela vira (quem inclina é o jogo)
+- `makeMixBowl(): { obj, setEgg(k, i), setCheese(k), setMix(k), setPour(k) }` tigela funda e aberta, raio ≈1.35, altura ≈.75, apoiada em y=0. `setEgg(k, i)` = o ovo i (0 a 2), inteiro em (0, 1.7, 0) bate na borda, quebra e cai dentro (sons em `EGG_CUES`); `setCheese` = queijo ralado caindo de y≈1.7; `setMix` = gema, clara e queijo virando creme amarelo liso; `setPour` = esvazia enquanto a tigela vira (quem inclina é o jogo)
 - `makeWhisk()`, `makeSpoon(): Group` batedor de arame e colher de pau, origem na ponta que mexe, cabo para +x -z e para cima
 - `makePanMix(vPasta, vBacon): { obj, setPasta(k), setCream(k), setMix(k) }` dentro da frigideira (raio útil ≈1, origem no fundo interno): começa só com o bacon; o macarrão cai; o creme é derramado por cima; misturando, tudo fica envolvido e brilhante
 - `makeCarbonara(v, vBacon?): { obj, setEaten(k) }` pronto no prato de raio 1.8, sem o prato: ninho alto de raio ≈1.15 com bacon, queijo e pimenta. v 0 = duro e pálido, 1 = no ponto, 2 = queimado. `setEaten` some aos poucos, parecendo mordido, sem encolher igual a um balão
+
+## icecream.ts (sobremesa)
+Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na bancada (escala ≈1.5)
+- `makeCup(): Group` taça de sorvete vazia, ≈.76 de altura, boca de raio ≈.77, com pé
+- `makeTub(id: FlavorId): { obj, dig(k) }` pote do sabor, raio ≈.73, altura ≈.5, cheio; `dig` 0..1 abre o sulco por onde a colher passou. `digAt(k): [x, y, z]` centro do boleador (em escala ≤ .7) acompanhando o sulco, da esquerda para a direita
+- `makeScooper(): Group` boleador, origem no centro da concha (raio ≈.6, aberta para cima), cabo para +x -z e para cima. A bola encaixa com a mesma posição e a mesma escala
+- `makeBall(id: FlavorId): Group` bola de raio ≈.46 com textura de sorvete e barrinha irregular embaixo, origem no centro. A forma é a mesma nos três sabores: as coberturas são moldadas nela, então não gire a bola na taça
+- `ballAt(i, n): [x, y, z]` centro da bola i, de n (1 ou 2), dentro da taça
+- `makeSweet(id: SweetId): Group` de onde ela pega a cobertura: vidrinho de granulado, jarrinha de calda (bico para -x, ponta em `JUG_LIP`), potinho com cerejas. Raio ≤ .55
+- `makeTopping(id: SweetId, n): { obj, setTime(k), paint(x, z, dt), fill(k), nozzle }` a cobertura sobre as n bolas, no espaço da taça
+  - `paint`: chamado a cada quadro com o dedo em cima da taça; cai só ali (raio ≈.3), fica, e a calda escorre pela ladeira. Mostra o fio ou os grãos no ar, que acabam sozinhos quando ela para. Devolve quanto já cobriu, 0..1 (uma passada calma pelo meio dá ≈.8). Na cereja devolve 0
+  - `fill(k)`: completa só o que falta, até ficar igual a `setTime(1)`. `setTime(k)`: a animação inteira sem dedo; 0 limpa, 1 completa
+  - `nozzle`: altura do bico. O tempo da queda segue o relógio do jogo (`T`)
+- `makeIceCream(flavors: FlavorId[], sweets: SweetId[]): { obj, setEaten(k) }` taça pronta, igual à que ela montou; `setEaten` tira o sorvete às colheradas (a cereja vai inteira na primeira, depois uma bola e a outra; nada encolhe) e deixa a taça vazia
