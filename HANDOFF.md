@@ -18,8 +18,8 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 - Do quarto pedido em diante, podem vir 3 comidas (`CFG.faceis`, `CFG.chanceTres`).
 - A mãozinha sugere o arroz antes do peixe ou do ovo, porque ele demora mais.
 
-## Próxima etapa: endereço próprio (GitHub Pages)
-O Igor escolheu deixar o repositório público e usar o GitHub Pages. `.github/workflows/pages.yml` monta e põe no ar a cada mudança na `main`. Falta: tornar o repositório público e ligar o Pages (Settings > Pages > Source: GitHub Actions), que só o Igor consegue fazer, e levar este branch para a `main`. O endereço será https://ribeirolabs.github.io/games-comidinha/. Abrir sem internet foi testado aqui; ícone e tela cheia, só no tablet.
+## Endereço do jogo
+https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
