@@ -3,7 +3,7 @@ import { camera, canvas, draw, onTick, placeCamera, project, renderer, run } fro
 import { startAudio, toggleMute } from './game/audio';
 import { CFG } from './game/config';
 import { at, initKitchen } from './game/kitchen';
-import { begin, debug, initSalon } from './game/salon';
+import { begin, debug, initSalon, progress, restore, warmPeople } from './game/salon';
 import { S } from './game/state';
 import { $, updateUI, warmThumbs } from './game/ui';
 
@@ -18,11 +18,15 @@ $('snd').onclick = () => $('snd').classList.toggle('mudo', toggleMute());
 
 // ---- início ----
 onTick(dt => { S.idle += dt; });
-initSalon(); const kw = initKitchen(); draw();
+const paint = () => new Promise<void>(r => requestAnimationFrame(() => setTimeout(r, 0)));
+async function boot() { // em pedaços, para a panelinha do carregamento aparecer e continuar mexendo
+  await paint(); await paint(); initSalon(); await paint(); const kw = initKitchen(); await paint(); warmPeople(); await paint(); warmThumbs(); await paint();
+  placeCamera(); renderer.compile(kw.scene, camera); draw(); run(updateUI); $('go').removeAttribute('disabled'); $('load').classList.add('fim'); setTimeout(() => $('load').remove(), 600);
+}
 $('go').onclick = () => { if (S.mode !== 'title') return; startAudio(); S.mode = 'busy'; $('start').hidden = true; void begin(); };
-run(updateUI);
-// o que é pesado fica para depois do primeiro quadro, com o título já na tela
-setTimeout(() => { warmThumbs(); placeCamera(); renderer.compile(kw.scene, camera); $('go').removeAttribute('disabled'); }, 60);
+const hot = (window as any).claude?.hot; // só existe quando o jogo roda como artifact
+hot?.snapshot?.(progress); if (hot?.ready) hot.ready(restore); else restore(hot?.data);
+void boot();
 
 /** Ganchos para os testes automáticos (ferramentas/jogar.mjs). */
 (window as any).game = { CFG, S, debug, bell: () => project(at(3.35, .3, 1.75)), get hint() { return S.hint?.(); }, get its() { return S.its.map(i => ({ id: i.id, st: i.st, t: i.t, raw: i.raw, ok: i.ok })); } };

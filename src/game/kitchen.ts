@@ -16,13 +16,15 @@ export function initKitchen() { world = makeKitchenWorld(); world.scene.add(make
 export const at = (x: number, y: number, z: number): Vec3 => [SX + x, y, z];
 /** Dedo -> ponto da etapa atual, na altura h. */
 export function local(x: number, y: number, h: number): Vec3 { const q = pick(x, y, h); return [q[0] - SX, q[1], q[2]]; }
-const view = (x: number): Shot => ({ t: [x, .3, -.05], w: 11.1, h: 5.9, pitch: .82 });
+/** Enquadramento de cada etapa: o mais perto que mostra tudo. */
+export interface Frame { w: number; h: number; x?: number; z?: number }
+const view = (x: number, f: Frame): Shot => ({ t: [x + (f.x ?? 0), .3, f.z ?? .1], w: f.w, h: f.h, pitch: .84 });
 
-export async function nextStage(build: (g: THREE.Group) => void) {
+export async function nextStage(frame: Frame, build: (g: THREE.Group) => void) {
   const old = stage; if (old) SX += 15;
   stage = new THREE.Group(); stage.position.x = SX; build(stage); world.scene.add(stage);
-  if (!old) { world.setShadow([SX, 0, 0], 7.5); setShot(view(SX)); setWorld(world); await iris(false); }
-  else { world.setShadow([SX - 7, 0, 0], 14); sfx.whoosh(); await moveShot(view(SX), .8); world.setShadow([SX, 0, 0], 7.5); dispose(old); }
+  if (!old) { world.setShadow([SX, 0, 0], 7.5); setShot(view(SX, frame)); setWorld(world); await iris(false); }
+  else { world.setShadow([SX - 7, 0, 0], 14); sfx.whoosh(); await moveShot(view(SX, frame), .8); world.setShadow([SX, 0, 0], 7.5); dispose(old); }
   return stage;
 }
 /** Leva um objeto em arco até `to`. */

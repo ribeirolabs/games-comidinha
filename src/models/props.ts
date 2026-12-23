@@ -341,7 +341,7 @@ export function makeStove(w: number, xs: number[]): Stove {
 }
 /** Frigideira: esmalte terracota por fora, ferro por dentro. Cabo para trás à direita. */
 export function makePan(): THREE.Group {
-  const k = new Kit(), out = mat.enamel('#a24e3b'), iron = memo('p:panIn', () => new THREE.MeshPhysicalMaterial({ color: '#34302f', roughness: .5, metalness: .2, normalMap: rep(bumps.fine(), 2), normalScale: N(.35), clearcoat: .35, clearcoatRoughness: .35 }));
+  const k = new Kit(), out = mat.enamel('#a24e3b'), iron = memo('p:panIn', () => new THREE.MeshPhysicalMaterial({ color: '#b9aa98', roughness: .5, metalness: .05, normalMap: rep(bumps.fine(), 2), normalScale: N(.35), clearcoat: .35, clearcoatRoughness: .35 }));
   k.add(wobble(lathe([[0, 0], [.86, 0], [.92, .02], [.98, .09], [1.08, .33], [1.12, .39], [1.12, .42], [1.095, .435]], 72), .006, 1.5), out);
   k.add(wobble(lathe([[1.1, .432], [1.075, .43], [1.05, .39], [.97, .17], [.93, .13], [.86, .12], [0, .12]], 72), .005, 1.5), iron);
   const a = -.98, c = Math.cos(a), s = Math.sin(a), at = (r: number, y: number) => [c * r, y, s * r];

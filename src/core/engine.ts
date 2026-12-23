@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { clamp, mix, smooth } from './util';
 
@@ -31,7 +32,7 @@ function roomEnv() {
   const s = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1);
   const add = (color: string, k: number, p: Vec3, z: Vec3) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...p); m.scale.set(...z); s.add(m); };
   add('#e8d3bd', .62, [0, 0, 0], [20, 12, 20]);           // paredes
-  add('#b88a5e', .42, [0, -5.9, 0], [19.5, .1, 19.5]);    // chão devolve cor quente
+  add('#b79a7c', .4, [0, -5.9, 0], [19.5, .1, 19.5]);    // chão devolve cor quente
   add('#fff6ea', 1.0, [0, 5.9, 0], [19.5, .1, 19.5]);     // teto
   add('#eaf4ff', 7, [-9.8, 2, 3], [.1, 5, 4]);            // janelas
   add('#eaf4ff', 7, [-9.8, 2, -3], [.1, 5, 4]);
@@ -80,7 +81,7 @@ function setup() {
     Object.assign(ao.configuration, { aoRadius: .55, distanceFalloff: .6, intensity: 2.6, color: new THREE.Color('#2a1208'), halfRes: true, gammaCorrection: false, aoSamples: 12, denoiseSamples: 4, denoiseRadius: 8 });
     composer.addPass(ao);
   } else { rp = new RenderPass(world.scene, camera); composer.addPass(rp); }
-  composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(Finish));
+  composer.addPass(new OutputPass()); if (quality > 1) composer.addPass(new FXAAPass()); composer.addPass(new ShaderPass(Finish));
   size(true);
 }
 export function setWorld(w: World) { world = w; if (!composer && quality > 0) setup(); if (ao) ao.scene = w.scene; if (rp) rp.scene = w.scene; }

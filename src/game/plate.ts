@@ -15,7 +15,7 @@ const BELL = [3.35, 1.75];
 /** Montagem: põe no prato o que foi pedido e toca o sino. */
 export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked[]> {
   let fin!: () => void; const end = new Promise<void>(r => fin = r), src: Src[] = [], puffs: Puff[] = [], bell = makeBell(), halo = makeRing(1.98);
-  await nextStage(g => {
+  await nextStage({ w: 9.4, h: 6, z: -.3 }, g => {
     const p = makePlate(1.8); p.position.set(0, 0, .1); halo.position.set(0, .02, .1); halo.visible = false; g.add(p, halo);
     VEG.forEach((id, i) => {
       const z = -1.55 + i * 1.6, b = makeBowl(.74, .4, ['#c98a6c', '#7f9f94', '#d6b069'][i]); b.position.set(-3.4, 0, z); g.add(b);

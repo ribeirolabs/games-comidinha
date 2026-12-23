@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#e8d5c0">
 <title>Jogo de comidinha</title>
+<meta name="claude:search" content="Jogo de restaurante em 3D para criança pequena, jogável por toque no tablet e sem precisar ler. Uma chef anota pedidos na mesa, corta o peixe, frita e cozinha no ponto certo, monta o prato e entrega; o cliente responde com um certinho ou um X. Visual de miniatura aconchegante. Também: jogo de cozinha, cooking game, restaurante infantil.">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -21,7 +22,9 @@
   <svg id="hand" viewBox="0 0 64 76" aria-hidden="true"><circle cx="20" cy="12" r="10" fill="none" stroke="#ffd45a" stroke-width="4"/><path d="M14 13a6 6 0 0 1 12 0v22l3-1a5 5 0 0 1 8 1 5 5 0 0 1 8 2 5 5 0 0 1 9 4v14c0 12-7 19-18 19-10 0-14-4-18-11L6 47c-3-5 3-9 7-5l1 2z" fill="#fff" stroke="#4a3328" stroke-width="3" stroke-linejoin="round"/></svg>
   <div id="start"><h1>Jogo de comidinha</h1><button id="go" aria-label="Jogar" disabled><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 6l25 14L9 34z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg></button></div>
   <div id="iris"></div>
+  <div id="load"><svg viewBox="0 0 120 110" aria-label="Carregando"><g fill="none" stroke="#b89a7c" stroke-width="6" stroke-linecap="round"><path d="M44 34c-8-9 8-13 0-24"/><path d="M60 34c-8-9 8-13 0-24"/><path d="M76 34c-8-9 8-13 0-24"/></g><rect x="18" y="44" width="84" height="10" rx="5" fill="#8d5a3a"/><path d="M24 58h72v26a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16z" fill="#5f8f84"/><path d="M22 66H10M98 66h12" stroke="#5f8f84" stroke-width="9" stroke-linecap="round"/></svg></div>
 </div>
+<script>if(!document.createElement("canvas").getContext("webgl2"))document.getElementById("load").innerHTML="<p>Este navegador não abre o 3D (WebGL 2).<br>Tente no Chrome ou no Safari atualizado.</p>"</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

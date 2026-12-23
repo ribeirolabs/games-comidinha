@@ -11,7 +11,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#e8d5c0;color:#4a3328;
 .bub.l{transform-origin:100% 100%}.bub.l::after{left:auto;right:18px;border-width:16px 0 0 22px}
 .bub img,#tk img{display:block;aspect-ratio:1;background:radial-gradient(circle at 50% 40%,#f1e6d3,#e2d3ba);border-radius:22%}
 .bub img{width:clamp(56px,12vmin,110px)}
-.bub.big img{width:clamp(80px,19vmin,170px)}
+.bub.big img{width:clamp(76px,16.5vmin,160px)}
 .bub i{font-style:normal;color:#d8503f;font-size:clamp(36px,8vmin,66px);line-height:1;padding:0 10px}
 .pop{animation:pop .4s cubic-bezier(.3,1.7,.5,1) backwards}
 @keyframes pop{from{transform:scale(0)}}
@@ -46,5 +46,8 @@ button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 #go svg{width:54%;margin-left:8%}
 #iris{position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;border-radius:50%;background:#5f8f84;transform:scale(0);transition:transform .45s ease-in}
 #iris.on{transform:scale(1)}
-.err{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#e8d5c0}
+#load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#e8d5c0;transition:opacity .5s}
+#load.fim{opacity:0}
+#load svg{width:clamp(120px,26vmin,220px);animation:panela .7s infinite alternate ease-in-out;will-change:transform}
+@keyframes panela{from{transform:translateY(5px) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
 @media(prefers-reduced-motion:reduce){.pop,.gauge.now>div{animation:none}}

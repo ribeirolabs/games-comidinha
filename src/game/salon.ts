@@ -16,14 +16,14 @@ import { S, say, type Cooked } from './state';
 import { $, bubble, img, iris, mark, ticket, type Bubble } from './ui';
 
 const PI = Math.PI;
-export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.05, 1.5, -.8], w: 13.3, h: 7.1, pitch: .5 }, title: { t: [.2, 1.15, 1.7], w: 5, h: 3.5, pitch: .16 } };
-const near = (c: Customer): Shot => ({ t: [c.x + .35, 1.45, -.6], w: 5.4, h: 3.7, pitch: .2 });
+export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.35, 1.45, -.8], w: 12.7, h: 6.6, pitch: .5 }, title: { t: [.2, 1.15, 1.7], w: 5, h: 3.5, pitch: .16 } };
+const near = (c: Customer): Shot => ({ t: [c.x + .35, 1.45, -.6], w: 4.7, h: 3.3, pitch: .2 });
 const KIT = [4.4, -1.55], LANE = 1.25;
 
 interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'ordered' | 'out'; b?: Bubble; items?: FoodId[] }
 const cust: Customer[] = [], puffs = new Set<Puff>(), trail: THREE.Mesh[] = [];
 let world: World, room: Salon, chef: Person, ring: THREE.Object3D, ringS = [1, 1];
-let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, nLook = 0, nOrd = 0;
+let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, nLook = 0, nOrd = Number(new URLSearchParams(location.search).get('pedido') ?? 0); // ?pedido=2 começa no terceiro pedido (testes)
 
 export function initSalon() {
   world = makeSalonWorld(); room = makeSalon(); chef = makePerson(0); chef.obj.position.set(.2, 0, 1.8); chef.pose = 'wave'; ring = makeRing(1.18); ring.visible = false;
@@ -32,8 +32,14 @@ export function initSalon() {
   onTick((dt, t) => { if (!active) return; room.update(dt, t); chef.update(dt, t); for (const c of cust) c.p.update(dt, t); for (const p of puffs) p.update(dt, t); if (ring.visible) { const k = 1 + Math.sin(t * 5) * .04; ring.scale.set(ringS[0] * k, 1, ringS[1] * k); } });
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
+/** Cria todo mundo uma vez, para ninguém engasgar ao entrar (as geometrias ficam em cache). */
+export function warmPeople() { for (let i = 1; i < 6; i++) makePerson(i); }
 let active = true;
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
+
+/** Guarda e devolve o progresso quando a página recarrega sozinha por ter versão nova. */
+export const progress = () => ({ served: S.served, nOrd });
+export function restore(d?: { served?: number; nOrd?: number }) { if (!d?.served) return; S.served = d.served; nOrd = d.nOrd ?? nOrd; $('n').textContent = String(S.served); $('hearts').hidden = false; }
 
 /** Começo do jogo, depois do botão. */
 export async function begin() { sfx.yay(); say('Oi! Vamos cozinhar?'); chef.face = 'yay'; await moveShot(SHOT.salon, 1.1); chef.face = 'ok'; chef.pose = 'idle'; await spawn(); S.mode = 'salon'; say('Um cliente chegou! Toca nele!'); hint(); }
@@ -61,7 +67,7 @@ async function walk(pts: number[][], face?: number) {
   chef.walking = false; if (face != null) { const a = o.rotation.y, e = turn(face); await tween(.2, k => { o.rotation.y = a + e * k; }); }
 }
 function route(x: number, z: number) { const p: number[][] = [], c = chef.obj.position; if (c.z < LANE - .1) p.push([c.x, LANE]); if (z < LANE - .1) p.push([x, Math.max(LANE, Math.min(c.z, LANE + .3))]); p.push([x, z]); return p; }
-const toTable = (c: Customer) => walk(route(c.x + 1.24, TABLE_Z + .1), -1.95);
+const toTable = (c: Customer) => walk(route(c.x + 1.24, TABLE_Z + .1), -1.2);
 
 // ---- pedido e entrega ----
 async function goCustomer(c: Customer) {
@@ -70,7 +76,7 @@ async function goCustomer(c: Customer) {
   else if (order && c !== order.c) { say('Já, já eu volto!'); await wait(1.1); }
   else {
     c.b?.rm(); chef.pose = 'note'; c.p.pose = 'table'; await moveShot(near(c)); order ??= { c, items: c.items ??= newItems() };
-    const b = bubble(() => [c.x - .5, 1.95, CHAIR_Z + .3], [], true, true); say(`Eu quero ${lista(order.items)}, por favor!`);
+    const b = bubble(() => [c.x - .42, 2.12, CHAIR_Z + .3], [], true, true); say(`Eu quero ${lista(order.items)}, por favor!`);
     for (const i of order.items) { const m = img(i); m.className = 'pop'; b.inn.append(m); sfx.pop(); await wait(.6); }
     await wait(1.7); b.rm(); c.st = 'ordered'; ticket(order.items); chef.pose = 'idle'; await moveShot(SHOT.salon); say('Agora vamos para a cozinha!');
   }
@@ -80,7 +86,7 @@ function hint() {
   S.idle = S.served < 1 ? 1e3 : 0; ring.visible = true;
   if (order && !carry) { ring.position.set(4.4, .03, -1.1); ringS = [1.35, .8]; S.hint = () => ({ a: project([4.4, 1.2, -2.4]) }); return; }
   const c = carry ? order!.c : cust.find(c => c.st === 'wait'); if (!c) { ring.visible = false; S.hint = null; return; }
-  ringS = [1, 1]; ring.position.set(c.x, .03, TABLE_Z); S.hint = () => ({ a: project([c.x, 1.05, CHAIR_Z + .5]) });
+  ringS = [1, 1]; ring.position.set(c.x, .03, TABLE_Z); S.hint = () => ({ a: project([c.x, .85, TABLE_Z + .1]) });
 }
 async function goKitchen() {
   S.mode = 'busy'; S.hint = null; ring.visible = false; sfx.tap(); await walk(route(KIT[0], KIT[1]), PI);
@@ -98,10 +104,10 @@ function makeDish(items: Cooked[]) {
 }
 /** Compara o prato com o pedido. `show` = o que mostrar no balão quando dá errado. */
 export function judge(want: FoodId[], got: Cooked[]): { ok: boolean; s: string; show?: [FoodId, number]; q?: boolean } {
-  const art = (i: FoodId) => (i === 'carrot' ? 'a ' : 'o ') + NAME[i];
+  const art = (i: FoodId) => (i === 'carrot' ? 'A ' : 'O ') + NAME[i];
   const b = got.find(g => g.v > 1.35); if (b) return { ok: false, s: `Eca! ${art(b.id)} queimou!`, show: [b.id, 2] };
   const r = got.find(g => COOK.includes(g.id) && g.v < .8); if (r) return { ok: false, s: `Eca! ${art(r.id)} está cru!`, show: [r.id, 0] };
-  const m = want.find(w => !got.some(g => g.id === w)); if (m) return { ok: false, s: `Ué, faltou ${art(m)}!`, show: [m, 1], q: true };
+  const m = want.find(w => !got.some(g => g.id === w)); if (m) return { ok: false, s: `Ué, faltou ${art(m).toLowerCase()}!`, show: [m, 1], q: true };
   const x = got.find(g => !want.includes(g.id)); if (x) return { ok: false, s: `Ué, eu não pedi ${NAME[x.id]}!`, show: [x.id, 1] };
   return { ok: true, s: ['Hummm! Que delícia!', 'Nossa, que gostoso!', 'Uau! Adorei!'][S.served % 3] };
 }

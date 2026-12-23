@@ -1,8 +1,8 @@
-// Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url]
+// Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url] [primeiro pedido]
 // Usa dist/index.html: rode npm run build antes.
 // good = tudo certo; bad = queima; raw = tira cru; veg = esquece a verdura. Capturas em capturas/<modo>/
 import { createRequire } from 'module'; import { mkdirSync } from 'fs'; const { chromium } = createRequire(import.meta.url)('playwright');
-const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}`; mkdirSync(dir, { recursive: true });
+const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href, pedido = 0] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}_q${q}_p${pedido}`; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +W, height: +H }, hasTouch: true });
 let errs = 0, n = 0; p.on('pageerror', e => { errs++; console.log('ERRO', e.stack?.slice(0, 500)); }); p.on('console', m => { if (m.type() === 'error') { errs++; console.log('console', m.text().slice(0, 300)); } });
 const shot = s => p.screenshot({ path: `${dir}/${String(n++).padStart(2, '0')}_${s}.png` });
@@ -12,7 +12,7 @@ const rest = ms => p.waitForTimeout(ms / vel);
 const tap = async a => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.up(); };
 const drag = async (a, c) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 3 }); await p.mouse.move(...c, { steps: 3 }); await p.mouse.up(); };
 try {
-  await p.goto(`${base}?q=${q}&vel=${vel}&dpr=1`); await p.waitForSelector('#go:not([disabled])', { timeout: 60000 }); await rest(500); await shot('titulo'); await p.click('#go');
+  await p.goto(`${base}?q=${q}&vel=${vel}&dpr=1&pedido=${pedido}`); await p.waitForSelector('#go:not([disabled])', { timeout: 60000 }); await p.waitForTimeout(700); await rest(500); await shot('titulo'); await p.click('#go');
   for (let r = 0; r < +rounds; r++) {
     let s = await until(s => s.m === 'salon' && s.h); await rest(600); await shot('salao'); await tap(s.h.a); await until(s => /Eu quero/.test(s.said)); await rest(2300); await shot('pedido');
     s = await until(s => s.m === 'salon' && s.h && /cozinha/.test(s.said)); await rest(300); await shot('cozinha'); await tap(s.h.a); s = await until(s => s.m === 'cut' || s.m === 'stove');

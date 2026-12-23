@@ -18,13 +18,13 @@ import { hintNow, S } from './state';
 export async function cutStage() {
   const Q = 1.75, FY = .26, FZ = .1, N = 4;
   const fish = makeFood('fish', 0), f = fish.fish!, knife = makeKnifeHand(), dots: THREE.Mesh[] = [];
-  await nextStage(g => {
+  await nextStage({ w: 8.2, h: 5, x: -.35, z: .15 }, g => {
     const board = makeBoard(); board.position.set(0, 0, .05);
     fish.obj.scale.setScalar(Q); fish.obj.position.set(-.2, FY, FZ); g.add(board, fish.obj);
     for (let i = 0; i < 9; i++) { const m = mat.glow('#ffd84a').clone(); m.depthTest = false; const d = mesh(ball(.066, 12, 8), m); d.renderOrder = 5; d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
     knife.position.set(-1, 2.4, 1); g.add(knife);
-    const b = makeBowl(.72, .42, '#7f9f94'); b.position.set(-4.05, 0, 1); g.add(b);
-    for (const [x, z, r] of [[-.2, .06, 1.1], [.24, -.1, 1]]) { const t = makeFood('tomato'); t.obj.scale.setScalar(.72 * r); t.obj.position.set(-4.05 + x, .12, 1 + z); t.obj.rotation.y = x * 9; g.add(t.obj); }
+    const b = makeBowl(.72, .42, '#7f9f94'); b.position.set(-3.55, 0, 1); g.add(b);
+    for (const [x, z, r] of [[-.2, .06, 1.1], [.24, -.1, 1]]) { const t = makeFood('tomato'); t.obj.scale.setScalar(.72 * r); t.obj.position.set(-3.55 + x, .12, 1 + z); t.obj.rotation.y = x * 9; g.add(t.obj); }
   });
   const lineX = (i: number) => fish.obj.position.x + f.cutX(i) * Q, size = (i: number) => { const s = f.cutSize(i); return { top: s.top * Q, half: s.half * Q }; };
   let n = 0, p = 0, auto = false, hop = 0, drag = false, moved = 0, last = [0, 0], lastSlice = 0, fin!: () => void;

@@ -23,5 +23,9 @@ O estado atual e as próximas etapas estão em `HANDOFF.md`.
 - **Corte do peixe:** um corte de cada vez, nunca o peixe inteiro numa passada só.
 
 ## Técnica
-- Three.js, rodando no navegador do tablet.
-- O protótipo em `prototipo/` é referência de comportamento, não base de código: usa um motor WebGL próprio porque o Three.js não pôde ser instalado onde ele foi feito.
+- Three.js, TypeScript e Vite, rodando no navegador do tablet. `npm run dev` para jogar, `npm run build` gera um único `dist/index.html`.
+- Tudo é gerado por código (modelos, texturas e sons), sem baixar arquivos.
+- Estilo visual: miniatura realista e fofa. Materiais foscos com textura (`src/core/materials.ts`), luz de janela, sombra suave. Nada de brilho de plástico nem cor de bala.
+- Medidas e API dos modelos em `src/models/LEIA.md`. Tempos e pedidos em `src/game/config.ts`.
+- O navegador daqui não tem placa de vídeo. Para conferir: `node ferramentas/foto.mjs` (uma vista de modelo) e `node ferramentas/jogar.mjs` (a partida inteira, com capturas).
+- `prototipo/` é só referência histórica de comportamento.
