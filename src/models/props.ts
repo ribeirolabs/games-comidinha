@@ -6,6 +6,7 @@ import { ball, lathe, paint, rbox, tube as rawTube, wobble } from '../core/shape
 import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex, rep, roughTex, tileNoise, woodTex } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
 import { cached, casterOf, cbox, coin, fuse, shadowGeo, tidy, weldNormals } from './leve';
+import { LOOK_CASA, roomKey, type Look, type RoomId } from './rooms/types';
 import type { Puff } from './types';
 
 /** Cozinha em primeira pessoa: cenário, utensílios, mão com faca e efeitos. */
@@ -51,9 +52,9 @@ const blot = (f: number) => {
   return (u: number, v: number) => { d ??= memo('p:blot' + f, make); const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = (p: number, r: number) => d[(r % n) * n + p % n]; return mix(mix(q(i, j), q(i + 1, j), a), mix(q(i, j + 1), q(i + 1, j + 1), a), b); };
 };
 /** pedra clara e quente da bancada, 6 x 6 unidades */
-const stone = () => memo('p:stone', () => {
-  const A = hex('#dccab2'), B = hex('#ceb99f'), C = hex('#eaddc9'), D = hex('#94785c');
-  const bl = blot(4), map = colorTex('bancada', 1024, 1024, (u, v, x, y) => {
+const stone = (look: Look) => memo('p:stone' + look.id, () => {
+  const [A, B, C, D] = look.stone.map(hex);
+  const bl = blot(4), map = colorTex(roomKey(look.id, 'bancada'), 1024, 1024, (u, v, x, y) => {
     const w = bl(u, v); let p = mixRGB(A, w > .5 ? B : C, Math.min(1, Math.abs(w - .5) * 3.2));
     const s = noise3((x % 1024) * .19, y * .19, 9), f = noise3(x * .5, y * .5, 3);
     p = mixRGB(p, D, smoothstep(.8, .92, s) * .3); p = mixRGB(p, C, smoothstep(.82, .95, noise3(x * .12, y * .12, 40)) * .55);
@@ -69,10 +70,10 @@ const tileCell = (u: number, v: number) => {
   const k = .055, qx = Math.max(k - ex, 0), qy = Math.max(k - ey, 0); // canto arredondado
   return { d: qx > 0 && qy > 0 ? k - Math.hypot(qx, qy) : Math.min(ex, ey), f, g, id };
 };
-const tiles = () => memo('p:tiles', () => {
-  const r = rng(12), sh = Array.from({ length: 256 }, () => r()), G = hex('#e6dac6'), A = hex('#8bb8a9'), B = hex('#afd1c2'), C = hex('#74a799');
+const tiles = (look: Look) => memo('p:tiles' + look.id, () => {
+  const r = rng(12), sh = Array.from({ length: 256 }, () => r()), [A, B, C, G] = look.tile.map(hex);
   const s = (id: number, k: number) => sh[(id * 3 + k * 37) % 256];
-  const map = colorTex('azulejo', 1024, 768, (u, v) => {
+  const map = colorTex(roomKey(look.id, 'azulejo'), 1024, 768, (u, v) => {
     const c = tileCell(u, v), q = s(c.id, 0), w = noise3(c.f * 3 + c.id, c.g * 3, 2) * .6 + noise3(c.f * 9 + c.id, c.g * 9, 7) * .4;
     let p = mixRGB(A, q > .5 ? B : C, Math.abs(q - .5) * 1.25); p = mixRGB(p, w > .5 ? B : C, Math.abs(w - .5) * .7);
     p = mixRGB(hex('#c9c3ae'), p, smoothstep(.02, .05, c.d) * .45 + .55); // esmalte mais fino na beirada
@@ -88,14 +89,14 @@ const tiles = () => memo('p:tiles', () => {
   return new THREE.MeshStandardMaterial({ map: rep(map, ...k), normalMap: rep(normal, ...k), normalScale: N(.7), roughnessMap: rep(rough, ...k), roughness: 1 });
 });
 /** Parede com o azulejo do preparo, de frente para +z, em uma cena onde a cozinha está na escala k. */
-export function tileWall(x0: number, x1: number, y0: number, y1: number, k: number) {
+export function tileWall(x0: number, x1: number, y0: number, y1: number, k: number, look: Look = LOOK_CASA) {
   const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / k / 200, p.getY(i) / k / 9); return { g, m: tiles() };
+  for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / k / 200, p.getY(i) / k / 9); return { g, m: tiles(look) };
 }
 /** esmalte com pintinhas, para pratos e tigelas */
-const speckled = (color: string) => memo('p:speck' + color, () => {
+const speckled = (color: string, room: RoomId = 'casa') => memo('p:speck' + room + color, () => {
   const A = hex(color), D = mixRGB(A, hex('#6b4a30'), .62), L = mixRGB(A, [255, 250, 240], .35), Q = mixRGB(A, hex('#8a6a4a'), .16);
-  const bl = blot(5), map = colorTex('speck' + color, 512, 512, (u, v, x, y) => {
+  const bl = blot(5), map = colorTex(roomKey(room, 'speck' + color), 512, 512, (u, v, x, y) => {
     const w = bl(u, v), a = noise3(x * .28, y * .28, 21), p = mixRGB(A, w > .5 ? L : Q, Math.min(1, Math.abs(w - .5) * 3));
     return mixRGB(p, D, smoothstep(.84, .92, a) * .5);
   });
@@ -151,46 +152,46 @@ function crock(k: Kit, x: number, z: number) {
   k.add(rod(.035, 1.0), d, [x + .1, .9, z + .06], [.1, 0, -.22]).add(cbox(.24, .42, .05, .02), d, [x + .24, 1.52, z + .13], [.1, .3, -.22]);
   k.add(rod(.03, 1.0), mat.steel(), [x + .02, .9, z - .1], [-.08, 0, -.03]).add(ball(.15, 12, 8), mat.steel(), [x + .04, 1.5, z - .15], [-.08, 0, 0], [1, 1.2, .35]);
 }
-function jar(k: Kit, x: number, z: number, h: number, R: number, color: string, y = 0) {
-  k.add(wobble(lathe([[0, 0], [R * .88, 0], [R, .04], [R * 1.02, h * .5], [R * .96, h * .9], [R * .8, h], [0, h]], 24), .008, 2, x), speckled(color), [x, y, z]);
+function jar(k: Kit, look: Look, x: number, z: number, h: number, R: number, color: number, y = 0) {
+  k.add(wobble(lathe([[0, 0], [R * .88, 0], [R, .04], [R * 1.02, h * .5], [R * .96, h * .9], [R * .8, h], [0, h]], 24), .008, 2, x), speckled(look.jars[color], look.id), [x, y, z]);
   k.add(coin(R * .86, .1, .03, 22), mat.wood('claro'), [x, y + h - .01, z]).add(ball(.07, 10, 7), mat.wood('claro'), [x, y + h + .14, z]);
 }
 /** Prateleira de 7.5 encostada na parede; uma ao lado da outra formam uma só. Igual no preparo e no salão. */
-function shelf(k: Kit, x: number, n: number, bowls = true) {
+function shelf(k: Kit, look: Look, x: number, n: number, bowls = true) {
   k.add(cbox(7.56, .13, .62, .03), mat.wood('mel'), [x, 2.35, -2.98]);
   for (const s of [-1, 1]) k.add(cbox(.08, .36, .46, .022), mat.wood('escuro'), [x + s * 2.9, 2.13, -3.05]);
-  if (bowls) for (let i = 0; i < 3; i++) k.add(bowlG(.38 - i * .012, .22, 28), speckled(['#e58560', '#dcd0bc', '#70a99d'][(i + n) % 3]), [x - 1.2, 2.415 + i * .12, -2.87]);
-  else [['#d9cdb8', .8, .34], ['#e6b04c', .62, .3], ['#e58560', .74, .32], ['#70a99d', .58, .28]].forEach(([c, h, r], i) => jar(k, x - 1.9 + i * .95, -2.9, h as number, r as number, c as string, 2.415));
+  if (bowls) for (let i = 0; i < 3; i++) k.add(bowlG(.38 - i * .012, .22, 28), speckled(look.jars[[2, 0, 3][(i + n) % 3]], look.id), [x - 1.2, 2.415 + i * .12, -2.87]);
+  else [[.8, .34], [.62, .3], [.74, .32], [.58, .28]].forEach(([h, r], i) => jar(k, look, x - 1.9 + i * .95, -2.9, h, r, i, 2.415));
 }
 /**
  * A mesma cozinha do preparo, inteira e em miniatura, para o salão: tábua à esquerda, fogão no meio, prato e sino à direita, na ordem em que a câmera passa.
  * Nas medidas do preparo (tampo em y=0, parede em z=-3.3); quem usa aplica a escala. Mexeu em um lado, o outro acompanha.
  */
-export function makeKitchenMini(w: number, front: number): THREE.Group {
+export function makeKitchenMini(w: number, front: number, look: Look = LOOK_CASA): THREE.Group {
   const g = new THREE.Group(), d = front + 3.3;
   const flatUV = (q: THREE.BufferGeometry) => { const p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) q.attributes.uv.setXY(i, p.getX(i) / 200 + .5, (Math.abs(n.getY(i)) > .5 ? -p.getZ(i) : p.getY(i)) / 18 + .5); return q; };
-  g.add(mesh(flatUV(cbox(w, .34, d, .09).translate(0, -.17, front - d / 2)), stone()));
+  g.add(mesh(flatUV(cbox(w, .34, d, .09).translate(0, -.17, front - d / 2)), stone(look)));
   const k = new Kit(), e = w / 2; k.add(cbox(w, .16, .12, .03), mat.paint('#e0d0ba', .6), [0, .06, -3.26]);
-  shelf(k, -3.75, 0); shelf(k, 3.75, 1, false); crock(k, -e + .8, -2.6); jar(k, -e + 1.75, -2.75, .62, .3, '#e6b04c'); herb(k, e - .75, -2.4, 1.05, 3); jar(k, e - 2.3, -2.7, .8, .36, '#70a99d'); jar(k, e - 3.1, -2.8, .55, .28, '#d9cdb8'); k.build(g);
+  shelf(k, look, -3.75, 0); shelf(k, look, 3.75, 1, false); crock(k, -e + .8, -2.6); jar(k, look, -e + 1.75, -2.75, .62, .3, 1); herb(k, e - .75, -2.4, 1.05, 3); jar(k, look, e - 2.3, -2.7, .8, .36, 3); jar(k, look, e - 3.1, -2.8, .55, .28, 0); k.build(g);
   const put = (o: THREE.Object3D, x: number, y: number, z: number, s = 1) => { o.position.set(x, y, z); o.scale.setScalar(s); g.add(o); };
   put(makeBoard(), -e + 2.35, 0, .2, .8); put(makePlate(1.45), 4.75, 0, .15); put(makeBell().obj, e - .85, 0, 1);
   return g;
 }
-export function makeKitchenRoom(): THREE.Group {
+export function makeKitchenRoom(look: Look = LOOK_CASA): THREE.Group {
   const g = new THREE.Group(), top = new THREE.PlaneGeometry(200, 18).rotateX(-PI / 2), wall = new THREE.PlaneGeometry(200, 9);
-  const a = mesh(top, stone(), [0, 0, 5.7]), b = mesh(wall, tiles(), [0, 4.44, -3.3]); a.castShadow = b.castShadow = false; g.add(a, b);
+  const a = mesh(top, stone(look), [0, 0, 5.7]), b = mesh(wall, tiles(look), [0, 4.44, -3.3]); a.castShadow = b.castShadow = false; g.add(a, b);
   let k = new Kit();
   // rodapé de pedra encostado na parede: dá espessura ao encontro
   k.add(cbox(60, .16, .12, .03), mat.paint('#e0d0ba', .6), [15, .06, -3.26]).build(g);
   for (const X of [0, 15, 30]) {
     const n = X / 15; k = new Kit(); // um conjunto por etapa: o que está fora da tela não é desenhado
     // prateleira (aparece em telas mais altas, como a do tablet)
-    shelf(k, X - 3.75, n); shelf(k, X + 3.75, n, false);
+    shelf(k, look, X - 3.75, n); shelf(k, look, X + 3.75, n, false);
     // bancada: uma composição por etapa, sempre nos cantos do fundo
     const L = X - 4.95, R = X + 4.75;
-    if (n === 0) { crock(k, L, -2.6); jar(k, L + .85, -2.8, .62, .3, '#e6b04c'); herb(k, R, -2.45, 1.05, 3); }
-    else if (n === 1) { jar(k, L + .1, -2.65, .8, .36, '#70a99d'); jar(k, L + .9, -2.8, .55, .28, '#d9cdb8'); crock(k, R + .1, -2.6); }
-    else { herb(k, L, -2.45, 1, 9); jar(k, R - .3, -2.75, .62, .3, '#e58560'); jar(k, R + .5, -2.65, .84, .36, '#d9cdb8'); }
+    if (n === 0) { crock(k, L, -2.6); jar(k, look, L + .85, -2.8, .62, .3, 1); herb(k, R, -2.45, 1.05, 3); }
+    else if (n === 1) { jar(k, look, L + .1, -2.65, .8, .36, 3); jar(k, look, L + .9, -2.8, .55, .28, 0); crock(k, R + .1, -2.6); }
+    else { herb(k, L, -2.45, 1, 9); jar(k, look, R - .3, -2.75, .62, .3, 2); jar(k, look, R + .5, -2.65, .84, .36, 0); }
     k.build(g);
     g.add(fuse([L, L + .9, R, n === 2 ? R + .5 : R].map(x => shadowAt(x, -2.6, .5, .45, .3))));
   }

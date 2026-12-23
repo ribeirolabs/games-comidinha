@@ -69,6 +69,11 @@ export function makeWorld(o: { bg?: string; sun?: string; sunPower?: number; amb
   return { scene, sun, setShadow };
 }
 
+/** Muda o clima de uma cena pronta. `bench` = bancada de preparo: só a cor do sol, porque ali a luz é ajustada para a comida ficar sempre igual de clara. */
+export function tintWorld(w: World, s: { bg: string; sun: string; sunPower: number; ambient: number; bench: string }, bench = false) {
+  w.sun.color.set(bench ? s.bench : s.sun); if (bench) return; (w.scene.background as THREE.Color).set(s.bg); w.sun.intensity = s.sunPower; w.scene.environmentIntensity = s.ambient;
+}
+
 // ---- pós: oclusão de ambiente, saída e acabamento ----
 let composer: EffectComposer | null = null, ao: any, rp: RenderPass, world: World;
 /**

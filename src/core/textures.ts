@@ -19,9 +19,10 @@ export const made = new Map<string, HTMLCanvasElement>();
 export const fileName = (key: string) => key.replace(/[^\w-]/g, '_');
 /** URL da imagem pronta, se existir. */
 export const readyURL = (key: string) => baking ? undefined : files[`../assets/prontos/${fileName(key)}.webp`];
-export async function loadTextures() {
-  if (baking) return;
-  await Promise.all(Object.entries(files).filter(([f]) => !f.includes('/icone_')).map(async ([f, url]) => { const i = new Image(); i.src = url; await i.decode(); ready.set(f.slice(f.lastIndexOf('/') + 1, -5), i); }));
+/** Sem `room`: tudo que o jogo sempre usa. Com `room`: as texturas daquele restaurante (chave com `r-<restaurante>-`). */
+export async function loadTextures(room?: string) {
+  if (baking) return; const mine = room ? new RegExp(`_r-${room}-`) : /./;
+  await Promise.all(Object.entries(files).filter(([f]) => !f.includes('/icone_') && mine.test(f) && (!!room || !/_r-\w+-/.test(f)) && !ready.has(f.slice(f.lastIndexOf('/') + 1, -5))).map(async ([f, url]) => { const i = new Image(); i.src = url; await i.decode(); ready.set(f.slice(f.lastIndexOf('/') + 1, -5), i); }));
 }
 function pre(key: string, srgb: boolean) {
   const i = ready.get(fileName(key)); if (!i) { if (!baking) console.info('textura sem versão pronta:', key); return; }

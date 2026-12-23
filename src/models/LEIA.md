@@ -112,3 +112,10 @@ Milk-shake:
 - `makeGlass(): { obj, setFill(flavor, k), setWhip(k) }` copo alto ≈1.7, enchendo (o fio é do liquidificador); chantilly subindo em espiral e, no fim (k > .68), o canudo entrando; `GLASS_TOP` = altura do chantilly pronto
 - `makeShakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), nozzle }` enfeite sobre o chantilly, no espaço do copo
 - `makeShake(flavor: FlavorId, sweets: SweetId[]): { obj, setEaten(k) }` pronto, com canudo, igual ao que ela montou; primeiro some o chantilly (até k ≈ .42), depois o nível desce
+
+## Restaurantes (`src/models/rooms`)
+- Um arquivo por restaurante, cada um exporta um `Room` (`types.ts`): céu, cores da cozinha (`Look`) e `build()`, que monta tudo que não é cozinha. `index.ts` lista todos.
+- **Não muda de lugar:** mesas em `TABLE_X`/`TABLE_Z` (tampo em y=.8, raio .85), cadeira em `CHAIR_Z` (assento em y=.5), parede do fundo em `WALL`, limite da cozinha em `KX`, corredor da chef livre de z=0 para a frente. A cozinha é montada por `salon.ts`, igual em todos, só com as cores do `Look`.
+- `kit.ts`: `Build` (junta por material), `box`, `sheet`, `floorSheet`, `wood`, `disk`, `drape`, `plant`, `quad` + `lightMat` (mancha de sol).
+- Textura de restaurante novo: chave com `r-<id>-` (`roomKey`). Ela só carrega quando a menina entra lá.
+- Conferir: `R=praia node ferramentas/foto.mjs salon/gente saida.png` (também `salon/titulo`, `salon/emPe`, `salon/gentePerto`, `salon/bancada`).
