@@ -1,6 +1,6 @@
 import type { FoodId } from '../models/types';
 
-export type Mode = 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'stir' | 'bell';
+export type Mode = 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'stir' | 'grate' | 'bell';
 /** O que ela escolhe na tela inicial. */
 export type Menu = 'meal' | 'pizza' | 'snack';
 /** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`, passando por `via`. `rot` gira a mão (graus); `turn` = raio do círculo em volta de `a` (mexer). `k` = o que está ensinando. */

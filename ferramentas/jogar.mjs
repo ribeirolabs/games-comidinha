@@ -1,9 +1,15 @@
 // Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url] [pedido, ex.: egg,rice,tomato | pizza,mushroom | burger,cheese,tomato | hotdog,ketchup] [menu: meal|pizza|snack]
 // Usa dist/index.html: rode npm run build antes.
-// good = tudo certo; bad = queima; raw = tira cru; veg = esquece a verdura (só na refeição). Capturas em capturas/<modo>/
+// Com DEDO=1 os gestos são toques de verdade (touch), não o mouse.
+// good = tudo certo; bad = queima; raw = tira cru e erra os gestos; veg = esquece a verdura (só na refeição). Capturas em capturas/<modo>/
 import { createRequire } from 'module'; import { mkdirSync } from 'fs'; const { chromium } = createRequire(import.meta.url)('playwright');
 const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href, pedido = '', menu = /^pizza/.test(pedido) ? 'pizza' : /^(burger|hotdog)/.test(pedido) ? 'snack' : 'meal'] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}_q${q}_${menu}_p${pedido}`; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +W, height: +H }, hasTouch: true });
+if (process.env.DEDO) { // troca o mouse por um dedo
+  const c = await p.context().newCDPSession(p); let at = [0, 0], on = false; const send = (type, l = [{ x: at[0], y: at[1] }]) => c.send('Input.dispatchTouchEvent', { type, touchPoints: l });
+  p.mouse.move = async (x, y, { steps = 1 } = {}) => { const [a, b] = at; for (let i = 1; i <= steps; i++) { at = [a + (x - a) * i / steps, b + (y - b) * i / steps]; if (on) await send('touchMove'); } };
+  p.mouse.down = async () => { on = true; await send('touchStart'); }; p.mouse.up = async () => { on = false; await send('touchEnd', []); };
+}
 let certos = 0, errs = 0, n = 0; p.on('pageerror', e => { errs++; console.log('ERRO', e.stack?.slice(0, 500)); }); p.on('console', m => { if (m.type() === 'error') { errs++; console.log('console', m.text().slice(0, 300)); } });
 const shot = s => p.screenshot({ path: `${dir}/${String(n++).padStart(2, '0')}_${s}.png` });
 const st = () => p.evaluate(() => ({ m: game.S.mode, h: game.hint, s: game.S.served, said: game.S.said, its: game.its }));
@@ -24,6 +30,8 @@ try {
       if (s.m === 'cut') { const h = s.h; if (!h) continue; await p.mouse.move(...h.a); await p.mouse.down(); await p.mouse.move((h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, { steps: 4 }); if (put++ === 0) await shot('cortando'); await p.mouse.move(...h.b, { steps: 4 }); await p.mouse.up(); await rest(450); }
       else if (s.m === 'pick' && mode === 'raw' && put < 90) { put = 90; await tap(await p.evaluate(() => game.bowl(1))); await rest(1200); await shot('errado'); }
       else if (s.m === 'sauce') { const [x, y] = [(s.h.a[0] + s.h.b[0]) / 2, (s.h.a[1] + s.h.b[1]) / 2], R = (s.h.b[0] - s.h.a[0]) * .62; await p.mouse.move(x - R, y); await p.mouse.down(); for (let k = 0; k < 90 && (await st()).m === 'sauce'; k++) { const r = R * (1 - k / 100); await p.mouse.move(x - r * Math.cos(k * .45), y - r * .75 * Math.sin(k * .45), { steps: 2 }); if (k === 12) await shot('molho'); } await p.mouse.up(); }
+      else if (s.m === 'grate' && mode === 'raw' && put < 80) { // só tocar, tocar em outra coisa e parar no meio: nada se perde nem anda sozinho
+        put = 80; await tap(s.h.a); await rest(700); await shot('sotocou'); await tap([+W * .5, +H * .85]); await rest(700); await p.mouse.move(...s.h.a); await p.mouse.down(); await p.mouse.move(...s.h.via, { steps: 4 }); await p.mouse.move(...s.h.b, { steps: 4 }); await p.mouse.up(); await rest(900); await shot('parou'); if ((await st()).m !== 'grate') throw Error('ralou sem passear'); }
       else if (s.m === 'stir') { const [x, y] = s.h.a, R = s.h.turn; await p.mouse.move(x + R, y); await p.mouse.down(); for (let k = 0; k < 90 && (await st()).m === 'stir'; k++) { await p.mouse.move(x + R * Math.cos(k * .5), y + R * .7 * Math.sin(k * .5), { steps: 2 }); if (k === 6) await shot('mexendo'); } await p.mouse.up(); }
       else if (s.m === 'stove' || s.m === 'oven') {
         const x = s.its.find(x => x.st === 'cook' && (mode === 'raw' ? x.t > 1.2 : mode === 'bad' ? x.t > x.raw + x.ok + 3 : x.t > x.raw + .4));

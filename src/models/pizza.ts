@@ -5,7 +5,7 @@ import { lathe, paint, tube } from '../core/shapes';
 import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smooth, smoothstep } from '../core/util';
 import { cached, casterOf, cbox, coin, shadowGeo, tidy, weldNormals } from './leve';
-import { makeBowl } from './props';
+import { BLUE, makeBowl } from './props';
 import type { CutParts, Food, FruitId, ToppingId } from './types';
 
 /** tudo que pode ir em cima de uma pizza, salgada ou doce */
@@ -459,7 +459,8 @@ export interface PizzaObj {
   /** passa molho em volta do ponto e devolve quanto da pizza já cobriu (0..1) */
   paint(x: number, z: number): number;
   fillSauce(k: number): void;
-  setCheese(k: number): void;
+  /** `fall` = false: os fiapos só aparecem já pousados (quem cai é o que sai do ralador) */
+  setCheese(k: number, fall?: boolean): void;
   setTopping(id: TopId, k: number): void;
   setDone(v: number): void;
   setEaten(k: number): void;
@@ -500,10 +501,10 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
       if (ch) tex.needsUpdate = true; return Math.min(1, Math.max(cov / inside(), u.uFill.value));
     },
     fillSauce(k) { u.uFill.value = clamp(k, 0, 1); },
-    setCheese(k) {
+    setCheese(k, fallen = true) {
       if (sweet) return;
       k = clamp(k, 0, 1); if (k === cheese) return; cheese = k; const d = seeds.d;
-      for (let i = 0; i < NS; i++) { const o = i * 6, t = clamp((k - d[o + 5] * .55) / .45, 0, 1); EU.set((1 - t) * 5 * (d[o + 5] - .5), d[o + 2] + (1 - t) * 3, d[o + 3] * .6); M4.compose(V.set(d[o] * (1 - .25 * (1 - t)), d[o + 4] + fall(t), d[o + 1] * (1 - .25 * (1 - t))), Q.setFromEuler(EU), SC.setScalar(t > 0 ? 1 : 0)); fios.setMatrixAt(i, M4); }
+      for (let i = 0; i < NS; i++) { const o = i * 6, q = fallen ? 1 : smoothstep(d[o + 5] * .85, d[o + 5] * .85 + .15, k), t = fallen ? clamp((k - d[o + 5] * .55) / .45, 0, 1) : q > 0 ? 1 : 0; EU.set((1 - t) * 5 * (d[o + 5] - .5), d[o + 2] + (1 - t) * 3, d[o + 3] * .6); M4.compose(V.set(d[o] * (1 - .25 * (1 - t)), d[o + 4] + fall(t), d[o + 1] * (1 - .25 * (1 - t))), Q.setFromEuler(EU), SC.setScalar(t > 0 ? q : 0)); fios.setMatrixAt(i, M4); }
       fios.instanceMatrix.needsUpdate = true; melt(); show();
     },
     setTopping(id, k) {
@@ -537,6 +538,7 @@ export function makeRollingPin(): PinObj {
 }
 const sauceM = () => memo('pizza:molhoM', () => new THREE.MeshStandardMaterial({ map: sauceTex(), roughness: .34, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.5, .5) }));
 const chocoM = () => memo('pizza:chocoM', () => new THREE.MeshStandardMaterial({ map: chocoTex(), roughness: .3, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.5, .5) }));
+export const whiteM = () => memo('pizza:brancoM', () => new THREE.MeshStandardMaterial({ color: '#fff1d6', roughness: .32, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.4, .4), emissive: '#fff1d6', emissiveIntensity: .08 }));
 /** superfície de molho com a marca da colher em espiral */
 function pool(R: number, y: number, amp: number) {
   const g = new THREE.CircleGeometry(1, 1), P: number[] = [], U: number[] = [], I: number[] = [], n = 36, m = 12;
@@ -552,11 +554,13 @@ export const makeCheeseBowl = (): THREE.Group => cached('pizza:tigelaQueijo', ()
   for (let i = 0; i < 120; i++) { const a = i * 2.4, d = Math.sqrt((i + .5) / 120) * .58, g = strandG().clone(); g.userData = {}; c.copy(dark).lerp(lite, r()); const k = c.clone(); paint(g, (_x, _y, _z, _n, o) => o.copy(k)); g.rotateZ((r() - .5) * .9).rotateX((r() - .5) * .5).rotateY(r() * TAU).translate(Math.cos(a) * d, H(d) + r() * .05, Math.sin(a) * d); l.push(g); }
   return group(makeBowl(.7, .42, '#70a99d'), mesh(mergeGeometries(l)!, memo('pizza:montinhoM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }))));
 });
-/** Concha cheia de molho (ou de chocolate, com `sweet`); o cabo sobe para trás à direita. */
-export const makeLadle = (sweet = false): THREE.Group => cached('pizza:concha' + (sweet ? 'Doce' : ''), () => {
+/** Molho branco do macarrão, em louça azul para o branco aparecer. */
+export const makeWhiteBowl = (): THREE.Group => cached('pizza:tigelaBranca', () => group(makeBowl(.7, .42, BLUE), mesh(pool(.625, .3, .07), whiteM())));
+/** Concha cheia de molho (ou de chocolate, com `sweet`; ou de molho branco); o cabo sobe para trás à direita. */
+export const makeLadle = (sweet: boolean | 'white' = false): THREE.Group => cached('pizza:concha' + (sweet === 'white' ? 'Branca' : sweet ? 'Doce' : ''), () => {
   const a = -.8, c = Math.cos(a), s = Math.sin(a), at = (r: number, y: number) => [c * r, y, s * r], steel = memo('pizza:conchaM', () => { const m = mat.steel('#c4c6c6', .4).clone(); m.side = THREE.DoubleSide; return m; });
   const cup = tidy(lathe([[0, 0], [.14, .012], [.25, .06], [.32, .15], [.345, .25], [.355, .262], [.335, .262], [.31, .16], [.24, .08], [0, .03]], 30)), arm = tube([at(.33, .24), at(.42, .36), at(.6, .56), at(.95, .86)], t => mix(.045, .034, t), 12, 8), grip = tube([at(.88, .8), at(1.1, .985), at(1.6, 1.4), at(1.72, 1.5)], t => .075 * Math.min(1, Math.sqrt(Math.min(t + .02, 1.001 - t) * 14)), 14, 10); weldNormals(arm); weldNormals(grip);
-  return group(mesh(mergeGeometries([cup, arm])!, steel), mesh(grip, mat.wood('mel')), mesh(pool(.31, .215, .05), sweet ? chocoM() : sauceM()));
+  return group(mesh(mergeGeometries([cup, arm])!, steel), mesh(grip, mat.wood('mel')), mesh(pool(.31, .215, .05), sweet === 'white' ? whiteM() : sweet ? chocoM() : sauceM()));
 });
 
 // ---- forno ----
