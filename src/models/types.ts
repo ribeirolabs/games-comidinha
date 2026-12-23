@@ -56,7 +56,7 @@ export interface CutParts {
   serve?(k: number): void;
 }
 
-export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat';
+export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat' | 'kiss' | 'blow';
 export type Face = 'ok' | 'yay' | 'yuck' | 'chew';
 export interface Person {
   obj: THREE.Group;
@@ -68,6 +68,9 @@ export interface Person {
   carry: THREE.Object3D;
   update(dt: number, t: number): void;
 }
+
+/** Monta um ou mais modelos que só aparecem depois, para prepará-los no carregamento. */
+export type Extra = () => THREE.Object3D | THREE.Object3D[];
 
 export interface Salon {
   obj: THREE.Group;

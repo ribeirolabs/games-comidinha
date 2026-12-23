@@ -12,6 +12,7 @@ import { deliverHearts, filled, isOpen, openRoom, P, ready, target } from './pro
 import { did, S, say } from './state';
 import { $, iris } from './ui';
 import { stroll } from './walk';
+import { initIntro, tickIntro } from './inicio';
 
 /** A rua: ela escolhe o restaurante, os corações do dia chegam aos prédios e ela abre os novos. Desliza para o lado com o dedo. */
 const MAX = 12, SIZE = .74, FULL = .94; // FULL: com todos os corações, só a pontinha fica sem tinta até ela abrir
@@ -21,20 +22,26 @@ const hearts: THREE.Mesh[] = [];
 export function initStreet(go: (id: RoomId) => Promise<void>): World {
   enter = go; st = makeStreet(); chef = makePerson(0); chef.obj.scale.setScalar(SIZE); ring = makeRing(.95); ring.visible = false; st.world.scene.add(chef.obj, ring);
   for (let i = 0; i < MAX; i++) { const h = mesh(heartGeo(), heartMat()); h.visible = false; st.world.scene.add(h); hearts.push(h); }
-  S.handlers.street = { down, move, up }; onTick(tick); layout(); return st.world;
+  S.handlers.street = { down, move, up }; onTick(tick); layout(); introOn = true; showStreet(false);
+  initIntro({ st, chef, heart: hearts[0], room: P.room, half, end: () => { pan = st.focus(P.room, half()); return streetShot(); }, turned: () => { if (wantTall() === tall) return false; layout(); return true; }, done() { introOn = false; st.look(pan, half()); setShot(streetShot()); home(); void playStreet(); } });
+  return st.world;
 }
 export const streetExtras = () => [confetti([0, 0, 0]).obj];
 export const streetShot = () => { const s = STREET_SHOT[tall ? 'tall' : 'wide']; return { ...s, t: [pan, s.t[1], s.t[2]] as [number, number, number] }; };
 
 function tick(dt: number, t: number) {
-  if (!on) return; if (S.mode === 'street') { if (wantTall() !== tall) layout(); slide(dt); } st.look(pan, half()); st.update(dt, t); chef.update(dt, t);
+  if (!on) return; if (introOn) { tickIntro(dt, t); st.update(dt, t); chef.update(dt, t); lockTick(dt, t); return; } if (S.mode === 'street') { if (wantTall() !== tall) layout(); slide(dt); } st.look(pan, half()); st.update(dt, t); chef.update(dt, t); lockTick(dt, t);
   ring.visible = !!fresh && S.mode === 'street'; if (ring.visible) ring.scale.setScalar(1 + Math.sin(t * 5) * .06);
+}
+function lockTick(dt: number, t: number) {
   for (const id of LOTS) { const l = st.locks[id]; if (!l.obj.visible || opening === id) continue; const call = S.mode === 'street' && ready(id), no = swing?.id === id ? swing : null; // cheio: o cadeado balança chamando
     l.pad.rotation.z = no ? Math.sin(no.t * 26) * .3 * (1 - no.t / .6) : call ? Math.sin(t * 9) * .2 * Math.max(0, Math.sin(t * 2.2)) : 0; const k = call ? 1 + .16 * Math.abs(Math.sin(t * 4.4)) : 1; l.heart.scale.set(.42 * k, .42 * k, .34); if (S.mode === 'street') l.pad.scale.setScalar(call ? 1.3 : 1.12); }
   if (swing && (swing.t += dt) > .6) swing = null;
 }
 
 // ---- câmera: desliza ao longo da rua ----
+/** a tela inicial está no ar, com a câmera perto da chef */
+let introOn = false;
 let pan = 0, vel = 0, drag = false, lastX = 0, moved = 0;
 /** Em pé, duas fileiras; deitado, uma. */
 const wantTall = () => VW / VH < 1.05;
@@ -53,7 +60,7 @@ function move(x: number) {
   const px = VW / (half() * 2); if (!drag && Math.abs(x - S.downAt[0]) > 14) { drag = true; lastX = x; did('slide'); } if (!drag) return;
   const [a, b] = st.range(half()), d = (lastX - x) / px; lastX = x; const stiff = pan + d < a || pan + d > b ? .35 : 1; setPan(clamp(pan + d * stiff, a - 1.4, b + 1.4)); moved += d * stiff;
 }
-function up(x: number, y: number) { if (!drag && Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 40) tap(x, y); }
+function up(x: number, y: number) { startAudio(); /* o iPad só libera o som quando o dedo sai */ if (!drag && Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 40) tap(x, y); }
 
 function home() { const [x, z] = st.stand(fresh ?? P.room); chef.obj.position.set(x, 0, z); chef.obj.rotation.y = 0; if (fresh) mark(fresh); }
 function mark(id: RoomId) { const [x, z] = st.stand(id); ring.position.set(x, .03, z); }
@@ -64,7 +71,7 @@ export const placeAt = (id: RoomId) => project(st.at(id, 0, ready(id) ? .95 : 2,
 export function showStreet(night: boolean) {
   on = true; fresh = null; S.mode = 'busy'; S.hint = null; tall = wantTall(); st.setTall(tall); st.setDusk(night ? 1 : 0); tintWorld(st.world, night ? DUSK : DAY);
   for (const id of LOTS) { const o = isOpen(id); paint(id, P.shown); st.setOpen(id, o); st.locks[id].obj.visible = !o; }
-  home(); chef.face = night ? 'yay' : 'ok'; chef.pose = night ? 'yay' : 'wave'; vel = 0; pan = st.focus((P.hearts > P.shown ? null : LOTS.find(ready)) ?? P.room, half()); st.look(pan, half()); setWorld(st.world); setShot(streetShot());
+  home(); chef.face = night ? 'yay' : 'ok'; chef.pose = night ? 'yay' : 'wave'; vel = 0; pan = st.focus((introOn || P.hearts > P.shown ? null : LOTS.find(ready)) ?? P.room, half()); st.look(pan, half()); setWorld(st.world); setShot(streetShot());
 }
 const paint = (id: RoomId, n: number) => st.setPaint(id, isOpen(id) ? 2 : filled(id, n) * FULL);
 /** Depois que a tela abre: os corações voam, e a escolha é dela. */

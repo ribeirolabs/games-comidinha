@@ -10,7 +10,7 @@ import { makeBadge, makeRing, makeSmoke } from '../models/props';
 import { CHAIR_Z, makeSalon, makeSalonWorld, TABLE_H, TABLE_X, TABLE_Z } from '../models/salon';
 import { ROOMS } from '../models/rooms';
 import type { RoomId } from '../models/rooms/types';
-import { NAME, type FoodId, type Person, type Puff, type Salon } from '../models/types';
+import { NAME, type Extra, type FoodId, type Person, type Puff, type Salon } from '../models/types';
 import { sfx } from './audio';
 import { confetti } from './confetti';
 import { bag, CFG, randomDessert, randomOrder, wantsDessert } from './config';
@@ -41,9 +41,9 @@ export function initSalon() {
   onTick((dt, t) => { if (!active) return; room.update(dt, t); chef.update(dt, t); for (const c of cust) c.p.update(dt, t); for (const p of puffs) p.update(dt, t); ring.visible = !!spot && S.mode === 'salon' && helping(spot); if (ring.visible) { const k = 1 + Math.sin(t * 5) * .04; ring.scale.set(ringS[0] * k, 1, ringS[1] * k); } });
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
-/** Tudo que ainda vai entrar no salão, para preparar no carregamento. */
+/** Tudo que ainda vai entrar no salão, para preparar no carregamento. Cada item é montado sozinho, entre um quadro e outro da tela inicial. */
 const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
-export function salonExtras(): THREE.Object3D[] { const l = [1, 2, 3, 4, 5].map(i => makePerson(i).obj); return [...l, makeBadge(true), makeBadge(false), makeSmoke().obj, confetti([0, 0, 0]).obj, ...MEALS.map(m => plated(m.map(id => ({ id, v: 1 }))).obj)]; }
+export function salonExtras(): Extra[] { return [...[1, 2, 3, 4, 5].map(i => () => makePerson(i).obj), () => [makeBadge(true), makeBadge(false), makeSmoke().obj, confetti([0, 0, 0]).obj], ...MEALS.map(m => () => plated(m.map(id => ({ id, v: 1 }))).obj)]; }
 let active = false; // só depois que ela entra
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
 

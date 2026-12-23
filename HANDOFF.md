@@ -35,14 +35,22 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 
 Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica (`CFG.risco`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
 
+### Tela inicial
+- Pedido do Igor: uma tela com o personagem e um botão de jogar. Lógica em `src/game/inicio.ts`, enquadramento e botão em `src/models/inicio.ts`, vitrine `inicio/<restaurante>` (a proporção da foto escolhe deitado ou em pé).
+- A chef aparece assim que a rua está pronta; o salão e a cozinha terminam de carregar atrás dela. As bolinhas do prato contam o carregamento, e o botão vermelho pula no prato quando tudo está pronto (`boot()` em `src/main.ts`).
+- Sozinha, ela manda beijo, mostra um hambúrguer na bandeja e dá uma rodadinha. Ajeitar o chapéu ficou de fora: o braço dela não alcança.
+- Em pé, se o restaurante dela é da fileira de trás, o prédio da frente cresce do chão enquanto a câmera recua, para não tapar a chef (`air` em `src/models/street.ts`).
+- Ainda não há nome do jogo: a placa caberia no céu, em cima.
+- Aqui, sem placa de vídeo, o botão demora mais que a tela antiga, porque cada quadro da chef é desenhado pelo processador. O trabalho de JavaScript ficou igual. **Falta medir no tablet.**
+
 ### Rua, expediente e progresso
-- A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) é a tela inicial e o fim do expediente. O Igor adorou os prédios.
+- A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) vem depois da tela inicial e é também o fim do expediente. O Igor adorou os prédios.
 - Metas somadas em `CFG.metas`; um expediente dá 4 corações, mais um por sobremesa. O progresso fica no aparelho (`src/game/progress.ts`): corações, restaurantes abertos e o ponto do dia.
 - Cada prédio lembra o salão dele (nave de aço rebitado e laranja, trem azul-marinho e dourado). A rua usa `light` e `ao` como a praia, para ter contraste. As texturas `rua-…` entram no `npm run assar`.
 - Testes, sem gravar nada: `?admin-coracoes=14` (o último restaurante alcançado espera o toque para abrir), `?admin-restaurante=praia` (tudo aberto), `?admin-expediente=1` (o dia acaba depois de um cliente).
 
 ### Próximas receitas (ideias do Igor)
-- **Confeitaria**: o bolo já existe como sobremesa; falta misturar a massa e ter mais receitas. Pode ser um quarto botão na tela de início.
+- **Confeitaria**: o bolo já existe como sobremesa; falta misturar a massa e ter mais receitas. Pode ser um quarto botão na escolha da comida.
 
 ### Escolhas para confirmar
 - Do quarto pedido em diante de cada modo, podem vir 3 coisas (`CFG.faceis`, `CFG.chanceTres`).

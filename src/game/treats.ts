@@ -3,7 +3,7 @@ import { tween, wait, type Vec3 } from '../core/engine';
 import { makeBall, makeScooper, makeSweet, makeTub, JUG_LIP } from '../models/icecream';
 import { makePlate } from '../models/props';
 import { BATTER_FROM, BLENDER_LIP, MILK_FROM, GLASS_TOP, makeBatterBowl, makeBlender, makeCake, makeCakePan, makeCakeTop, makeFrostBowl, makeGlass, makeMilkJug, makeShakeTop, makeSpatula, MILK_LIP } from '../models/sweets';
-import { FLAVORS, FROSTS, SWEETS, type FlavorId, type FoodId, type FrostId, type SweetId } from '../models/types';
+import { FLAVORS, FROSTS, SWEETS, type Extra, type FlavorId, type FoodId, type FrostId, type SweetId } from '../models/types';
 import { sfx } from './audio';
 import { bench, type Tool } from './bench';
 import { CAKE, GLASS } from './food';
@@ -27,9 +27,11 @@ function sweetTools(stage: THREE.Group, want: SweetId[], s: number, make: (id: S
 }
 
 /** O que estas etapas usam, para preparar no carregamento. */
-export function treatExtras(): THREE.Object3D[] {
-  const show = (t: Top) => { t.setTime(1); return t.obj; }, bat = makeBatterBowl(), pan = makeCakePan(), cake = makeCake(1), bl = makeBlender(), gl = makeGlass(); bat.setPour(.4); pan.setFill(1); cake.setFrost('pinkfrost'); cake.fill(1); bl.setBall('vanilla', 1); bl.setMilk(1); bl.setMix(.5); gl.setFill('vanilla', 1); gl.setWhip(1);
-  return [bat.obj, pan.obj, cake.obj, bl.obj, gl.obj, makeMilkJug(), makeSpatula(), ...FROSTS.map(makeFrostBowl), ...SWEETS.flatMap(i => [show(makeCakeTop(i)), show(makeShakeTop(i))])];
+export function treatExtras(): Extra[] {
+  const show = (t: Top) => { t.setTime(1); return t.obj; };
+  return [() => { const bat = makeBatterBowl(), pan = makeCakePan(); bat.setPour(.4); pan.setFill(1); return [bat.obj, pan.obj]; }, () => { const cake = makeCake(1); cake.setFrost('pinkfrost'); cake.fill(1); return cake.obj; },
+    () => { const bl = makeBlender(), gl = makeGlass(); bl.setBall('vanilla', 1); bl.setMilk(1); bl.setMix(.5); gl.setFill('vanilla', 1); gl.setWhip(1); return [bl.obj, gl.obj]; },
+    () => [makeMilkJug(), makeSpatula(), ...FROSTS.map(makeFrostBowl)], ...SWEETS.flatMap(i => [() => show(makeCakeTop(i)), () => show(makeShakeTop(i))])];
 }
 /** Bolo: põe a massa na forma, assa, espalha a cobertura com a espátula e enfeita. */
 export async function cakeStage(want: FoodId[]): Promise<Cooked[]> {

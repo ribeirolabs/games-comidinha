@@ -135,8 +135,14 @@ Milk-shake:
 - Textura de restaurante novo: chave com `r-<id>-` (`roomKey`). Ela só carrega quando a menina entra lá.
 - Conferir: `R=praia node ferramentas/foto.mjs salon/gente saida.png` (também `salon/titulo`, `salon/emPe`, `salon/gentePerto`, `salon/bancada`).
 
+## inicio.ts (tela inicial)
+- `makePlay()`: prato numa placa de madeira, raio 1, de frente para +z. `press(k)` afunda o miolo, `show(k)` faz ele surgir, `load(k)` mostra as bolinhas da borda
+- `layIntro(o, x, z, proporção)`: câmera, chef e botão a partir do chão na frente do prédio, para qualquer tela; escreve em `o` (de `newIntro()`), sem criar nada
+- Conferir: `node ferramentas/foto.mjs inicio/casa saida.png 620 900`
+
 ## street.ts (a rua onde ela escolhe o restaurante)
 - `makeStreet(): Street`; um prédio por restaurante, na ordem de `ROOM_IDS`, cada um montado por uma função com o nome do id (`BUILD`). Cabe em 3.7 de largura por uns 4 de altura, com a porta para +z; `FRONT` = z da corrente, `SMOKE` = boca da chaminé, `TONE` = tom claro antes da pintura
 - `setPaint(id, k)`: tinta de baixo para cima (0 nada, 1 quase até a ponta, 2 tudo), feita no shader. `setDusk(1)` = entardecer, com as janelas acesas (`M.glass()`)
+- `air(ligado, id, k)`: câmera baixa da tela inicial (0 = perto, 1 = rua de sempre): céu também em pé, luz no rosto da chef e o prédio da frente que cresce
 - Deitado, uma fileira; em pé, duas. `look(x, meia largura)` esconde o que está fora da tela
 - Conferir: `node ferramentas/foto.mjs street/dia saida.png`; também `tarde`, `emPe`, `emPeTarde` e um por prédio (`street/casa`)
