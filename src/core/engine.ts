@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { N8AOPass } from 'n8ao';
+import { clamp, mix, smooth } from './util';
+
+const params = new URLSearchParams(location.search);
+export type Vec3 = [number, number, number];
+/** Câmera por enquadramento: o retângulo w x h em volta de t sempre cabe na tela. pitch e yaw em radianos. */
+export interface Shot { t: Vec3; w: number; h: number; pitch: number; yaw?: number }
+/** Uma cena com sua luz. `sunShadow` = [centro x, y, z, raio] da área com sombra. */
+export interface World { scene: THREE.Scene; sun: THREE.DirectionalLight; setShadow(c: Vec3, radius: number): void }
+
+export const canvas = document.getElementById('c') as HTMLCanvasElement;
+export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1;
+
+export const FOV = 26;
+export const camera = new THREE.PerspectiveCamera(FOV, 1, .5, 90);
+export const shot: Shot = { t: [0, 1, 0], w: 10, h: 6, pitch: .4, yaw: 0 };
+export let VW = 1, VH = 1;
+
+// ---- luz ----
+/** Ambiente de um cômodo claro com janela à esquerda: dá reflexo e luz de preenchimento coerentes. */
+function roomEnv() {
+  const s = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1);
+  const add = (color: string, k: number, p: Vec3, z: Vec3) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...p); m.scale.set(...z); s.add(m); };
+  add('#e8d3bd', .62, [0, 0, 0], [20, 12, 20]);           // paredes
+  add('#b88a5e', .42, [0, -5.9, 0], [19.5, .1, 19.5]);    // chão devolve cor quente
+  add('#fff6ea', 1.0, [0, 5.9, 0], [19.5, .1, 19.5]);     // teto
+  add('#eaf4ff', 7, [-9.8, 2, 3], [.1, 5, 4]);            // janelas
+  add('#eaf4ff', 7, [-9.8, 2, -3], [.1, 5, 4]);
+  add('#fff0da', 3, [2, 3, 9.8], [6, 3, .1]);
+  const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
+}
+let env: THREE.Texture | undefined;
+export const environment = () => env ??= roomEnv();
+
+/** Cena nova com sol de janela, ambiente e sombra suave. */
+export function makeWorld(o: { bg?: string; sun?: string; sunPower?: number; ambient?: number; dir?: Vec3 } = {}): World {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(o.bg ?? '#e9d6c4');
+  scene.environment = environment(); scene.environmentIntensity = o.ambient ?? .5;
+  const sun = new THREE.DirectionalLight(o.sun ?? '#ffe2b8', o.sunPower ?? 3.4), d = new THREE.Vector3(...(o.dir ?? [-.62, .95, .62])).normalize();
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 5;
+  scene.add(sun, sun.target);
+  const setShadow = (c: Vec3, r: number) => {
+    sun.target.position.set(...c); sun.position.copy(sun.target.position).addScaledVector(d, 30);
+    const k = sun.shadow.camera; k.left = k.bottom = -r; k.right = k.top = r; k.near = 5; k.far = 60; k.updateProjectionMatrix();
+    sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+  };
+  setShadow([0, 0, 0], 9);
+  return { scene, sun, setShadow };
+}
+
+// ---- pós: oclusão de ambiente, saída e acabamento ----
+let composer: EffectComposer | null = null, ao: any, rp: RenderPass, world: World;
+/** 2 = tudo; 1 = sem oclusão de ambiente; 0 = leve (sem pós). Cai sozinho se o tablet não acompanhar. */
+export let quality = Number(params.get('q') ?? 2);
+let dpr = Math.min(params.has('dpr') ? Number(params.get('dpr')) : 2, window.devicePixelRatio || 1);
+const Finish = {
+  uniforms: { tDiffuse: { value: null }, asp: { value: 1 } },
+  vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  // vinheta leve e um pouquinho de contraste e calor
+  fragmentShader: `uniform sampler2D tDiffuse;varying vec2 v;void main(){vec4 c=texture2D(tDiffuse,v);vec2 q=v-.5;
+    float g=1.-dot(q,q)*.32;vec3 r=c.rgb*g;float l=dot(r,vec3(.3,.59,.11));r=mix(vec3(l),r,1.08);r*=vec3(1.012,1.,.985);
+    r+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.;gl_FragColor=vec4(r,1.);}`,
+};
+function setup() {
+  composer?.dispose(); composer = null;
+  if (quality < 1) return;
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality > 1 ? 0 : 4 });
+  composer = new EffectComposer(renderer, rt); composer.setPixelRatio(1);
+  if (quality > 1) {
+    ao = new N8AOPass(world.scene, camera, VW, VH);
+    Object.assign(ao.configuration, { aoRadius: .55, distanceFalloff: .6, intensity: 2.6, color: new THREE.Color('#2a1208'), halfRes: true, gammaCorrection: false, aoSamples: 12, denoiseSamples: 4, denoiseRadius: 8 });
+    composer.addPass(ao);
+  } else { rp = new RenderPass(world.scene, camera); composer.addPass(rp); }
+  composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(Finish));
+  size(true);
+}
+export function setWorld(w: World) { world = w; if (!composer && quality > 0) setup(); if (ao) ao.scene = w.scene; if (rp) rp.scene = w.scene; }
+export function setQuality(q: number) { quality = q; ao = undefined; setup(); }
+
+let sw = 0, sh = 0;
+function size(force = false) {
+  VW = innerWidth; VH = innerHeight; const w = Math.max(2, Math.round(VW * dpr)), h = Math.max(2, Math.round(VH * dpr));
+  if (!force && w === sw && h === sh) return; sw = w; sh = h;
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); composer?.setSize(w, h);
+}
+
+// ---- câmera ----
+export function placeCamera(s: Shot = shot, cam = camera, asp = VW / VH) {
+  const t = Math.tan(FOV / 2 * Math.PI / 180), d = Math.max(s.h / 2 / t, s.w / 2 / t / asp), y = s.yaw ?? 0;
+  cam.aspect = asp; cam.fov = FOV;
+  cam.position.set(s.t[0] + d * Math.cos(s.pitch) * Math.sin(y), s.t[1] + d * Math.sin(s.pitch), s.t[2] + d * Math.cos(s.pitch) * Math.cos(y));
+  cam.lookAt(...s.t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+export const setShot = (s: Shot) => { Object.assign(shot, { yaw: 0 }, s, { t: [...s.t] }); };
+export function moveShot(to: Shot, d = .7) {
+  const a: Shot = { ...shot, t: [...shot.t] };
+  return tween(d, k => { for (const p of ['w', 'h', 'pitch'] as const) shot[p] = mix(a[p], to[p], k); shot.yaw = mix(a.yaw ?? 0, to.yaw ?? 0, k); for (let i = 0; i < 3; i++) shot.t[i] = mix(a.t[i], to.t[i], k); });
+}
+const v3 = new THREE.Vector3(), rc = new THREE.Raycaster(), nd = new THREE.Vector2();
+/** Mundo -> tela (px). */
+export function project(p: readonly number[]): [number, number] { v3.set(p[0], p[1], p[2]).project(camera); return [(v3.x * .5 + .5) * VW, (.5 - v3.y * .5) * VH]; }
+/** Tela (px) -> ponto no plano horizontal de altura y. */
+export function pick(px: number, py: number, y: number): Vec3 {
+  nd.set(px / VW * 2 - 1, 1 - py / VH * 2); rc.setFromCamera(nd, camera); const o = rc.ray.origin, d = rc.ray.direction, k = (y - o.y) / d.y; return [o.x + d.x * k, y, o.z + d.z * k];
+}
+
+// ---- tempo ----
+export let T = 0;
+type Tw = { t: number; d: number; f: (k: number) => void; r: () => void };
+const tws: Tw[] = [], ticks = new Set<(dt: number, t: number) => void>();
+export const tween = (d: number, f: (k: number) => void, ease: (k: number) => number = smooth) => new Promise<void>(r => { tws.push({ t: 0, d: Math.max(d, 1e-3), f: k => f(ease(k)), r }); });
+export const wait = (s: number) => tween(s, () => {});
+export const back = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+/** Roda f todo quadro; devolve a função que para. */
+export function onTick(f: (dt: number, t: number) => void) { ticks.add(f); return () => { ticks.delete(f); }; }
+export function step(dt: number) {
+  T += dt;
+  for (const a of [...tws]) { a.t += dt; const k = Math.min(1, a.t / a.d); a.f(k); if (k >= 1) { tws.splice(tws.indexOf(a), 1); a.r(); } }
+  for (const f of [...ticks]) f(dt, T);
+}
+export function draw() {
+  size(); if (!world) return; placeCamera();
+  if (composer) composer.render(); else renderer.render(world.scene, camera);
+}
+/** Laço principal. Se ficar lento por um tempo, baixa a resolução e depois a qualidade. */
+export function run(after: () => void) {
+  let last = performance.now(), slow = 0; const auto = !params.has('q'), speed = Number(params.get('vel') ?? 1);
+  const frame = (t: number) => {
+    requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden) return;
+    if (auto && raw < .4) { slow = clamp(slow + (raw > .027 ? 1 : -.7), 0, 60); if (slow >= 60) { slow = 0; if (dpr > 1.3) dpr = Math.max(1.25, dpr - .35); else if (quality > 0) setQuality(quality - 1); else if (dpr > .8) dpr = .8; } }
+    const dt = Math.min(raw, .06) * speed; for (let left = dt; left > 0; left -= .06) step(Math.min(left, .06)); draw(); after();
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---- miniaturas ----
+/** Foto de um objeto com fundo transparente, como data URL. */
+export function photo(o: THREE.Object3D, s: Shot, px = 256): string {
+  const w = makeWorld({ ambient: .95, sunPower: 2.4 }); w.scene.background = null; w.scene.add(o); w.setShadow(s.t, Math.max(s.w, s.h));
+  const cam = new THREE.PerspectiveCamera(); placeCamera(s, cam, 1);
+  renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); renderer.clear(); renderer.render(w.scene, cam);
+  const url = canvas.toDataURL('image/png'); w.scene.remove(o); w.sun.shadow.map?.dispose(); w.sun.dispose(); sw = 0; size(true); return url;
+}
