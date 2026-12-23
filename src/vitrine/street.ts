@@ -14,6 +14,7 @@ function rua(o: { tall?: boolean; open?: number; k?: number; dusk?: boolean; sho
 }
 const near = (i: number): Shot => ({ t: [i * 3.75, 1.75, .3], w: 5, h: 4.4, pitch: .2 });
 export const views: Record<string, () => View> = {
-  dia: () => rua(), tarde: () => rua({ dusk: true, open: 2, k: .4 }), aberta: () => rua({ open: 4 }), emPe: () => rua({ tall: true }), emPeTarde: () => rua({ tall: true, dusk: true, open: 2 }),
-  casa: () => rua({ open: 4, shot: near(0) }), praia: () => rua({ open: 4, shot: near(1) }), fazenda: () => rua({ open: 4, shot: near(2) }), neve: () => rua({ open: 4, shot: near(3) }), crua: () => rua({ shot: near(1) }),
+  dia: () => rua(), tarde: () => rua({ dusk: true, open: 2, k: .4 }), aberta: () => rua({ open: 9 }), emPe: () => rua({ tall: true }), emPeTarde: () => rua({ tall: true, dusk: true, open: 2 }),
+  ...Object.fromEntries(LOTS.map((id, i) => [id, () => rua({ open: 9, shot: near(i) })])),
+  meio: () => rua({ open: 4, at: 3 }), fim: () => rua({ open: 8, at: 7, k: .5 }), crua: () => rua({ shot: near(1) }),
 };

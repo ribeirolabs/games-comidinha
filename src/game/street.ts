@@ -58,7 +58,7 @@ function up(x: number, y: number) { if (!drag && Math.hypot(x - S.downAt[0], y -
 function home() { const [x, z] = st.stand(fresh ?? P.room); chef.obj.position.set(x, 0, z); chef.obj.rotation.y = 0; if (fresh) mark(fresh); }
 function mark(id: RoomId) { const [x, z] = st.stand(id); ring.position.set(x, .03, z); }
 /** Ponto do prédio na tela, para a mãozinha e os testes. */
-export const placeAt = (id: RoomId) => project(st.at(id, 0, ready(id) ? .95 : 1.3, .9));
+export const placeAt = (id: RoomId) => project(st.at(id, 0, ready(id) ? .95 : 2, .9));
 
 /** Mostra a rua, com a tela coberta. `night` = fim do expediente. */
 export function showStreet(night: boolean) {
