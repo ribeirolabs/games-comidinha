@@ -7,7 +7,7 @@ import { colorTex, drawTex, hex, memo, mixRGB, normalTex } from '../core/texture
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
 import { cached, tidy, weldNormals } from './leve';
 import { makeBowl } from './props';
-import type { FlavorId, SweetId } from './types';
+import type { FlavorId, FrostId, SweetId } from './types';
 
 /**
  * Sobremesa. A bola é uma forma só para os três sabores (muda a cor), e as coberturas são moldadas nela.
@@ -149,7 +149,7 @@ export function makeCup(): THREE.Group {
 /** paint: cai só onde o dedo passa e devolve o quanto das bolas já cobriu (0..1). fill: completa o que falta (só vitrine). got: o que já caiu, para a sobremesa pronta repetir igual. nozzle: altura do bico, no espaço da taça. */
 export interface ToppingObj { obj: THREE.Group; setTime(k: number): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; got(): Uint8Array; nozzle: number }
 /** o que ela passou de cada cobertura (`ToppingObj.got`); sem isso, cobertura em toda parte (ícone, vitrine) */
-export type Got = (id: SweetId) => Uint8Array | undefined;
+export type Got = (id: SweetId | FrostId) => Uint8Array | undefined;
 export interface Top extends ToppingObj { setEaten(k: number): void }
 const BRUSH = .3, RAIN = .36;
 /** altura do que está embaixo do dedo: bola, taça ou prato */

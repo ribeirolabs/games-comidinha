@@ -26,12 +26,8 @@ export const CFG = {
   molho: { cheia: .88, basta: .7, espera: 1 },
   /** ketchup, mostarda e maionese: segundos que o risco inteiro leva, no mínimo, por mais rápido que ela passe, e quanto dele já vale como pronto. O que falta não se completa */
   bisnaga: { min: 1.5, basta: .85 },
-  /** calda e granulado ficam só onde ela passou. Com `basta` está pronto, ao soltar ou depois de `espera` segundos sem cair nada novo */
+  /** calda, granulado, cobertura do bolo e molho do macarrão ficam só onde ela passou. Com `basta` está pronto, ao soltar ou depois de `espera` segundos sem cair nada novo */
   calda: { basta: .7, espera: .8 },
-  /** quanto do molho do macarrão ou da cobertura do bolo ela precisa passar; o resto se completa sozinho */
-  risco: .7,
-  /** cobertura do bolo: segundos passando por cima que já valem como pronto, mesmo sem cobrir tudo */
-  passada: .8,
   /** quanto o dedo passeia para misturar (unidades do jogo; uma volta tem uns 4) */
   mexer: 7,
   /** ralar o queijo: segundos com o dedo se mexendo */

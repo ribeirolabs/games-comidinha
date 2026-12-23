@@ -81,7 +81,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 
 ## noodles.ts (macarrão com molho por cima)
 - `makeNoodles(id: NoodleId, v, vMeat): Noodles` ninho no prato de raio 1.8, sem o prato, começando sem molho. `isWhite(id)` = molho branco, que vai em louça azul (`makePlate(1.8, BLUE)`)
-  - `paint(x, z, dt)` molho caindo de `SAUCE_Y` (com o fio) e ficando onde a concha passou; devolve quanto já cobriu, 0..1. `fill(k)` completa o que falta
+  - `paint(x, z, dt)` molho caindo de `SAUCE_Y` (com o fio) e ficando onde a concha passou; devolve quanto já cobriu, 0..1. `fill(k)` completa o que falta (só vitrine). `got()` = onde ela passou, para `complete(sauce)` repetir no prato do cliente
   - `setMeat(k)`, `setBroccoli(k)` pedaços caindo; `setCheese(k)` fiapos já pousados; `setHerb(k)` manjericão ou salsinha no fim; `complete()` pronto de uma vez; `fork` = as garfadas (garfada.ts)
 - `makeMince(v): { obj, setDone(v) }` carne moída na frigideira, raio ≈.8: montinho rosado cru, que se solta e doura; 2 = queimada
 - Tigela e concha do molho branco: `makeWhiteBowl()` e `makeLadle('white')`, em pizza.ts
@@ -145,7 +145,7 @@ Tudo apoiado em y=0, centro em x,z. No jogo, bolo em escala ≈1.3 e copo alto �
 Bolo:
 - `makeBatterBowl(): { obj, setPour(k) }` tigela com massa pronta, raio 1.35, altura .75 (a mesma da makeMixBowl); setPour igual (quem inclina é o jogo, e o fio de massa é da forma)
 - `makeCakePan(): { obj, setFill(k), setDone(v) }` forma redonda de raio ≈1.15, cabe na boca do forno; massa caindo de `BATTER_FROM` (com o fio), depois crescendo e dourando (0 cru, 1 assado, 2 queimado). Assado, tem a mesma forma do bolo desenformado, .03 acima
-- `makeCake(v = 1): { obj, setFrost(id), paint(x, z, dt): number, fill(k), top: number }` bolo desenformado, raio ≈1.05; a cobertura aparece onde o dedo passa (raio ≈.64) e escorre na lateral sozinha. Uma passada pelo meio dá ≈.6. `top` = altura do topo já com cobertura, onde anda a espátula
+- `makeCake(v = 1): { obj, setFrost(id), paint(x, z, dt): number, fill(k), got(), top: number }` bolo desenformado, raio ≈1.05; a cobertura aparece onde o dedo passa (raio ≈.64) e escorre na lateral sozinha. Uma passada pelo meio dá ≈.6. `top` = altura do topo já com cobertura, onde anda a espátula
 - `makeFrostBowl(id: FrostId): Group` raio .66, `makeSpatula(): Group` (ponta na origem, cabo para +x -z e para cima)
 - `makeCakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` enfeite sobre o bolo coberto, no espaço dele; mesmas regras do makeTopping do sorvete (granulado; fio de calda em vai e volta; oito cerejas, uma por fatia, que caem em sequência com setTime)
 - `makeCakeDone(frost: FrostId, sweets: SweetId[], v = 1): { obj, setEaten(k) }` igual ao que ela montou; some em 8 fatias, a primeira de frente para a câmera, mostrando o miolo. Para ícone, `setEaten(.13)` tira uma fatia

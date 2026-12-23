@@ -124,7 +124,9 @@ export interface Noodles {
   setMeat(k: number): void; setBroccoli(k: number): void;
   /** fiapos já pousados, conforme ela rala */
   setCheese(k: number): void; setHerb(k: number): void;
-  complete(): void;
+  /** pronto de uma vez; `sauce` = só onde ela passou a concha (`got()`); sem isso, molho em toda parte (ícone, vitrine) */
+  complete(sauce?: Uint8Array): void;
+  got(): Uint8Array;
   /** comer: garfadas, novelo e fios pendurados (garfada.ts) */
   fork: Forkful;
 }
@@ -157,7 +159,8 @@ export function makeNoodles(id: NoodleId, v = 1, vMeat = 1): Noodles {
     fill(k) { show(); fio.visible = false; p.u.uFi.value = clamp(k, 0, 1); },
     setMeat(k) { kMeat = k; crumbs?.place(k); }, setBroccoli(k) { kBroc = k; trees?.place(k); },
     setCheese(k) { cheese.o.visible = k > 0; cheese.u.uShow.value = k; }, setHerb(k) { herb.o.visible = k > 0; herb.u.uShow.value = smooth(clamp(k, 0, 1)); },
-    complete() { self.fill(1); self.setMeat(1); self.setBroccoli(1); self.setCheese(1); self.setHerb(1); },
+    got: () => mask.slice(),
+    complete(sauce) { if (sauce) { mask.set(sauce); tex.needsUpdate = true; show(); } else self.fill(1); self.setMeat(1); self.setBroccoli(1); self.setCheese(1); self.setHerb(1); },
   };
   if (v > 1) for (const g of [cheese, herb]) g.m.color.setScalar(1 - .55 * (v - 1));
   obj.userData.free = () => tex.dispose(); return self;

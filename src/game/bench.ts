@@ -27,7 +27,9 @@ export interface Pour {
   y: number;
   /** alvo estreito (casquinha): o bico nunca se afasta mais que isto do centro */
   r?: number;
-  paint(x: number, z: number, dt: number): number; /** o jogo completa o resto (espátula do bolo); sem isso, fica só onde ela passou */ fill?(k: number): void; got?(): Uint8Array; sound(): void;
+  /** alvo largo: uma passada reta não basta, e a mãozinha ensina a ir por trás e voltar pela frente, sem soltar */
+  wide?: boolean;
+  paint(x: number, z: number, dt: number): number; /** o que ela já passou, para o prato do cliente repetir igual */ got(): Uint8Array; sound(): void;
 }
 export interface Bench { stage: THREE.Group; /** sem sino, acaba quando tudo foi usado */ bell: [number, number] | null; /** centro (z), raio do alvo e altura do que está no meio */ z: number; r: number; top: number;
   /** alvo alto (casquinha): onde fica na mão o que ela arrasta, e se soltar ali vale */
@@ -35,12 +37,12 @@ export interface Bench { stage: THREE.Group; /** sem sino, acaba quando tudo foi
 
 /** Bancada: as coisas do pedido entram na ordem da lista; o que não está no pedido balança e volta. Termina no sino. */
 export async function bench(b: Bench, tools: Tool[]) {
-  let fin!: () => void, drag: Tool | null = null, over = false, turn = 0, tick = 0, still = 0, tx = 0, tz = 0; const end = new Promise<void>(r => fin = r), bell = makeBell(), halo = makeRing(b.r + .1), aim: Vec3 = [0, 0, 0], amt = new Map<Tool, number>(), time = new Map<Tool, number>();
+  let fin!: () => void, drag: Tool | null = null, over = false, turn = 0, tick = 0, still = 0, tx = 0, tz = 0; const end = new Promise<void>(r => fin = r), bell = makeBell(), halo = makeRing(b.r + .1), aim: Vec3 = [0, 0, 0], amt = new Map<Tool, number>();
   const B = b.bell ?? [99, 99]; bell.obj.position.set(B[0], 0, B[1]); bell.obj.visible = !!b.bell; halo.position.set(0, .02, b.z); halo.visible = false; b.stage.add(bell.obj, halo);
   const next = () => tools.find(t => t.want && !t.on), ready = () => !next(), talk = () => { const n = next(); if (!n && !b.bell) { S.mode = 'busy'; sfx.plim(); return fin(); } say(n ? n.say ?? '' : 'Agora toca o sino!'); if (!n) sfx.plim(); hintNow(); };
   S.hint = (): Hint => {
     const n = next(); if (!n) return { k: 'bell', a: project(at(B[0], .5, B[1])) }; const a = project(at(n.home[0], n.home[1] + .4, n.home[2])); if (n.kind === 'tap') return { k: n.k, a };
-    const w = b.r * .5; return n.kind === 'pour' ? { k: n.k, a, via: project(at(w, b.top, b.z)), b: project(at(-w, b.top, b.z)) } : { k: n.k, a, b: project(at(0, b.top * .6, b.z)) };
+    const w = b.r * .5; if (n.pour?.wide) { const p = (x: number, z: number) => project(at(x * w, b.top, b.z + z * b.r)); return { k: n.k, a, via: p(1, -.25), mais: [p(-1, -.25), p(-1, .35)], b: p(1, .35) }; } return n.kind === 'pour' ? { k: n.k, a, via: project(at(w, b.top, b.z)), b: project(at(-w, b.top, b.z)) } : { k: n.k, a, b: project(at(0, b.top * .6, b.z)) };
   };
   const shake = async (t: Tool) => { sfx.nope(); teach(t.k); const o = t.body ?? t.o; await tween(.4, k => { o.rotation.z = Math.sin(k * Math.PI * 4) * .14; }); o.rotation.z = 0; };
   /** soltou: serve se é a vez dela; senão volta, e quem deveria vir antes balança */
@@ -49,17 +51,17 @@ export async function bench(b: Bench, tools: Tool[]) {
     if (t !== n) { t.undo?.(); await fly(t.o, t.home, undefined, .3, .3); await shake(t.want && n ? n : t); S.mode = 'plate'; return; }
     did(t.k); await t.drop!(); t.on = true; S.mode = 'plate'; talk();
   }
-  /** com `fill`, uma boa passada basta e o jogo completa o resto. Sem, nada se completa: com quase tudo está pronto; senão ela pega de novo e continua */
+  /** soltou: nada se completa. Com quase tudo está pronto; senão ela pega de novo e continua */
   async function endPour(t: Tool) {
-    const a = turn, p = t.pour!; S.mode = 'busy'; over = false; const q = amt.get(t) ?? 0, enough = p.fill ? q > CFG.risco || (time.get(t) ?? 0) > CFG.passada : q >= CFG.calda.basta; if (enough) { t.on = true; did(t.k); }
-    await Promise.all([fly(t.o, t.home, undefined, .4, .5), tween(.35, k => { t.o.rotation.z = p.tip * a * (1 - k); }), enough && p.fill ? tween(.45, p.fill, k => k) : wait(0)]); turn = 0; t.o.rotation.z = 0;
+    const a = turn, p = t.pour!; S.mode = 'busy'; over = false; const q = amt.get(t) ?? 0, enough = q >= CFG.calda.basta; if (enough) { t.on = true; did(t.k); }
+    await Promise.all([fly(t.o, t.home, undefined, .4, .5), tween(.35, k => { t.o.rotation.z = p.tip * a * (1 - k); })]); turn = 0; t.o.rotation.z = 0;
     S.mode = 'plate'; if (enough) talk(); else { teach(t.k); hintNow(); }
   }
   const pours = (t: Tool) => t.kind === 'pour' && t === next();
   const stop = onTick(dt => {
     if (S.mode === 'plate') bell.obj.scale.setScalar(ready() ? 1 + Math.abs(Math.sin(T * 5)) * .1 : 1); halo.visible = !!drag; if (!drag || !pours(drag)) return;
     const t = drag, p = t.pour!, o = t.o, e = 1 - Math.exp(-dt * 18); turn += ((over ? 1 : 0) - turn) * e; o.rotation.z = p.tip * turn; o.position.set(o.position.x + (aim[0] - o.position.x) * e, o.position.y + (aim[1] - o.position.y) * e, o.position.z + (aim[2] - o.position.z) * e);
-    if (!over || turn < .8) return; const a = p.paint(tx, tz - b.z, dt); still = a > (amt.get(t) ?? 0) ? 0 : still + dt; amt.set(t, a); time.set(t, (time.get(t) ?? 0) + dt); if (T - tick > .22) { tick = T; p.sound(); } if (a > .97 || !p.fill && a >= CFG.calda.basta && still > CFG.calda.espera) { drag = null; void endPour(t); }
+    if (!over || turn < .8) return; const a = p.paint(tx, tz - b.z, dt); still = a > (amt.get(t) ?? 0) ? 0 : still + dt; amt.set(t, a); if (T - tick > .22) { tick = T; p.sound(); } if (a > .97 || a >= CFG.calda.basta && still > CFG.calda.espera) { drag = null; void endPour(t); }
   });
   S.handlers.plate = {
     down(x, y) {

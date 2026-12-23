@@ -3,9 +3,9 @@ import type { FoodId } from '../models/types';
 export type Mode = 'intro' | 'street' | 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'stir' | 'grate' | 'slice' | 'press' | 'bell';
 /** O que ela escolhe na tela inicial. */
 export type Menu = 'meal' | 'pizza' | 'snack';
-/** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`, passando por `via`. `rot` gira a mão (graus); `turn` = raio do círculo em volta de `a` (mexer). `k` = o que está ensinando. */
-export type Hint = { a: [number, number]; b?: [number, number]; via?: [number, number]; rot?: number; turn?: number; k: string } | null;
-/** `sauce` = por onde ela passou o molho na pizza (`PizzaObj.sauce`), o ketchup ou a mostarda (`makeSquirt`), a calda ou o granulado (`ToppingObj.got`) */
+/** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`, passando por `via` e depois por `mais`. `rot` gira a mão (graus); `turn` = raio do círculo em volta de `a` (mexer). `k` = o que está ensinando. */
+export type Hint = { a: [number, number]; b?: [number, number]; via?: [number, number]; mais?: [number, number][]; rot?: number; turn?: number; k: string } | null;
+/** `sauce` = por onde ela passou o molho na pizza (`PizzaObj.sauce`), o ketchup ou a mostarda (`makeSquirt`), a calda, o granulado, a cobertura do bolo ou o molho do macarrão (`got()`) */
 export interface Cooked { id: FoodId; v: number; sauce?: Uint8Array }
 export interface Handler { down?(x: number, y: number): void; move?(x: number, y: number): void; up?(x: number, y: number): void }
 

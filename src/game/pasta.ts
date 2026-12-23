@@ -129,7 +129,7 @@ export async function noodleStage(id: NoodleId, vPasta: number, vMeat = 1): Prom
   const LAD = side3(-3.35, .3, extra ? -.95 : .1), TOP = side3(-3.35, .08, 1.35), CH = side3(3.35, .08, -.35); let stage!: THREE.Group;
   await nextStage({ w: 9.6, h: 6, z: -.35 }, g => {
     stage = g; const p = makePlate(1.8, white ? BLUE : undefined), pot = white ? makeWhiteBowl() : makeSauceBowl(), small = makePlate(.95); p.position.set(0, 0, PZ); pot.position.set(LAD[0], 0, LAD[2]); ladle.position.set(...LAD); small.position.set(CH[0], 0, CH[2]); cheese.obj.position.set(...CH); dish.obj.position.set(0, Y, PZ); bell.obj.visible = false; bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(p, pot, ladle, small, cheese.obj, dish.obj, bell.obj);
-    tools.push({ o: ladle, home: LAD, on: false, want: true, kind: 'pour', k: 'pour', say: 'Agora o molho!', pour: { tip: .75, lip: [-.34, .24, 0], y: Y + SAUCE_Y, paint: dish.paint, fill: dish.fill, sound: sfx.spread } });
+    tools.push({ o: ladle, home: LAD, on: false, want: true, kind: 'pour', k: 'pour', say: 'Agora o molho!', pour: { tip: .75, lip: [-.34, .24, 0], y: Y + SAUCE_Y, wide: true, paint: dish.paint, got: dish.got, sound: sfx.spread } });
     if (extra) {
       const q = makePlate(.95), o = extra === 'mince' ? makeMince(vMeat).obj : served('broccoli').obj; q.position.set(TOP[0], 0, TOP[2]); o.position.set(...TOP); o.scale.setScalar(.9); g.add(q, o);
       tools.push({ o, home: TOP, on: false, want: true, kind: 'drop', k: 'drop', say: extra === 'mince' ? 'Agora a carne!' : 'Agora o brócolis!', async drop() { await fly(o, [0, 1.95, PZ], .8, .3, .3); o.visible = false; await tween(.8, k => { if (extra === 'mince') dish.setMeat(k); else dish.setBroccoli(k); }, k => k); sfx.plop(); } });
@@ -139,5 +139,5 @@ export async function noodleStage(id: NoodleId, vPasta: number, vMeat = 1): Prom
   const stop = onTick((dt, t) => { for (const p of puffs) p.update(dt, t); if (S.mode === 'bell') bell.obj.scale.setScalar(1 + Math.abs(Math.sin(T * 5)) * .1); });
   await bench({ stage, bell: null, z: PZ, r: 1.5, top: .75 }, tools);
   await grate({ stage, block: cheese, home: CH, z: PZ, r: .75, floor: .8, y: 2, set: dish.setCheese });
-  await tween(.5, dish.setHerb); await ring(bell, BELL); stop(); return extra === 'mince' ? [{ id, v: vPasta }, { id: 'mince', v: vMeat }] : [{ id, v: vPasta }];
+  await tween(.5, dish.setHerb); await ring(bell, BELL); stop(); const main = { id, v: vPasta, sauce: dish.got() }; return extra === 'mince' ? [main, { id: 'mince', v: vMeat }] : [main];
 }

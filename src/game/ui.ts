@@ -107,8 +107,8 @@ export function updateUI() {
   for (const g of gauges) { const p = project(g.at), w = g.el.offsetWidth; g.el.style.translate = `${clamp(p[0] - w / 2, 8, VW - w - 8)}px ${Math.min(p[1], VH - g.el.offsetHeight - 12)}px`; }
   const el = $('hand'), h = S.hint && !S.down && S.idle > (S.served < 1 ? 2 : 5) && S.mode !== 'busy' ? S.hint() : null, on = !!h && helping(h.k);
   el.style.display = on ? 'block' : 'none'; if (!h || !on) return;
-  const u = (T % 1.9) / 1.9; let p = h.a, s = 1, o = 1;
+  const D = h.mais ? 2.9 : 1.9, u = (T % D) / D; let p = h.a, s = 1, o = 1;
   if (h.turn) p = [h.a[0] + Math.cos(T * 3.4) * h.turn, h.a[1] + Math.sin(T * 3.4) * h.turn * .7];
-  else if (h.b) { const k = smooth(clamp((u - .2) / .55, 0, 1)); const v = h.via, q = v && k > .5, A = q ? v : h.a, B = v && !q ? v : h.b, m = v ? (q ? k * 2 - 1 : k * 2) : k; p = [A[0] + (B[0] - A[0]) * m, A[1] + (B[1] - A[1]) * m]; s = u < .12 ? 1.2 : 1; if (u > .88) o = (1 - u) / .12; } else s = 1 + .16 * Math.abs(Math.sin(T * 3.3));
+  else if (h.b) { const k = smooth(clamp((u - .2) / .55, 0, 1)); const l = [h.a, ...h.via ? [h.via] : [], ...h.mais ?? [], h.b], n = l.length - 1, i = Math.min(n - 1, Math.floor(k * n)), A = l[i], B = l[i + 1], m = k * n - i; p = [A[0] + (B[0] - A[0]) * m, A[1] + (B[1] - A[1]) * m]; s = u < .12 ? 1.2 : 1; if (u > .88) o = (1 - u) / .12; } else s = 1 + .16 * Math.abs(Math.sin(T * 3.3));
   const w = el.clientWidth || 80; el.style.opacity = String(o); el.style.transform = `translate(${p[0] - w * .31}px,${p[1] - w * .19}px) rotate(${h.rot ?? 0}deg) scale(${s})`;
 }

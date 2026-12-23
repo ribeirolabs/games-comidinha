@@ -30,7 +30,7 @@ export function sweetTools(stage: THREE.Group, want: SweetId[], s: number, make:
 }
 
 /** Os enfeites prontos, cada um só onde ela passou. `t` = o que `sweetTools` devolveu. */
-export const sweetsDone = (t: Tool[], want: SweetId[]): Cooked[] => want.map(id => ({ id, v: 1, sauce: t[SWEETS.indexOf(id)].pour?.got?.() }));
+export const sweetsDone = (t: Tool[], want: SweetId[]): Cooked[] => want.map(id => ({ id, v: 1, sauce: t[SWEETS.indexOf(id)].pour?.got() }));
 
 /** O que estas etapas usam, para preparar no carregamento. */
 export function treatExtras(): THREE.Object3D[] {
@@ -49,12 +49,12 @@ export async function cakeStage(want: FoodId[]): Promise<Cooked[]> {
 
   const cake = makeCake(v), plate = makePlate(1.8), Y = Y0 - .01; cake.setFrost(frost);
   await nextStage({ w: 9.6, h: 6, z: -.55 }, g => { stage = g; plate.position.set(0, 0, PZ); cake.obj.position.set(0, Y, PZ); cake.obj.scale.setScalar(CAKE); g.add(plate, cake.obj); });
-  const tops = sweetTools(stage, sweets, CAKE, id => makeCakeTop(id)), frosts = FROSTS.map((id, i): Tool => { // a espátula mora na tigela e sai com o creme
+  const tops = sweetTools(stage, sweets, CAKE, id => makeCakeTop(id, cake.cream)), frosts = FROSTS.map((id, i): Tool => { // a espátula mora na tigela e sai com o creme
     const b = makeFrostBowl(id), o = makeSpatula(), home = side3(-3.35, .35, ZL[i]); b.position.set(home[0], 0, home[2]); o.position.set(...home); o.scale.setScalar(.9); stage.add(b, o);
-    return { o, home, body: b, on: false, want: id === frost, kind: 'pour', k: 'frost', say: 'Agora espalha a cobertura!', pour: { tip: 0, lip: [0, 0, 0], y: Y + cake.top * CAKE + .08, paint: (x, z, dt) => cake.paint(x / CAKE, z / CAKE, dt), fill: k => cake.fill(k), sound: sfx.spread } };
+    return { o, home, body: b, on: false, want: id === frost, kind: 'pour', k: 'frost', say: 'Agora espalha a cobertura!', pour: { tip: 0, lip: [0, 0, 0], y: Y + cake.top * CAKE + .08, wide: true, paint: (x, z, dt) => cake.paint(x / CAKE, z / CAKE, dt), got: cake.got, sound: sfx.spread } };
   });
   await bench({ stage, bell: BELL(), z: PZ, r: 1.55, top: Y + cake.top * CAKE }, [...frosts, ...tops]);
-  return [{ id: 'cake', v }, { id: frost, v: 1 }, ...sweetsDone(tops, sweets)];
+  return [{ id: 'cake', v }, { id: frost, v: 1, sauce: cake.got() }, ...sweetsDone(tops, sweets)];
 }
 
 /** Milk-shake: sorvete e leite no liquidificador, aperta o botão, serve no copo e enfeita o chantilly. */
