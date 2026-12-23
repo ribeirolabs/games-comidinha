@@ -17,7 +17,7 @@ function cut(y: number, x: number, z = .35, shot = K): View {
   put(w.scene, makeBowl(.62, .42, '#7f9f94'), -3.9, 0, 1); return { world: w, shot };
 }
 function cook(shot = K, burnt = false): View {
-  const w = world(), s = w.scene, f = makeStove(5.9, [-1.45, 1.45]); put(s, f.obj, .5, 0, .1); f.setFlame(-1.45, true); f.setFlame(1.45, true);
+  const w = world(), s = w.scene, f = makeStove(); put(s, f.obj, .5, 0, .1); f.setFlame(0, true); f.setFlame(2, true);
   put(s, makePan(), -.95, .2, .1); put(s, makePot(), 1.95, .2, .1); for (const x of [-3.75, 4.3]) for (const z of [-.95, .95]) put(s, makePlate(.95), x, 0, z);
   const p = [makeSteam(), burnt ? makeSmoke() : makeSteam()]; put(s, p[0].obj, 1.95, .9, 0); put(s, p[1].obj, -.95, .5, 0);
   return { world: w, shot, update: (dt, t) => p.forEach(q => q.update(dt, t)) };

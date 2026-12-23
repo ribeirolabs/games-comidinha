@@ -25,7 +25,8 @@ Na tela de início ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou
 - **Mover comida é sempre clicar e arrastar**, inclusive para tirar da panela e do forno. Enquanto está na mão, o ponto para de andar.
 - **Corte:** um gesto só, passar o dedo ao longo da linha, de cima para baixo, com a faca acompanhando. Uma passada, um corte; a faca vai para a próxima linha e o gesto se repete. Nunca a comida inteira numa passada só.
 - **A ajuda some** (mãozinha, linha amarela, anel no chão): cada coisa é ensinada só nas duas primeiras vezes (`helping()` em `src/game/state.ts`). Depois, só volta se ela ficar parada muito tempo ou tentar de um jeito que não funciona.
-- **Arroz:** primeiro a água na panela, depois o arroz.
+- **Fogão de quatro bocas**, duas em cada linha.
+- **Arroz e feijão:** primeiro a água na panela, depois o grão. Com os dois juntos, um arrasto só da jarra enche as duas panelas.
 - **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima.
 - **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.

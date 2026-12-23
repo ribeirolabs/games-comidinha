@@ -23,7 +23,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. O fogão (ou o forno de pizza) é posto por `makeCookerMini` em salon.ts e trocado por `setKitchen`. Objeto novo na bancada do preparo deve aparecer aqui também
 - `makeKitchenRoom(): Group` bancada (y=0, x de -100 a 100 com textura contínua), parede de azulejo em z=-3.3, prateleira/objetos de fundo desfocáveis e discretos
 - `makeBoard()` tábua 5.4 x 3.1, tampo em y=.26; `makeKnifeHand()` origem no centro do fio da lâmina, lâmina ao longo de z, mão e braço saindo para +z
-- `makePlate(r)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove(w)` fogão w x 3.5, y do topo = .2, bocas acesas com `setFlame`
+- `makePlate(r)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove()` fogão de quatro bocas (`BURNER` = centro de cada uma, `STOVE_Z` = onde ele fica na bancada, igual no salão), y do topo = .2, boca `i` acesa com `setFlame(i, true)`
 - `makePan()` raio 1.12, fundo interno em y=.12 (base em 0), cabo saindo para trás à direita (-z,+x); `makePot()` raio .95, altura .87, duas alças
 - `makeBell()` sino de balcão, raio .62; `makeSteam(): Puff`, `makeSmoke(): Puff`; `makeBadge(ok)` selo de certinho/X 3D, raio .62, de frente para +z; `makeRing(r)` anel de destino no chão
 

@@ -3,7 +3,7 @@ import { onTick, project, T, tween, wait } from '../core/engine';
 import { makeBell, makePlate, makeRing, makeSmoke } from '../models/props';
 import type { FoodId, Puff } from '../models/types';
 import { sfx } from './audio';
-import { isVeg, served, SLOT } from './food';
+import { isVeg, served, slotOf } from './food';
 import { at, fly, local, nextStage } from './kitchen';
 import { did, hintNow, S, say, type Cooked } from './state';
 
@@ -25,7 +25,7 @@ export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked
   S.mode = 'plate'; say('Monta o prato igual ao pedido!'); hintNow();
   const ready = () => want.every(i => src.some(s => s.id === i && s.on));
   S.hint = () => { const n = src.find(s => !s.on && want.includes(s.id)); return n ? { k: 'plate', a: project(at(n.home[0], .4, n.home[2])), b: project(at(0, .2, .1)) } : src.some(s => s.on) ? { k: 'bell', a: project(at(BELL[0], .5, BELL[1])) } : null; };
-  const place = async (s: Src) => { s.on = true; did('plate'); const q = SLOT[s.id]!; await fly(s.o, [q[0], .13, q[1] + .1], q[2], .3, .5); sfx.dish(); if (S.served < 2) hintNow(); if (ready()) say('Agora toca o sino!'); };
+  const place = async (s: Src) => { s.on = true; did('plate'); const q = slotOf(s.id, src.map(o => o.id)); await fly(s.o, [q[0], .13, q[1] + .1], q[2], .3, .5); sfx.dish(); if (S.served < 2) hintNow(); if (ready()) say('Agora toca o sino!'); };
   const put = (s: Src) => { s.on = false; void fly(s.o, s.home, s.s0, .3, .4); };
   let drag: Src | null = null, off = [0, 0];
   const stop = onTick((dt, t) => { for (const p of puffs) p.update(dt, t); if (S.mode === 'plate') bell.obj.scale.setScalar(ready() ? 1 + Math.abs(Math.sin(T * 5)) * .1 : 1); halo.visible = !!drag; });

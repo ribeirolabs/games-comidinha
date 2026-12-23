@@ -23,7 +23,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 6. **Arroz mais delicado: feito.** Grãos menores, que incham e se mexem menos.
 
 ### O que dá para cozinhar hoje
-- **Comida:** peixe, ovo frito, bife, arroz, feijão, tomate, cenoura, brócolis e milho. Arroz e feijão nunca vêm juntos, porque o fogão só tem uma panela.
+- **Comida:** peixe, ovo frito, bife, arroz, feijão, tomate, cenoura, brócolis e milho. Arroz e feijão podem vir juntos (`CFG.arrozFeijao`): o fogão tem quatro bocas, frigideira na frente à esquerda e até duas panelas à direita, e a jarra enche as duas num arrasto só. Para testar: `?admin-pedido=egg,rice,beans`.
 - **Macarrão à carbonara** (dentro de comida): o primeiro vem no quarto pedido, depois aparece de vez em quando (`CFG.chanceMacarrao`). Para testar direto: `?admin-pedido=carbonara`.
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido.
 - **Pizza doce** (dentro de pizza): creme de chocolate, morango e banana. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceDoce`). Para testar: `?admin-pedido=sweetpizza,berry`.
@@ -44,6 +44,9 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 
 ## Endereço do jogo
 https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
+
+## Esperando o ok do Igor
+O fogão de quatro bocas está no branch e ainda não na `main`: ele quer ver antes.
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.

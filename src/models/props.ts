@@ -347,24 +347,28 @@ function bowlOf(r: number, h: number, color: string) {
 }
 
 // ---- fogão ----
-export interface Stove { obj: THREE.Group; setFlame(x: number, on: boolean): void }
-/** xs: x de cada boca, no espaço do próprio fogão; bocas em z=0. */
-export function makeStove(w: number, xs: number[]): Stove {
-  const top = .09, iron = mat.iron(IRON), g = cached(`fogao${w},${xs}`, () => {
+export interface Stove { obj: THREE.Group; setFlame(spot: number, on: boolean): void }
+/** Centro de cada boca [x, z], no espaço do fogão: frente esquerda, frente direita, fundo direita, fundo esquerda. */
+export const BURNER: readonly (readonly [number, number])[] = [[-1.6, 1.275], [1.6, 1.275], [1.6, -1.275], [-1.6, -1.275]];
+export const STOVE_W = 6.1, /** onde ele fica na bancada (cabe também no balcão do salão) */ STOVE_Z = -.5;
+/** Fogão de quatro bocas, duas em cada linha. Botões no meio, um por boca. */
+export function makeStove(): Stove {
+  const w = STOVE_W, D = 5.15, R = .91, knob = (i: number) => [0, [1.05, .35, -1.05, -.35][i]] as const;
+  const top = .09, iron = mat.iron(IRON), g = cached('fogao', () => {
     const k = new Kit(), drip = memo('p:drip', () => new THREE.MeshPhysicalMaterial({ color: '#35322f', roughness: .45, clearcoat: .3, clearcoatRoughness: .4, normalMap: bumps.soft(), normalScale: N(.12) }));
-    k.add(rbox(w, .16, 3.5, .06, 2), mat.enamel('#e9dfce'), [0, top - .08, 0]).small().add(cbox(w + .05, .05, 3.55, .015), mat.steel(...STEEL[0]), [0, .02, 0]);
-    for (const x of xs) {
-      k.small().add(lathe([[1.4, 0], [1.39, .02], [1.35, .026], [1.3, .008], [0, .008]], 56), drip, [x, top, 0]);
-      k.add(coin(.52, .06, .02, 32, true), mat.steel(...STEEL[1]), [x, top, 0]).add(coin(.4, .035, .012, 26, true), iron, [x, top + .055, 0]);
-      k.add(coin(.21, .05, .015, 24), mat.steel(...STEEL[2]), [x, top, 1.5]); // base do botão
+    k.add(rbox(w, .16, D, .06, 2), mat.enamel('#e9dfce'), [0, top - .08, 0]).small().add(cbox(w + .05, .05, D + .05, .015), mat.steel(...STEEL[0]), [0, .02, 0]);
+    BURNER.forEach(([x, bz], n) => {
+      k.small().add(lathe([[1.4 * R, 0], [1.39 * R, .02], [1.35 * R, .026], [1.3 * R, .008], [0, .008]], 56), drip, [x, top, bz]);
+      k.add(coin(.52, .06, .02, 32, true), mat.steel(...STEEL[1]), [x, top, bz]).add(coin(.4, .035, .012, 26, true), iron, [x, top + .055, bz]);
+      k.add(coin(.21, .05, .015, 24), mat.steel(...STEEL[2]), [knob(n)[0], top, knob(n)[1]]); // base do botão
       // grelha redonda com quatro travessas e pezinhos; topo em .2
-      const y = .172; k.small(false).add(lathe([[1.2, .145], [1.27, .145], [1.28, .155], [1.28, .19], [1.27, .2], [1.2, .2], [1.19, .19], [1.19, .155], [1.2, .145]], 52), iron, [x, 0, 0]);
-      for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, c = Math.cos(a), q = Math.sin(a); k.add(cbox(.86, .055, .08, .015), iron, [x + c * .82, y, q * .82], [0, -a, 0]).add(cbox(.1, .1, .11, .017), iron, [x + c * 1.235, .13, q * 1.235], [0, -a, 0]); }
-    }
-    return k.build(group(shadowAt(0, 0, w / 2 + .1, 1.85, .6)));
+      const y = .172; k.small(false).add(lathe([[1.2, .145], [1.27, .145], [1.28, .155], [1.28, .19], [1.27, .2], [1.2, .2], [1.19, .19], [1.19, .155], [1.2, .145]].map(([r, y]) => [r * R, y]), 52), iron, [x, 0, bz]);
+      for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, c = Math.cos(a), q = Math.sin(a); k.add(cbox(.86 * R, .055, .08, .015), iron, [x + c * .82 * R, y, bz + q * .82 * R], [0, -a, 0]).add(cbox(.1, .1, .11, .017), iron, [x + c * 1.235 * R, .13, bz + q * 1.235 * R], [0, -a, 0]); }
+    });
+    return k.build(group(shadowAt(0, 0, w / 2 + .1, D / 2 + .1, .6)));
   });
-  const flames: { x: number; k: number; on: boolean; t: number; f: THREE.Mesh }[] = [];
-  xs.forEach(x => {
+  const flames: { k: number; on: boolean; t: number; f: THREE.Mesh }[] = [];
+  BURNER.forEach(([x, bz], n) => {
     // chama: línguas que saem por baixo da panela
     const q = memo('p:flameG', () => {
       const l: THREE.BufferGeometry[] = [], r = rng(4), c0 = new THREE.Color('#2f6fe0'), c1 = new THREE.Color('#a9dcff');
@@ -372,7 +376,7 @@ export function makeStove(w: number, xs: number[]): Stove {
       const m = mergeGeometries(l)!; paint(m, (X, _y, Z, _n, c) => { c.copy(c0).lerp(c1, smoothstep(.88, 1.2, Math.hypot(X, Z))); }); m.userData.shared = true; return m;
     });
     const fm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
-    const f = new THREE.Mesh(q, fm); f.position.set(x, top, 0); f.visible = false; f.renderOrder = 3; f.userData.noShadow = true;
+    const f = new THREE.Mesh(q, fm); f.position.set(x, top, bz); f.visible = false; f.renderOrder = 3; f.userData.noShadow = true;
     const glow = mesh(memo('p:blueG', () => { const p = new THREE.PlaneGeometry(3, 3).rotateX(-PI / 2); p.userData.shared = true; return p; }), memo('p:blue', () => new THREE.MeshBasicMaterial({ map: softDot(), color: '#3f86ff', transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false })), [0, .04, 0]);
     glow.castShadow = glow.receiveShadow = false; glow.userData.noShadow = true; f.add(glow);
     // botão: só a tampa gira; o risquinho claro é da mesma malha
@@ -381,14 +385,14 @@ export function makeStove(w: number, xs: number[]): Stove {
       paint(cap, (_x, _y, _z, _n, o) => { o.set(IRON); }); mark.setAttribute('color', new THREE.BufferAttribute(col, 3));
       return group(mesh(mergeGeometries([cap, mark])!, flatOf(iron)!));
     });
-    kn.position.set(x, top + .03, 1.5); g.add(kn, f);
-    const o = { x, k: 0, on: false, t: 0, f }; flames.push(o);
+    kn.position.set(knob(n)[0], top + .03, knob(n)[1]); g.add(kn, f);
+    const o = { k: 0, on: false, t: 0, f }; flames.push(o);
     f.onBeforeRender = () => {
       const u = clamp((T - o.t) * 5, 0, 1); o.k = o.on ? u : 1 - u; if (!o.on && !o.k) f.visible = false;
       const n = Math.sin(T * 23 + x) * .03 + Math.sin(T * 37) * .02; fm.opacity = .68 * o.k; f.scale.set((.75 + .25 * o.k) * (1 + n * .5), (.4 + .6 * o.k) * (1 + n * 2), (.75 + .25 * o.k) * (1 + n * .5)); f.rotation.y = n * .4; kn.rotation.y = -o.k * 1.3;
     };
   });
-  return { obj: g, setFlame(x, on) { let f = flames[0]; for (const q of flames) if (Math.abs(q.x - x) < Math.abs(f.x - x)) f = q; if (f.on === on) return; f.on = on; f.t = T; if (on) f.f.visible = true; } };
+  return { obj: g, setFlame(i, on) { const f = flames[i]; if (f.on === on) return; f.on = on; f.t = T; if (on) f.f.visible = true; } };
 }
 /** Frigideira: esmalte terracota por fora, ferro por dentro. Cabo para trás à direita. */
 export const makePan = (): THREE.Group => cached('frigideira', panOf);

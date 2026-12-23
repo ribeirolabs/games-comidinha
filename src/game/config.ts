@@ -9,6 +9,8 @@ export const CFG = {
   queima: 3.5,
   /** quanto o ponto encolhe por prato certo, e o mínimo */
   aperto: .35, okMin: 2.5,
+  /** com três coisas no fogo ao mesmo tempo, o ponto nunca dura menos que isto */
+  okMinTres: 10,
   /** quanto da linha a faca precisa percorrer para o corte acontecer; soltando antes, vale a partir de corteMeio */
   corte: .7, corteMeio: .35,
   /** quanto da pizza precisa de molho; o resto se completa sozinho */
@@ -27,6 +29,8 @@ export const CFG = {
   sobremesaDepois: 2, chanceSobremesa: .4,
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
   faceis: 3,
+  /** quando já tem arroz ou feijão, chance de a terceira ser o par (senão, um legume) */
+  arrozFeijao: .6,
   /** chance de vir a terceira comida depois dos fáceis */
   chanceTres: .6,
 };
@@ -57,7 +61,7 @@ export function randomOrder(menu: Menu, n: number): FoodId[] {
   for (;;) {
     const o: FoodId[] = menu === 'pizza' ? ['pizza', top()] : menu === 'snack' ? [snack()] : [protein(), side()];
     if (menu === 'snack') o.push(extra[o[0] as SnackId]());
-    if (more) o.push(menu === 'pizza' ? top() : menu === 'snack' ? extra[o[0] as SnackId]() : o[1] === 'rice' || o[1] === 'beans' ? veg() : pot());
+    if (more) o.push(menu === 'pizza' ? top() : menu === 'snack' ? extra[o[0] as SnackId]() : o[1] === 'rice' || o[1] === 'beans' ? Math.random() < CFG.arrozFeijao ? o[1] === 'rice' ? 'beans' : 'rice' : veg() : pot());
     if (new Set(o).size < o.length) continue;
     o.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); const k = o.join(); if (k !== before) { before = k; return o; }
   }

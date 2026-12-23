@@ -7,7 +7,7 @@ import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex, tileNoise, wood
 import { fbm, mesh, mix, PI, rng, smoothstep } from '../core/util';
 import { casterOf, cbox, coin, fuse, shadowGeo, tidy } from './leve';
 import { makeOven } from './pizza';
-import { makeKitchenMini, makePan, makePot, makeStove, tileWall } from './props';
+import { makeKitchenMini, makePan, makePot, makeStove, BURNER, STOVE_Z, tileWall } from './props';
 import type { Salon } from './types';
 
 export const TABLE_X = [-4.6, -1.95, .7], TABLE_Z = -.9, TABLE_H = .8, SEAT_H = .5, CHAIR_Z = -2.0;
@@ -350,7 +350,7 @@ function dust() {
 /** O que fica no meio da bancada em miniatura: fogão com panelas, ou o forno de pizza. */
 function makeCookerMini(kind: 'stove' | 'oven'): THREE.Group {
   const g = new THREE.Group(), put = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); g.add(o); };
-  if (kind === 'oven') { const o = makeOven(); o.setFire(true); put(o.obj, 0, 0, -.35); } else { put(makeStove(5.9, [-1.45, 1.45]).obj, 0, 0, .1); put(makePan(), -1.45, .2, .1); put(makePot(), 1.45, .2, .1); }
+  if (kind === 'oven') { const o = makeOven(); o.setFire(true); put(o.obj, 0, 0, -.35); } else { put(makeStove().obj, 0, 0, STOVE_Z); [makePan(), makePot(), makePot()].forEach((o, i) => put(o, BURNER[i][0], .2, BURNER[i][1] + STOVE_Z)); }
   return g;
 }
 export function makeSalon(): Salon {

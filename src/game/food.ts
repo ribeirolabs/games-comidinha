@@ -28,6 +28,8 @@ export function served(id: FoodId, v = 1): Food {
   const f = makeFood(id as MealId, v); f.cut?.setGaps([.05, .05, .05, .05]); return f;
 }
 /** Lugar de cada comida no prato de raio 1.8: [x, z, escala]. */
+/** Arroz e feijão juntos ficam lado a lado, no fundo do prato. */
+export const slotOf = (id: FoodId, all: FoodId[]) => id === 'beans' && all.includes('rice') ? [-.72, -.68, .85] as const : SLOT[id]!;
 export const SLOT: Partial<Record<FoodId, [number, number, number]>> = { fish: [-.12, .55, .85], egg: [-.1, .62, .92], rice: [.72, -.68, .85], broccoli: [-.72, -.72, .95], tomato: [-.72, -.72, .95], carrot: [-.72, -.72, .95], corn: [-.72, -.72, .95], steak: [-.12, .55, .85], beans: [.72, -.68, .85] };
 
 /** Comida que o cliente come: `bite(k)` = quanto já comeu (0..1); `at` = onde sai a fumaça, se queimou. */
@@ -41,6 +43,6 @@ export function plated(items: { id: FoodId; v: number }[]): { obj: THREE.Group; 
   else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
   else if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza(rest as ToppingId[], id === 'sweetpizza'); p.complete(v); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }
   else if (id === 'burger' || id === 'hotdog') { const o = makeSnack(id, rest as ExtraId[], v); o.position.y = .13; o.scale.setScalar(1.2); obj.add(o); bites.push({ bite: biter(o, 6), v, at: [0, 0] }); }
-  else for (const i of items) { const f = served(i.id, i.v).obj, s = SLOT[i.id]!; f.position.set(s[0], .13, s[1]); f.scale.setScalar(s[2]); obj.add(f); bites.push({ bite: biter(f, items.length > 1 ? 3 : 6, i.id === 'fish' ? -1 : 1, i.id === 'rice' || i.id === 'beans' ? f.children.slice(0, 2) : []), v: i.v, at: [s[0], s[1]] }); }
+  else for (const i of items) { const f = served(i.id, i.v).obj, s = slotOf(i.id, items.map(q => q.id)); f.position.set(s[0], .13, s[1]); f.scale.setScalar(s[2]); obj.add(f); bites.push({ bite: biter(f, items.length > 1 ? 3 : 6, i.id === 'fish' ? -1 : 1, i.id === 'rice' || i.id === 'beans' ? f.children.slice(0, 2) : []), v: i.v, at: [s[0], s[1]] }); }
   return { obj, bites };
 }

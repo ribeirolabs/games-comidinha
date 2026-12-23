@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Shot } from '../core/engine';
 import { makeRiceBowlRaw } from '../models/foods';
-import { makeKitchenRoom, makeKitchenWorld, makePlate, makePot, makeStove } from '../models/props';
+import { makeKitchenRoom, makeKitchenWorld, makePlate, makePot, makeStove, BURNER } from '../models/props';
 import { makeJug, makePotRice, makePotWater, makeRiceDrop, POUR_JUG, pourLevel } from '../models/water';
 import type { View } from '../vitrine';
 
@@ -21,7 +21,7 @@ const cook = (g: THREE.Group, v: number): Up => { const r = makePotRice(); g.add
 const near = (h = 2.6): Shot => ({ t: [-.2, .8, -.1], w: h * 1.45, h, pitch: .84 });
 /** etapa do fogão como no jogo */
 function scene(f: (g: THREE.Group) => Up | void, extra = true, shot = K): View {
-  const w = world(), s = w.scene, g = new THREE.Group(); put(s, makeStove(3.9, [0]).obj, .1, 0, .1); put(s, makePot(), .1, .2, .1); put(s, g, .1, .25, .1);
+  const w = world(), s = w.scene, g = new THREE.Group(); put(s, makeStove().obj, .1 - BURNER[0][0], 0, .1 - BURNER[0][1]); put(s, makePot(), .1, .2, .1); put(s, g, .1, .25, .1);
   if (extra) { put(s, makeJug().obj, -3.1, 0, -.95); put(s, makePlate(.95), -3.1, 0, .95); put(s, makeRiceBowlRaw(), -3.1, .08, .95); }
   const u = f(g); return { world: w, shot, update: (d, t) => u?.(d, t) };
 }

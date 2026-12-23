@@ -60,7 +60,7 @@ const fishAt = (v = 1, gap = .05) => { const f = food('fish', v); f.cut?.setGaps
 const plate = (r: number) => G('prato ' + r, () => makePlate(r)), bowl = (r: number, h: number, c: string) => G('tigela ' + r, () => makeBowl(r, h, c));
 function stove(done: number) {
   return kitchen({ w: 10.6, h: 6.2, x: .4, z: -.35 }, s => {
-    const f = make('fogão', () => makeStove(5.9, [-1.45, 1.45]), ofObj), puffs: Puff[] = [make('vapor', makeSteam, ofObj), make('fumaça', makeSmoke, ofObj)]; put(s, f.obj, .5, 0, .1); f.setFlame(-1.45, true); f.setFlame(1.45, true);
+    const f = make('fogão', () => makeStove(), ofObj), puffs: Puff[] = [make('vapor', makeSteam, ofObj), make('fumaça', makeSmoke, ofObj)]; put(s, f.obj, .5, 0, .1); f.setFlame(0, true); f.setFlame(1, true);
     put(s, G('frigideira', makePan), -.95, .2, .1); put(s, G('panela', makePot), 1.95, .2, .1);
     for (const x of [-3.6, 4.45]) for (const z of [-.95, .95]) put(s, plate(.95), x, 0, z);
     put(s, fishAt(done).obj, -.95, .32, .1, .86); const r = make('arroz na panela', makePotRice, ofObj); r.setDone(done); put(s, r.obj, 1.95, .23, .1);

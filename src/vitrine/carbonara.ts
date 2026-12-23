@@ -40,7 +40,7 @@ export const views: Record<string, () => View> = {
     if (i > 3) { g.add(makePan()); const c = makeCarbonara(1); c.obj.scale.set(...NEST_IN_PAN); put(g, c.obj, 0, .12, 0); } else pan(g, 5);
   }),
   /** etapa inteira do jeito do jogo */
-  jogo: () => { const w = world(), s = w.scene; put(s, makeStove(7, [-1.6, 1.6]).obj, 0, 0, 0); put(s, makePot(), -1.6, .2, 0); const p = makePotPasta(); p.setDone(.2); put(s, p.obj, -1.6, .25, 0); const g = new THREE.Group(); put(s, g, 1.6, .2, 0); pan(g, 3); const b = makeMixBowl(); b.setMix(1); b.setPour(.4); b.obj.rotation.z = -.9; put(s, b.obj, 1.6 + CREAM_FROM[0] - 1.3, .32 + CREAM_FROM[1] + .55, 0); return { world: w, shot: K, update: p.update }; },
+  jogo: () => { const w = world(), s = w.scene; put(s, makeStove().obj, 0, 0, -1.2); put(s, makePot(), -1.6, .2, 0); const p = makePotPasta(); p.setDone(.2); put(s, p.obj, -1.6, .25, 0); const g = new THREE.Group(); put(s, g, 1.6, .2, 0); pan(g, 3); const b = makeMixBowl(); b.setMix(1); b.setPour(.4); b.obj.rotation.z = -.9; put(s, b.obj, 1.6 + CREAM_FROM[0] - 1.3, .32 + CREAM_FROM[1] + .55, 0); return { world: w, shot: K, update: p.update }; },
   icone: () => {
     const w = world(); document.body.style.cssText = 'margin:0'; const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#fff8ea;display:flex;gap:24px;align-items:center;justify-content:center;z-index:9'; document.body.append(box);
     const snap = (v: number) => { const g = new THREE.Group(), c = makeCarbonara(v).obj; c.position.y = .12; g.add(makePlate(1.5), c); return photo(g, { t: [0, .35, 0], w: 3.3, h: 3.3, pitch: .55 }, 224); };
