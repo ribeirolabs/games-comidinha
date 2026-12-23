@@ -50,7 +50,7 @@ export async function cutStage(withFish: boolean, veg: Veg[]) {
       const up = FY + size(n).top + .3 + Math.sin(T * 3) * .05;
       knife.position.x = mix(knife.position.x, lineX(n), k); knife.position.y = mix(knife.position.y, mix(up, FY + .02, down), k);
       knife.position.z = mix(knife.position.z, FZ + (!drag && !auto ? .75 : .1) - Math.sin(down * Math.PI * 2) * .3, k); knife.rotation.x = mix(knife.rotation.x, down > 0 ? .02 : .1, k);
-    } else { const e = 1 - Math.exp(-dt * 7); knife.position.x = mix(knife.position.x, 5.6, e); knife.position.y = mix(knife.position.y, 2.6, e); knife.position.z = mix(knife.position.z, 1.6, e); }
+    } else { const e = 1 - Math.exp(-dt * 7); knife.position.x = mix(knife.position.x, 3, e); knife.position.y = mix(knife.position.y, 2.6, e); knife.position.z = mix(knife.position.z, 7, e); }
     if (c) { const open = .23 / Q; for (let j = 0; j < N(); j++) gaps[j] = mix(gaps[j], j < n ? open : j === n ? open * .25 * down : 0, 1 - Math.exp(-dt * 12)); c.setGaps(gaps); }
     dots.forEach((d, j) => {
       d.visible = on && !hop; if (!d.visible) return; const u = j / 4 - 1, r = size(n);
@@ -81,7 +81,7 @@ export async function cutStage(withFish: boolean, veg: Veg[]) {
     await cutAll(o, cutv.cut!, BIG[id]); const parts = c!; c = null; await tween(.35, k => parts.serve?.(k)); await wait(.25);
     await fly(o, [home[id][0], .16, home[id][2]], .8, .5, 1); sfx.plop();
   }
-  S.mode = 'busy'; await wait(.3); stop();
+  S.mode = 'busy'; await wait(.3); stop(); knife.visible = false;
 
   /** Ela pega o legume do pedido. Se pegar outro, ele balança e volta: não conta como erro. */
   function choose(want: Veg) {

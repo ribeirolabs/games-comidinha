@@ -4,6 +4,7 @@ import { mat } from '../core/materials';
 import { ball, lathe, paint, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, hex, memo, mixRGB, normalTex, rep, tileNoise } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
+import { tidy } from './leve';
 import type { CutParts, Food, FoodId } from './types';
 
 /**
@@ -29,6 +30,12 @@ interface TriOpt {
   /** acima deste v da textura fica fosco (nadadeiras) */
   dull?: number;
   color?: string; vertexColors?: boolean; side?: THREE.Side;
+  /** deslocamento em x de cada pedaço (atributo `pc`): o peixe cortado é uma malha só */
+  slide?: { value: number[] };
+}
+/** Anda cada pedaço em x, na imagem e na sombra. */
+function slideIn(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string }, u: { value: number[] }) {
+  s.uniforms.uO = u; s.vertexShader = 'attribute float pc; uniform float uO[5];\n' + s.vertexShader.replace('#include <project_vertex>', 'transformed.x += uO[int(pc + .5)];\n#include <project_vertex>');
 }
 const mix3 = (a: Three<number>, v: number) => v < 1 ? mix(a[0], a[1], v) : mix(a[1], a[2], v - 1);
 function tri(o: TriOpt): Tri {
@@ -38,7 +45,7 @@ function tri(o: TriOpt): Tri {
     vertexColors: !!o.vertexColors, side: o.side ?? THREE.FrontSide, transparent: !!o.alpha,
   });
   if (o.color) m.color.set(o.color);
-  const key = `tri${o.maps ? 1 : 0}${o.alpha ? 1 : 0}${o.dull ?? 0}`;
+  const key = `tri${o.maps ? 1 : 0}${o.alpha ? 1 : 0}${o.dull ?? 0}${o.slide ? 's' : ''}`;
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uDone, uG, uC: { value: c }, uF: { value: o.freq ?? 5 } });
@@ -50,6 +57,7 @@ function tri(o: TriOpt): Tri {
         #ifdef USE_INSTANCING
           vTp = (instanceMatrix * vec4(transformed, 1.)).xyz;
         #endif`);
+    if (o.slide) slideIn(s, o.slide);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vTp; uniform float uDone, uF, uG; uniform vec3 uC[3]; uniform vec2 uA; uniform sampler2D uM1, uM2;
         float th(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -93,7 +101,7 @@ function grid(us: number[], nv: number, f: (u: number, v: number) => V3, uv: (u:
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix); return g;
 }
 const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n));
-const share = <T extends Geo>(key: string, f: () => T): T => memo('foods:' + key, () => { const g = f(); g.userData.shared = true; return g; });
+const share = <T extends Geo>(key: string, f: () => T): T => memo('foods:' + key, () => { const g = tidy(f()); g.userData.shared = true; return g; });
 const merge = (l: Geo[]) => mergeGeometries(l.map(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return g; }))!;
 /** Curva suave por pontos [x, y], passando por todos. */
 function curve(pts: [number, number][]) {
@@ -212,29 +220,30 @@ function finGeo(us: number[], na: number, f: (b: number, a: number) => V3, thick
   return merge(g);
 }
 const DORSAL = curve([[-.44, 0], [-.36, .075], [-.2, .125], [.05, .1], [.28, .085], [.4, .06], [.47, 0]]);
+const RING = 34; // voltas do corpo: pele e carne usam a mesma, para encaixar
 function fishSkin(i: number): Geo {
-  const e = [-1, ...CUTS, END], [a, b] = [e[i], e[i + 1]], X = (u: number) => u * u - 1, n = [20, 8, 8, 8, 11][i], l: Geo[] = [];
-  l.push(grid(steps(Math.sqrt(a + 1), Math.sqrt(b + 1), n), 40, (u, v) => skin(X(u), v), (u, v) => [U(X(u)), v * BODY_V], -1));
+  const e = [-1, ...CUTS, END], [a, b] = [e[i], e[i + 1]], X = (u: number) => u * u - 1, n = [14, 5, 5, 5, 8][i], l: Geo[] = [];
+  l.push(grid(steps(Math.sqrt(a + 1), Math.sqrt(b + 1), n), RING, (u, v) => skin(X(u), v), (u, v) => [U(X(u)), v * BODY_V], -1));
   // dorsal, repartida pelos mesmos cortes
-  if (i > 0 && i < 4) l.push(finGeo(steps(a, Math.min(b, .47), 14), 5, (x, k) => {
+  if (i > 0 && i < 4) l.push(finGeo(steps(a, Math.min(b, .47), 11), 3, (x, k) => {
     const h = DORSAL(x) * (.86 + .14 * Math.abs(Math.cos((x + .44) * 26))); return [x + k * k * h * .5, th(x) * LOW + .02 + (.04 + h * .62) * k + .03 * k * k, -hz(x) * .97 + .03 - k * (h + .03)];
   }, .014, U(0), U(LEN), false));
-  const small = (x0: number, x1: number, len: number) => finGeo(steps(0, 1, 10), 6, (t, k) => {
+  const small = (x0: number, x1: number, len: number) => finGeo(steps(0, 1, 8), 3, (t, k) => {
     const w = Math.pow(Math.sin(PI * clamp(t * .86 + .1, 0, 1)), .7), x = mix(x0, x1, t); return [x + k * .1 * (1 - t * .6), th(x) * LOW - .03 * k, hz(x) - .05 + k * (.05 + len * w)];
   }, .017, .1, .24);
   if (i === 2) l.push(small(-.1, .06, .12));
   if (i === 3) l.push(small(.22, .36, .1));
-  if (i === 1) l.push(finGeo(steps(0, 1, 14), 8, (t, k0) => { // peitoral, deitada sobre o corpo
+  if (i === 1) l.push(finGeo(steps(0, 1, 11), 5, (t, k0) => { // peitoral, deitada sobre o corpo
     const k = .1 + k0 * .9;
     const s = t * 2 - 1, r = (.255 - .07 * Math.abs(s) ** 2.5), q = s * .62 + .22, x = -.395 + Math.cos(q) * r * k, z = .15 + Math.sin(q) * r * k * 1.15;
     return [x, topY(x, z) - .012 + .07 * Math.sin(k * PI * .55), z];
   }, .014, .3, .47));
-  if (i === 4) l.push(finGeo(steps(0, 1, 28), 10, (t, k) => { // cauda em leque, com um recorte no meio
+  if (i === 4) l.push(finGeo(steps(0, 1, 22), 5, (t, k) => { // cauda em leque, com um recorte no meio
     const s = t * 2 - 1, L = .39 + .17 * Math.abs(s) ** 1.6 - .05 * Math.abs(s) ** 8, z = s * (.03 + .355 * Math.pow(k, .72));
     return [.72 + k * (L + .04) * (1 - .1 * Math.abs(s)), th(.76) * LOW + .04 * (1 - k) + .05 * k * k + .018 * Math.sin(s * 7) * k, z];
   }, .04, .5, .84));
   if (i === 0) { // pálpebra: um anel de pele em volta do olho
-    const t = new THREE.TorusGeometry(.128, .02, 10, 30).applyMatrix4(eyeM()), q = t.attributes.uv; for (let k = 0; k < q.count; k++) q.setXY(k, U(-.85), .56 * BODY_V); l.push(t);
+    const t = new THREE.TorusGeometry(.128, .02, 7, 26).applyMatrix4(eyeM()), q = t.attributes.uv; for (let k = 0; k < q.count; k++) q.setXY(k, U(-.85), .56 * BODY_V); l.push(t);
   }
   return merge(l);
 }
@@ -248,19 +257,19 @@ function fishEye(): Geo {
   const m = eyeM(), dir = new THREE.Vector3(.0, .82, .57).normalize(), c = new THREE.Vector3().setFromMatrixPosition(m);
   const on = (g: Geo, d: THREE.Vector3, k: number) => g.translate(c.x + d.x * k, c.y + d.y * k, c.z + d.z * k), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
   return merge([
-    on(solid(ball(.128, 26, 18), '#fffaf0'), dir, 0),
-    on(solid(ball(.09, 22, 14).scale(1, .5, 1).applyQuaternion(q), '#241a1c'), dir, .092),
-    on(solid(ball(.03, 12, 8), '#ffffff'), new THREE.Vector3(-.27, .86, .4), .134),
-    on(solid(ball(.014, 8, 6), '#ffffff'), new THREE.Vector3(.27, .72, .66), .138),
+    on(solid(ball(.128, 24, 12), '#fffaf0'), dir, 0),
+    on(solid(ball(.09, 20, 8).scale(1, .5, 1).applyQuaternion(q), '#241a1c'), dir, .092),
+    on(solid(ball(.03, 10, 6), '#ffffff'), new THREE.Vector3(-.27, .86, .4), .134),
+    on(solid(ball(.014, 6, 4), '#ffffff'), new THREE.Vector3(.27, .72, .66), .138),
   ]);
 }
 /** Sorriso acompanhando a curva do focinho. */
-const fishMouth = () => tube([[-.955, .1], [-.925, .16], [-.87, .215], [-.8, .24], [-.735, .215]].map(([x, z]) => [x, topY(x, z) + .001, z]), t => .0125 * (.55 + .45 * Math.sin(PI * clamp(t, .05, .95))), 20, 8);
+const fishMouth = () => tube([[-.955, .1], [-.925, .16], [-.87, .215], [-.8, .24], [-.735, .215]].map(([x, z]) => [x, topY(x, z) + .001, z]), t => .0125 * (.55 + .45 * Math.sin(PI * clamp(t, .05, .95))), 14, 6);
 function fishMeat(i: number): Geo {
   const l: Geo[] = [];
   for (const [x, s] of [[i > 0 ? CUTS[i - 1] : NaN, 1], [i < 4 ? CUTS[i] : NaN, -1]]) if (!isNaN(x)) {
     const T = th(x), mid = T * LOW;
-    const g = grid([0, .5, 1], 40, (r, a) => { const p = skin(x, a); return [x + s * .002, mid + (p[1] - mid) * r * .998, p[2] * r * .998]; }, (r, a) => { const f = (a - .25) * 2 * PI; return [.5 - Math.cos(f) * r * .5, .5 + Math.sin(f) * r * .5]; }, s);
+    const g = grid([0, 1], RING, (r, a) => { const p = skin(x, a); return [x + s * .002, mid + (p[1] - mid) * r * .998, p[2] * r * .998]; }, (r, a) => { const f = (a - .25) * 2 * PI; return [.5 - Math.cos(f) * r * .5, .5 + Math.sin(f) * r * .5]; }, s);
     const n = g.attributes.normal; let sum = 0; for (let k = 0; k < n.count; k++) sum += n.getX(k);
     if (sum * s > 0) { const ix = g.index!; for (let k = 0; k < ix.count; k += 3) { const t = ix.getX(k); ix.setX(k, ix.getX(k + 1)); ix.setX(k + 1, t); } }
     for (let k = 0; k < n.count; k++) n.setXYZ(k, -s, 0, 0);
@@ -269,27 +278,40 @@ function fishMeat(i: number): Geo {
   return merge(l);
 }
 function makeFish(done: number): Food {
-  const s = fishTex(), m = meatTex(), obj = new THREE.Group();
-  const pele = tri({ maps: s.maps, normal: s.normal, rough: [.4, .52, .95], coat: [.8, .3, 0], bump: [.5, .75, 1.1], freq: 4.5, dull: .8 });
-  const carne = tri({ maps: m.maps, normal: m.normal, rough: [.42, .68, .95], coat: [.45, .06, 0], bump: [.35, .8, .8], freq: 6, glow: [.42, .6, .04] });
+  const s = fishTex(), m = meatTex(), obj = new THREE.Group(), slide = { value: [0, 0, 0, 0, 0] };
+  const pele = tri({ maps: s.maps, normal: s.normal, rough: [.4, .52, .95], coat: [.8, .3, 0], bump: [.5, .75, 1.1], freq: 4.5, dull: .8, slide });
+  const carne = tri({ maps: m.maps, normal: m.normal, rough: [.42, .68, .95], coat: [.45, .06, 0], bump: [.35, .8, .8], freq: 6, glow: [.42, .6, .04], slide });
   const olho = tri({ c: ['#ffffff', '#fff3dc', '#cdbfb2'], rough: [.25, .3, .5], coat: [1, .9, .3], vertexColors: true });
   const boca = tri({ c: ['#7a2c22', '#4a200e', '#8a7468'], rough: [.6, .6, .8], coat: [.1, .1, 0] });
-  const parts = [0, 1, 2, 3, 4].map(i => { const g = group(mesh(share('pele' + i, () => fishSkin(i)), pele.m), mesh(share('carne' + i, () => fishMeat(i)), carne.m)); obj.add(g); return g; });
-  parts[0].add(mesh(share('olho', fishEye), olho.m), mesh(share('boca', fishMouth), boca.m));
-  let gaps = [0, 0, 0, 0];
+  // cinco pedaços numa malha só; cada vértice sabe de qual pedaço é
+  const all = (key: string, f: (i: number) => Geo) => share(key, () => { const g = mergeGeometries([0, 1, 2, 3, 4].map(i => { const q = f(i); q.setAttribute('pc', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count).fill(i), 1)); return q; }))!; g.computeBoundingSphere(); g.boundingSphere!.radius += .5; return g; });
+  const body = mesh(all('pele', fishSkin), pele.m), eye = mesh(share('olho', fishEye), olho.m), mouth = mesh(share('boca', fishMouth), boca.m), flesh = mesh(all('carne', fishMeat), carne.m); obj.add(body, flesh, eye, mouth);
+  for (const o of [eye, mouth]) { o.castShadow = false; o.userData.noShadow = true; }
+  body.customDepthMaterial = new THREE.MeshDepthMaterial(); body.customDepthMaterial.customProgramCacheKey = () => 'peixe'; body.customDepthMaterial.onBeforeCompile = s => slideIn(s, slide); flesh.customDepthMaterial = body.customDepthMaterial;
+  const gaps = [0, 0, 0, 0];
   const fish: CutParts = {
     cuts: [...CUTS],
-    setGaps(g) { gaps = CUTS.map((_, i) => g[i] ?? 0); let x = -gaps.reduce((a, b) => a + b, 0) / 2; parts.forEach((p, i) => { p.position.x = x; x += gaps[i] ?? 0; }); },
-    cutX: i => CUTS[i] + parts[i].position.x + gaps[i] / 2,
+    setGaps(g) { let x = 0; for (let i = 0; i < 4; i++) { gaps[i] = g[i] ?? 0; x -= gaps[i] / 2; } for (let i = 0; i < 5; i++) { slide.value[i] = x; x += gaps[i] ?? 0; } eye.position.x = mouth.position.x = slide.value[0]; },
+    cutX: i => CUTS[i] + slide.value[i] + gaps[i] / 2,
     cutSize: i => ({ top: th(CUTS[i]), half: hz(CUTS[i]) }),
   };
   return Object.assign(food('fish', obj, [pele, carne, olho, boca], done), { cut: fish });
 }
 
 // ---- grãos de arroz ----
-const grainGeo = () => share('grao', () => ball(1, 5, 3));
+/** Grão deitado em x: só a parte de cima (oito triângulos), que é a que aparece. As normais da borda olham um pouco para cima, senão ela escurece. */
+const grainGeo = () => share('grao', () => {
+  const p = [.5, .84, 0, -.5, .84, 0]; for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; p.push(Math.cos(a) * 1.04, -.3, Math.sin(a) * 1.12); }
+  const g = new THREE.BufferGeometry(), n = new THREE.Float32BufferAttribute(p.map((v, i) => i % 3 === 1 && v < 0 ? .05 : v), 3); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', n); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap((v, i) => i % 3 === 0 ? [v * .5 + .5] : i % 3 === 2 ? [v * .5 + .5] : []), 2)); g.normalizeNormals();
+  g.setIndex([0, 3, 2, 0, 2, 7, 0, 1, 4, 0, 4, 3, 1, 5, 4, 1, 6, 5, 1, 0, 7, 1, 7, 6]); return g;
+});
+/** Malha instanciada pronta: as cópias dividem as matrizes e as cores, só o material é de cada uma. */
+function scatter(key: string, m: THREE.Material, make: () => THREE.InstancedMesh) {
+  const s = memo('foods:inst' + key, make), o = new THREE.InstancedMesh(s.geometry, m, 0); o.count = s.count; o.instanceMatrix = s.instanceMatrix; o.instanceColor = s.instanceColor; o.boundingSphere = s.boundingSphere;
+  o.castShadow = false; o.receiveShadow = true; o.userData.noShadow = true; return o;
+}
 /** Espalha grãos: at(i) dá o ponto e a normal; o grão deita sobre a superfície. */
-function grains(n: number, size: number, m: THREE.Material, seed: number, at: (i: number, r: () => number) => { p: V3; n: V3 }) {
+const grains = (n: number, size: number, m: THREE.Material, seed: number, at: (i: number, r: () => number) => { p: V3; n: V3 }) => scatter('grao' + seed, m, () => {
   const o = new THREE.InstancedMesh(grainGeo(), m, n), r = rng(seed), M = new THREE.Matrix4(), q = new THREE.Quaternion(), t = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const a = at(i, r); v.set(...a.n).normalize(); q.setFromUnitVectors(up, v);
@@ -297,8 +319,8 @@ function grains(n: number, size: number, m: THREE.Material, seed: number, at: (i
     M.compose(new THREE.Vector3(...a.p), q, new THREE.Vector3(k, k * .42, k * .42)); o.setMatrixAt(i, M);
     const b = .86 + r() * .14; o.setColorAt(i, c.setRGB(b, b * (.985 + r() * .015), b * (.95 + r() * .05)));
   }
-  o.castShadow = false; o.receiveShadow = true; o.computeBoundingSphere(); return o;
-}
+  o.computeBoundingSphere(); return o;
+});
 const GOLD = PI * (3 - Math.sqrt(5));
 const riceTri = (): Tri => tri({ c: ['#e6dcc3', '#fffcf5', '#3a271d'], normal: rep(bumps.fine(), 2), rough: [.4, .55, .95], coat: [.3, .12, 0], bump: [.1, .15, .5], freq: 5, glow: [.03, .2, 0] });
 const riceBase = (): Tri => tri({ c: ['#d8cdb2', '#f6ecd9', '#1f1612'], normal: rep(bumps.fine(), 2), rough: [.7, .8, 1], coat: [0, 0, 0], freq: 5, glow: [.03, .24, 0] });
@@ -308,14 +330,14 @@ function bowl(r: number, h: number, color: string, rim: string) {
   const p = [[0, .03], [r * .46, .03], [r * .47, 0], [r * .54, 0], [r * .55, .05], [r * .74, h * .22], [r * .91, h * .5], [r * .98, h * .8], [r, h - .035]];
   const q = [[r, h - .036], [r * 1.006, h - .014], [r * .985, h], [r * .95, h - .006], [r * .925, h - .04], [r * .89, h * .75], [r * .8, h * .42], [r * .5, h * .16], [0, h * .13]];
   const bump = (k: Geo) => wobble(k, .008, 2.4, 3);
-  g.add(mesh(share(`tigA${r}`, () => bump(lathe(p, 56))), mat.ceramic(color)), mesh(share(`tigB${r}`, () => bump(lathe(q, 56))), mat.ceramic(rim)));
-  return g;
+  const inner = mesh(share(`tigB${r}`, () => bump(lathe(q, 44))), mat.ceramic(rim)); inner.castShadow = false; inner.userData.noShadow = true;
+  g.add(mesh(share(`tigA${r}`, () => bump(lathe(p, 44))), mat.ceramic(color)), inner); return g;
 }
 function makeRice(done: number): Food {
   const a = riceTri(), b = riceBase(), g = bowl(.66, .5, '#4f8f86', '#efe4d2'), R = .585, H = .42, Y = .42;
   const lump = (x: number, z: number) => (fbm(x * 3.2 + 9, z * 3.2 + 4, 1, 2) - .5) * .12;
   const y = (x: number, z: number) => { const k = Math.min(1, Math.hypot(x, z) / R); return Y + H * Math.pow(1 - k ** 2.3, .62) + lump(x, z) * (1 - k ** 4); };
-  g.add(mesh(share('monte', () => grid(steps(0, 1, 14), 36, (r, v) => { const q = Math.min(r, .9999), x = R * q * Math.cos(v * 2 * PI), z = -R * q * Math.sin(v * 2 * PI); return [x, y(x, z) - .012, z]; }, (r, v) => [v * 4, r * 2], 1)), b.m));
+  g.add(mesh(share('monte', () => grid(steps(0, 1, 9), 26, (r, v) => { const q = Math.min(r, .9999), x = R * q * Math.cos(v * 2 * PI), z = -R * q * Math.sin(v * 2 * PI); return [x, y(x, z) - .012, z]; }, (r, v) => [v * 4, r * 2], 1)), b.m));
   const n = 640;
   g.add(grains(n, .054, a.m, 7, i => {
     const k = Math.pow((i + .5) / n, .58) * .985 * R, t = i * GOLD, x = Math.cos(t) * k, z = Math.sin(t) * k, e = .02;
@@ -327,7 +349,7 @@ function makeRice(done: number): Food {
 export function makeRiceBowlRaw(): THREE.Group {
   const a = riceTri(), b = riceBase(), g = bowl(.55, .46, '#c98a5a', '#f0e4cf'), R = .5; a.set(0); b.set(0);
   const y = (x: number, z: number) => .36 + .1 * (1 - (x * x + z * z) / R / R) + (fbm(x * 4 + 3, z * 4, 2, 2) - .5) * .06;
-  g.add(mesh(share('cruBase', () => grid(steps(0, 1, 8), 32, (r, v) => { const x = R * r * Math.cos(v * 2 * PI), z = -R * r * Math.sin(v * 2 * PI); return [x, y(x, z) - .01, z]; }, (r, v) => [v * 3, r], 1)), b.m));
+  g.add(mesh(share('cruBase', () => grid(steps(0, 1, 5), 22, (r, v) => { const x = R * r * Math.cos(v * 2 * PI), z = -R * r * Math.sin(v * 2 * PI); return [x, y(x, z) - .01, z]; }, (r, v) => [v * 3, r], 1)), b.m));
   const n = 440; g.add(grains(n, .047, a.m, 21, i => { const k = Math.sqrt((i + .5) / n) * R * .97, t = i * GOLD, x = Math.cos(t) * k, z = Math.sin(t) * k; return { p: [x, y(x, z), z], n: [0, 1, 0] }; }));
   return g;
 }
@@ -335,12 +357,12 @@ export function makeRiceBowlRaw(): THREE.Group {
 export function makePotRice(): { obj: THREE.Group; setDone(v: number): void } {
   const a = riceTri(), b = riceBase(), obj = new THREE.Group(), rice = new THREE.Group(), R = .84;
   const y = (x: number, z: number) => .57 + .035 * (1 - (x * x + z * z) / R / R) + (fbm(x * 3 + 7, z * 3 + 2, 3, 2) - .5) * .11;
-  rice.add(mesh(share('panBase', () => grid(steps(0, 1, 10), 40, (r, v) => { const x = R * r * Math.cos(v * 2 * PI), z = -R * r * Math.sin(v * 2 * PI); return [x, y(x, z) - .014, z]; }, (r, v) => [v * 5, r * 2], 1)), b.m));
+  rice.add(mesh(share('panBase', () => grid(steps(0, 1, 6), 28, (r, v) => { const x = R * r * Math.cos(v * 2 * PI), z = -R * r * Math.sin(v * 2 * PI); return [x, y(x, z) - .014, z]; }, (r, v) => [v * 5, r * 2], 1)), b.m));
   const n = 680; rice.add(grains(n, .06, a.m, 33, i => { const k = Math.sqrt((i + .5) / n) * R * .965, t = i * GOLD, x = Math.cos(t) * k, z = Math.sin(t) * k; return { p: [x, y(x, z), z], n: [0, 1, 0] }; }));
   const agua = new THREE.MeshPhysicalMaterial({ color: '#b9d3cd', roughness: .06, transparent: true, opacity: .5, normalMap: rep(bumps.soft(), 1), normalScale: new THREE.Vector2(.25, .25), depthWrite: false });
-  const w = mesh(share('agua', () => new THREE.CircleGeometry(R, 48).rotateX(-PI / 2)), agua, [0, .6, 0]); w.castShadow = false; w.renderOrder = 2; w.userData.noShadow = true;
+  const w = mesh(share('agua', () => new THREE.CircleGeometry(R, 40).rotateX(-PI / 2)), agua, [0, .6, 0]); w.castShadow = false; w.renderOrder = 2; w.userData.noShadow = true;
   // bolhas de fervura na beirada
-  const bol = new THREE.InstancedMesh(share('bolha', () => new THREE.SphereGeometry(1, 10, 5, 0, PI * 2, 0, PI / 2)), new THREE.MeshPhysicalMaterial({ color: '#f4faf6', roughness: .1, transparent: true, opacity: .5, depthWrite: false }), 34), r = rng(5), M = new THREE.Matrix4();
+  const bol = new THREE.InstancedMesh(share('bolha', () => new THREE.SphereGeometry(1, 8, 3, 0, PI * 2, 0, PI / 2)), new THREE.MeshPhysicalMaterial({ color: '#f4faf6', roughness: .1, transparent: true, opacity: .5, depthWrite: false }), 34), r = rng(5), M = new THREE.Matrix4();
   for (let i = 0; i < 34; i++) { const t = r() * PI * 2, k = R * (i < 22 ? .9 + r() * .06 : r() * .85), s = .02 + r() * .035; bol.setMatrixAt(i, M.makeScale(s, s * .8, s).setPosition(Math.cos(t) * k, .6, Math.sin(t) * k)); }
   bol.renderOrder = 3; bol.userData.noShadow = true; obj.add(rice, w, bol);
   let last = -1;
@@ -373,8 +395,8 @@ function makeEgg(done: number): Food {
     const x = r * Math.cos(t), z = r * Math.sin(t), h = Math.pow(Math.max(0, 1 - r ** 7), .5);
     return .012 + h * (.06 + .035 * (fbm(x * 3 + 5, z * 3 + 5, 0, 2) - .3) * 2 + .05 * (1 - smoothstep(.38, .7, r))) + .035 * smoothstep(.78, 1, r) * Math.max(0, Math.sin(t * 9 + Math.sin(t * 4))) * (1 - smoothstep(.95, 1, r) * .4);
   };
-  g.add(mesh(share('clara', () => grid([.001, .2, .35, .45, .55, .65, .73, .8, .86, .91, .95, .98, 1], 84, (r, v) => { const t = v * 2 * PI, R = eggR(t) * r; return [R * Math.cos(t), top(r, t), -R * Math.sin(t)]; }, (r, v) => [v, r], 1)), clara.m));
-  g.add(mesh(share('gema', () => { const k = wobble(ball(.255, 36, 20).scale(1, .7, 1), .012, 3), q = k.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, Math.max(-.095, q.getY(i))); return k; }), gema.m, [-.03, .105, .02]));
+  g.add(mesh(share('clara', () => grid([.001, .25, .42, .55, .68, .79, .87, .93, .975, 1], 68, (r, v) => { const t = v * 2 * PI, R = eggR(t) * r; return [R * Math.cos(t), top(r, t), -R * Math.sin(t)]; }, (r, v) => [v, r], 1)), clara.m));
+  g.add(mesh(share('gema', () => { const k = wobble(ball(.255, 28, 13).scale(1, .7, 1), .012, 3), q = k.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, Math.max(-.095, q.getY(i))); return k; }), gema.m, [-.03, .105, .02]));
   g.children[1].renderOrder = 1;
   return food('egg', g, [clara, gema], done);
 }
@@ -385,7 +407,7 @@ export function makeRawEgg(): THREE.Group {
     roughness: .62, normalMap: rep(bumps.fine(), 2), normalScale: new THREE.Vector2(.22, .22), clearcoat: .12, clearcoatRoughness: .5,
   }));
   const o = mesh(share('casca', () => {
-    const g = lathe(Array.from({ length: 29 }, (_, i) => { const a = i / 28 * PI, c = -Math.cos(a); return [Math.sin(a) * .268 * (1 - .13 * c), .35 + c * .35]; }), 40).rotateZ(-.16).rotateX(.08);
+    const g = lathe(Array.from({ length: 19 }, (_, i) => { const a = i / 18 * PI, c = -Math.cos(a); return [Math.sin(a) * .268 * (1 - .13 * c), .35 + c * .35]; }), 30).rotateZ(-.16).rotateX(.08);
     g.computeBoundingBox(); return g.translate(0, -g.boundingBox!.min.y, 0);
   }), m); return group(o);
 }
@@ -395,27 +417,29 @@ function makeBroccoli(): Food {
   const D = [[0, .725, -.01, .2], [.265, .62, .07, .165], [-.27, .635, .06, .17], [-.02, .575, .25, .175], [.15, .65, -.22, .155], [-.16, .63, -.22, .155]] as const;
   const base = share('brocBase', () => {
     const l: Geo[] = [], st = (g: Geo) => paint(g, (x, y, z, _n, o) => { o.set('#b9cc86').lerp(new THREE.Color('#7fa353'), smoothstep(.15, .5, y) * .8 + (noise3(x * 40, y * 5, z * 40) - .5) * .35); if (y < .012) o.set('#dfe6b8'); });
-    l.push(st(wobble(lathe([[0, 0], [.13, 0], [.148, .02], [.138, .14], [.145, .28], [.17, .42], [.1, .5], [0, .52]], 20), .014, 5)));
+    l.push(st(wobble(lathe([[0, 0], [.13, 0], [.148, .02], [.138, .14], [.145, .28], [.17, .42], [.1, .5], [0, .52]], 15), .014, 5)));
     for (const [x, y, z, r] of D) {
-      if (x || z) l.push(st(tube([[x * .15, .16, z * .15], [x * .62, .32, z * .62], [x, y, z]], t => .06 + t * .035, 7, 8)));
-      l.push(paint(wobble(ball(r * .93, 16, 11).scale(1, .86, 1).translate(x, y, z), .03, 6), (_x, Y, _z, _n, o) => { o.set('#2f5a2a').lerp(new THREE.Color('#9ab86a'), 1 - smoothstep(y - r * .75, y - r * .25, Y)); }));
+      if (x || z) l.push(st(tube([[x * .15, .16, z * .15], [x * .62, .32, z * .62], [x, y, z]], t => .06 + t * .035, 5, 7)));
+      l.push(paint(wobble(ball(r * .93, 12, 8).scale(1, .86, 1).translate(x, y, z), .03, 6), (_x, Y, _z, _n, o) => { o.set('#2f5a2a').lerp(new THREE.Color('#9ab86a'), 1 - smoothstep(y - r * .75, y - r * .25, Y)); }));
     }
     return merge(l);
   });
   const m = memo('foods:brocM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, normalMap: bumps.fine(), normalScale: new THREE.Vector2(.3, .3) }));
   const bm = memo('foods:botaoM', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .72 }));
+  const o = scatter('botao', bm, () => {
   const pts: { p: THREE.Vector3; n: THREE.Vector3; s: number; h: number }[] = [], r = rng(12);
   for (const [x, y, z, R] of D) { const n = Math.round(2500 * R * R); for (let i = 0; i < n; i++) {
     const c = 1 - (i + .5) / n * 1.28, q = Math.sqrt(1 - c * c), t = i * GOLD, v = new THREE.Vector3(q * Math.cos(t), c, q * Math.sin(t)), p = new THREE.Vector3(x + v.x * R, y + v.y * R * .88, z + v.z * R);
     if (D.some(d => (d[0] !== x || d[2] !== z) && ((p.x - d[0]) ** 2 + ((p.y - d[1]) / .88) ** 2 + (p.z - d[2]) ** 2) < (d[3] * .95) ** 2)) continue;
     pts.push({ p, n: v, s: .0215 + r() * .009, h: v.y });
   } }
-  const o = new THREE.InstancedMesh(share('botao', () => ball(1, 6, 4)), bm, pts.length), M = new THREE.Matrix4(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  const o = new THREE.InstancedMesh(share('botao', () => new THREE.SphereGeometry(1.06, 6, 2, 0, 2 * PI, 0, 1.75))/* só a meia bolinha de fora */, bm, pts.length), M = new THREE.Matrix4(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   pts.forEach((k, i) => {
     M.compose(k.p, new THREE.Quaternion().setFromUnitVectors(up, k.n), new THREE.Vector3(k.s, k.s * 1.1, k.s)); o.setMatrixAt(i, M);
     o.setColorAt(i, c.set('#3f7a33').lerp(new THREE.Color('#6fa548'), clamp(.25 + k.h * .4 + (r() - .5) * .7, 0, 1)));
   });
-  o.castShadow = true; o.receiveShadow = true; o.computeBoundingSphere();
+  o.computeBoundingSphere(); return o;
+  });
   return food('broccoli', group(mesh(base, m), o), [], 1);
 }
 function makeTomato(): Food {
@@ -424,7 +448,7 @@ function makeTomato(): Food {
       const t = v * 2 * PI, s = Math.sin(a), c = Math.cos(a), lob = 1 - .045 * (.5 + .5 * Math.cos(t * 5 + .6)) * (.35 + .65 * Math.abs(c)) + .015 * Math.sin(2 * t), r = .418 * Math.pow(s, .86) * lob;
       return [r * Math.cos(t), .315 - (a < PI / 2 ? -1 : 1) * .345 * Math.pow(Math.abs(c), 1.05) - .1 * Math.exp(-((s / .3) ** 2)) * (c > 0 ? 1 : -.35), -r * Math.sin(t)];
     };
-    return paint(grid(steps(.004, PI - .004, 26), 50, f, (a, v) => [v * 2, a / PI], 1), (x, y, z, _n, o) => {
+    return paint(grid(steps(.004, PI - .004, 18), 40, f, (a, v) => [v * 2, a / PI], 1), (x, y, z, _n, o) => {
       const d = Math.hypot(x, z); o.set('#c22c18').lerp(new THREE.Color('#dd4a22'), fbm(x * 3 + 5, y * 3, z * 3 + 5, 2) * .8);
       o.lerp(new THREE.Color('#d98a34'), y > .4 ? (1 - smoothstep(.06, .24, d)) * .75 : 0);
     });
@@ -433,10 +457,10 @@ function makeTomato(): Food {
   const cal = share('calice', () => {
     const l: Geo[] = [];
     for (let i = 0; i < 6; i++) { // sépalas finas, com a ponta virada
-      const L = .24 + (i % 3) * .035, q = finGeo(steps(0, 1, 9), 4, (b, a) => { const x = b * L, w = .043 * Math.sin(PI * Math.min(1, b * .86 + .12)) ** .8; return [x, .572 + .05 * Math.sin(b * PI * .75) + (i % 2 ? .05 : .015) * b ** 3 - .02 * Math.abs(a * 2 - 1), (a * 2 - 1) * w]; }, .006, 0, 1);
+      const L = .24 + (i % 3) * .035, q = finGeo(steps(0, 1, 7), 2, (b, a) => { const x = b * L, w = .043 * Math.sin(PI * Math.min(1, b * .86 + .12)) ** .8; return [x, .572 + .05 * Math.sin(b * PI * .75) + (i % 2 ? .05 : .015) * b ** 3 - .02 * Math.abs(a * 2 - 1), (a * 2 - 1) * w]; }, .006, 0, 1);
       l.push(q.rotateY(i * PI / 3 + (i % 2) * .16));
     }
-    l.push(tube([[0, .56, 0], [.005, .64, 0], [.035, .73, .01]], t => .026 + .012 * Math.abs(t - .3), 6, 8));
+    l.push(tube([[0, .56, 0], [.005, .64, 0], [.035, .73, .01]], t => .026 + .012 * Math.abs(t - .3), 5, 6));
     return merge(l);
   });
   return food('tomato', group(mesh(g, m), mesh(cal, mat.leaf('#5b8a3c'))), [], 1);
@@ -449,18 +473,18 @@ function makeCarrot(): Food {
       const t = v * 2 * PI, x = u * .86, k = 22, ring = Math.pow(.5 + .5 * Math.cos((u + .012 * Math.sin(t * 2 + u * 40)) * k * PI), 14) * .008 * smoothstep(.25, .6, noise3(u * 19, Math.cos(t) * 1.3 + 4, Math.sin(t) * 1.3));
       const r = Math.sqrt(Math.max(1e-6, r2(u))) - ring * smoothstep(0, .2, u); return [x - .65, .185 + r * Math.sin(t) - (1 - u) ** 2 * .1, r * Math.cos(t) + .035 * Math.sin(u * 3.4)];
     };
-    return paint(grid(steps(0, 1, 64), 26, f, (u, v) => [u * 2, v], 1), (x, y, z, _n, o) => {
+    return paint(grid(steps(0, 1, 56), 18, f, (u, v) => [u * 2, v], 1), (x, y, z, _n, o) => {
       const u = (x + .65) / .86; o.set('#dd6f1c').lerp(new THREE.Color('#ee9440'), fbm(x * 9 + 9, y * 5, z * 5 + 9, 2)); o.lerp(new THREE.Color('#8a7a34'), smoothstep(.945, .99, u) * .8); o.lerp(new THREE.Color('#c25a14'), 1 - smoothstep(0, .14, u));
     });
   });
   const m = memo('foods:cenouraM', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .58, clearcoat: .12, clearcoatRoughness: .4, normalMap: bumps.fine(), normalScale: new THREE.Vector2(.25, .25) }));
   const fol = share('folhas', () => {
-    const l: Geo[] = [], r = rng(4);
+    const l: Geo[] = [], r = rng(4), leaf = ball(1, 7, 2), ln = leaf.attributes.normal; for (let i = 0; i < ln.count; i++) if (Math.abs(ln.getY(i)) < .5) ln.setY(i, .5); // borda clara, como na folha arredondada
     for (let i = 0; i < 7; i++) {
       const a = (i / 6 - .5) * 1.7, L = .47 + r() * .06 - Math.abs(a) * .09, up = .05 + (i % 2) * .12, P = (t: number): V3 => [.18 + Math.cos(a) * L * t, .19 + up * Math.sin(t * PI * .7), -.01 + Math.sin(a) * L * t * 1.05];
-      l.push(tube([P(0), P(.35), P(.7), P(1)], t => .017 - t * .009, 8, 6));
+      l.push(tube([P(0), P(.35), P(.7), P(1)], t => .017 - t * .009, 5, 4));
       for (let k = 2; k < 9; k++) for (const s of [-1, 1]) { // folhinhas dos dois lados
-        const t = k / 8.6, p = P(t), w = .074 * Math.sin(PI * clamp(t * .75 + .16, 0, 1)); l.push(ball(1, 7, 5).scale(w, .012, w * .4).rotateX(s * .3).translate(w * .75, 0, 0).rotateY(-a - s * .95).translate(...p));
+        const t = k / 8.6, p = P(t), w = .074 * Math.sin(PI * clamp(t * .75 + .16, 0, 1)); l.push(leaf.clone().scale(w, .012, w * .4).rotateX(s * .3).translate(w * .75, 0, 0).rotateY(-a - s * .95).translate(...p));
       }
     }
     return merge(l);

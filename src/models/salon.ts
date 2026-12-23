@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWorld, type Vec3, type World } from '../core/engine';
 import { contact, mat } from '../core/materials';
-import { ball, disc, lathe, paint, rbox, tube, wobble } from '../core/shapes';
+import { ball, lathe, paint, rbox, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex, tileNoise, woodTex } from '../core/textures';
 import { fbm, mesh, mix, PI, rng, smoothstep } from '../core/util';
+import { casterOf, cbox, coin, fuse, shadowGeo, tidy } from './leve';
 import type { Salon } from './types';
 
 export const TABLE_X = [-4.6, -1.95, .7], TABLE_Z = -.9, TABLE_H = .8, SEAT_H = .5, CHAIR_Z = -2.0;
@@ -19,17 +20,21 @@ type R3 = readonly number[];
 
 // ---- montagem: junta tudo que tem o mesmo material numa malha só ----
 class Build {
-  private parts = new Map<THREE.Material, Geo[]>();
+  private parts = new Map<THREE.Material, Geo[]>(); private shade: Geo[] = [];
+  /** ligado: as próximas peças são miúdas ou encostadas e não projetam sombra */
+  mini = false;
   add(m: THREE.Material, g: Geo, p: R3 = [0, 0, 0], r: R3 = [0, 0, 0], s: R3 = [1, 1, 1]) {
-    let q = g.index ? g.toNonIndexed() : g.clone();
+    let q: Geo = tidy(g);
     for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color', 'sway'].includes(k)) q.deleteAttribute(k);
     q = q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(p[0], p[1], p[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2])), new THREE.Vector3(s[0], s[1], s[2])));
     if (q.attributes.sway) { const a = q.attributes.position, L = WALL + .3; for (let i = 0; i < a.count; i++) { const z = a.getZ(i); if (z < L) a.setZ(i, L - .22 * (1 - Math.exp((z - L) / .22))); } } // folha encosta na parede em vez de atravessar
-    m = flatten(m, q);
-    const l = this.parts.get(m); if (l) l.push(q); else this.parts.set(m, [q]); g.dispose(); return this;
+    if (!this.mini && !m.transparent) this.shade.push(shadowGeo(q)); m = flatten(m, q);
+    const l = this.parts.get(m); if (l) l.push(q); else this.parts.set(m, [q]); return this;
   }
-  done(to: THREE.Object3D, cast = true) {
-    for (const [m, l] of this.parts) { const o = mesh(mergeGeometries(l), m); o.castShadow = cast && !m.transparent; to.add(o); l.forEach(g => g.dispose()); }
+  /** Uma malha por material. A sombra sai de uma malha só, com o que projeta. `own` = materiais de dois lados, que projetam por conta própria. */
+  done(to: THREE.Object3D, cast = true, own?: THREE.Material) {
+    if (cast) to.add(casterOf(this.shade));
+    for (const [m, l] of this.parts) { const o = mesh(mergeGeometries(l), m); o.castShadow = m === own; o.receiveShadow = !(m as THREE.MeshBasicMaterial).isMeshBasicMaterial; to.add(o); }
   }
 }
 /** Cores lisas do mesmo tipo (tinta, cerâmica, esmalte...) viram um material só, com a cor nos vértices: menos chamadas de desenho. */
@@ -50,7 +55,7 @@ function grain(g: Geo, axis: 0 | 1 | 2 = 0, size = 2.2) {
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
 }
-const box = (w: number, h: number, d: number, r = .02, axis?: 0 | 1 | 2) => grain(rbox(w, h, d, r, 1), axis ?? (w >= h && w >= d ? 0 : h >= d ? 1 : 2));
+const box = (w: number, h: number, d: number, r = .02, axis?: 0 | 1 | 2) => grain(cbox(w, h, d, r), axis ?? (w >= h && w >= d ? 0 : h >= d ? 1 : 2));
 /** Plano com uv em unidades do mundo: x0..x1 por y0..y1, de frente para +z. */
 function sheet(x0: number, x1: number, y0: number, y1: number, size: number) {
   const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), p = g.attributes.position;
@@ -143,7 +148,7 @@ const DOOR = { x: -7.85, w: 1.3, h: 2.95 };
 
 /** Pano franzido, de cima (y=0) para baixo. */
 function drape(w: number, h: number, folds: number, scallop = 0, seed = 0) {
-  const g = new THREE.PlaneGeometry(w, h, folds * 6, 6).translate(0, -h / 2, 0), p = g.attributes.position;
+  const g = new THREE.PlaneGeometry(w, h, folds * 5, 4).translate(0, -h / 2, 0), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i) / w + .5, k = -p.getY(i) / h, a = x * folds * PI * 2 + Math.sin(k * 2 + x * 5 + seed) * .5; p.setZ(i, Math.sin(a) * (.022 + .016 * k)); p.setX(i, p.getX(i) * (1 - .05 * Math.sin(k * PI))); p.setY(i, p.getY(i) - k * scallop * Math.abs(Math.sin(x * PI * folds / 2)) - k * .01 * Math.sin(a)); }
   g.computeVertexNormals(); return g;
 }
@@ -162,12 +167,13 @@ function windowAt(b: Build, soft: Build, x: number) {
   bar(WW, .08, 0, Y1 - .04); bar(WW, .1, 0, Y0 + .05); bar(.085, h, 0, cy, .075); bar(WW, .045, 0, Y0 + h * .64, .05);
   soft.add(M.glass(), new THREE.PlaneGeometry(WW, h), [x, cy, zf - .01]);
   // cortininha de café e bandô
-  const zc = WALL - .07, yr = 2.42; b.add(mat.brass(), tube([[-WW / 2, 0, 0], [WW / 2, 0, 0]], .014, 2, 8), [x, yr, zc]);
+  b.mini = true;
+  const zc = WALL - .07, yr = 2.42; b.add(mat.brass(), tube([[-WW / 2, 0, 0], [WW / 2, 0, 0]], .014, 1, 6), [x, yr, zc]);
   for (const s of [-1, 1]) {
     soft.add(M.curtain(), drape(.6, yr - Y0 - .05, 7, 0, s), [x + s * (WW / 2 - .31), yr + .02, zc]);
-    for (let i = 0; i < 4; i++) b.add(mat.brass(), new THREE.TorusGeometry(.024, .006, 5, 10), [x + s * (WW / 2 - .08 - i * .15), yr, zc], [0, PI / 2, 0]);
+    for (let i = 0; i < 4; i++) b.add(mat.brass(), new THREE.TorusGeometry(.024, .006, 3, 8), [x + s * (WW / 2 - .08 - i * .15), yr, zc], [0, PI / 2, 0]);
   }
-  soft.add(M.curtain(), drape(WW - .02, .27, 14, .05), [x, Y1 - .01, zc]);
+  soft.add(M.curtain(), drape(WW - .02, .27, 14, .05), [x, Y1 - .01, zc]); b.mini = false;
 }
 function shell(b: Build, soft: Build, flat: Build) {
   // parede com os vãos recortados
@@ -202,29 +208,30 @@ function door(b: Build, soft: Build) {
   b.add(m, box(w - .5, .92, .04, .01), [x, .75, z - .01]); b.add(m, box(.5, .62, .05, .03), [x, .75, z + .01]);
   b.add(m, box(w - .5, .04, .05, .01), [x, 2.0, z]); b.add(m, box(.04, 1.2, .05, .01), [x, 2.03, z]);
   soft.add(M.glass(), new THREE.PlaneGeometry(.8, 1.2), [x, 2.03, z - .02]);
-  b.add(mat.brass(), ball(.055, 14, 10), [x + w / 2 - .14, 1.22, z + .12]); b.add(mat.brass(), disc(.05, .03, .01, 16), [x + w / 2 - .14, 1.22, z + .035], [PI / 2, 0, 0]);
+  b.add(mat.brass(), ball(.055, 10, 7), [x + w / 2 - .14, 1.22, z + .12]); b.add(mat.brass(), coin(.05, .03, .01, 12), [x + w / 2 - .14, 1.22, z + .035], [PI / 2, 0, 0]);
   b.add(mat.cloth('#a98561', 6), box(1.5, .035, .75, .015), [x, .018, WALL + .75]);
 }
 
 /** Tampo redondo com uv plano, para o veio atravessar a mesa. */
 function disk(i: number) {
-  const g = disc(.85, .07, .028, 56), p = g.attributes.position; for (let k = 0; k < p.count; k++) g.attributes.uv.setXY(k, i * .3 + p.getX(k) / 3, p.getZ(k) / 1.8 + .5); return g;
+  const g = coin(.85, .07, .028, 48), p = g.attributes.position; for (let k = 0; k < p.count; k++) g.attributes.uv.setXY(k, i * .3 + p.getX(k) / 3, p.getZ(k) / 1.8 + .5); return g;
 }
 function tables(b: Build) {
   const top = wood('claro'), dark = wood('mel');
   TABLE_X.forEach((x, i) => {
     b.add(top, disk(i), [x, TABLE_H - .07, TABLE_Z], [0, .12 * (i - 1), 0]);
-    b.add(dark, grain(disc(.74, .06, .015, 40), 0), [x, TABLE_H - .13, TABLE_Z]);
-    b.add(dark, lathe([[0, 0], [.13, 0], [.135, .06], [.085, .12], [.075, .2], [.115, .28], [.12, .34], [.08, .43], [.075, .5], [.12, .56], [.2, .6], [0, .6]], 24), [x, .09, TABLE_Z]);
-    for (let k = 0; k < 4; k++) { const a = PI / 4 + k * PI / 2, c = Math.cos(a), s = Math.sin(a); b.add(dark, tube([[c * .06, .2, s * .06], [c * .24, .15, s * .24], [c * .42, .055, s * .42], [c * .5, .045, s * .5]], q => mix(.062, .042, q), 10, 8), [x, 0, TABLE_Z]); b.add(dark, ball(.043, 10, 8), [x + c * .5, .045, TABLE_Z + s * .5]); }
+    b.add(dark, grain(coin(.74, .06, .015, 30, true), 0), [x, TABLE_H - .13, TABLE_Z]);
+    b.add(dark, lathe([[0, 0], [.13, 0], [.135, .06], [.085, .12], [.075, .2], [.115, .28], [.12, .34], [.08, .43], [.075, .5], [.12, .56], [.2, .6], [0, .6]], 14), [x, .09, TABLE_Z]);
+    for (let k = 0; k < 4; k++) { const a = PI / 4 + k * PI / 2, c = Math.cos(a), s = Math.sin(a); b.add(dark, tube([[c * .06, .2, s * .06], [c * .24, .15, s * .24], [c * .42, .055, s * .42], [c * .5, .045, s * .5]], q => mix(.062, .042, q), 7, 7), [x, 0, TABLE_Z]); b.add(dark, ball(.043, 7, 5), [x + c * .5, .045, TABLE_Z + s * .5]); }
     // vasinho: atrás e à direita, longe do prato e das mãos
     const v: R3 = [x + .62, TABLE_H, TABLE_Z - .32];
-    b.add(mat.ceramic(['#e9dfca', '#a7b8a4', '#d6a184'][i], .5), wobble(lathe([[0, 0], [.055, 0], [.078, .04], [.075, .09], [.04, .14], [.045, .165], [.036, .16], [.03, .13]], 20), .003, 9), v);
-    b.add(mat.leaf('#6f9560'), tube([[0, .1, 0], [.01, .24, .01], [.035, .33, .01]], .006, 6, 5), v); b.add(mat.leaf('#6f9560'), tube([[0, .1, 0], [-.02, .2, .01], [-.055, .27, .02]], .006, 6, 5), v);
+    b.add(mat.ceramic(['#e9dfca', '#a7b8a4', '#d6a184'][i], .5), wobble(lathe([[0, 0], [.055, 0], [.078, .04], [.075, .09], [.04, .14], [.045, .165], [.036, .16], [.03, .13]], 14), .003, 9), v); b.mini = true;
+    b.add(mat.leaf('#6f9560'), tube([[0, .1, 0], [.01, .24, .01], [.035, .33, .01]], .006, 4, 3), v); b.add(mat.leaf('#6f9560'), tube([[0, .1, 0], [-.02, .2, .01], [-.055, .27, .02]], .006, 4, 3), v);
     for (const [fx, fy, r] of [[.038, .345, .046], [-.058, .28, .036]]) {
-      for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; b.add(mat.paint(['#f4e8d2', '#dfa08a', '#f0d08c'][i], .8), ball(1, 6, 4), [v[0] + fx + Math.cos(a) * r * .75, v[1] + fy + Math.sin(a) * r * .5, v[2] + .01 + Math.sin(a) * r * .4], [.4, 0, a], [r * .62, r * .4, r * .3]); }
-      b.add(mat.paint('#d29a3f'), ball(r * .42, 8, 6), [v[0] + fx, v[1] + fy + .008, v[2] + .025]);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; b.add(mat.paint(['#f4e8d2', '#dfa08a', '#f0d08c'][i], .8), ball(1, 5, 3), [v[0] + fx + Math.cos(a) * r * .75, v[1] + fy + Math.sin(a) * r * .5, v[2] + .01 + Math.sin(a) * r * .4], [.4, 0, a], [r * .62, r * .4, r * .3]); }
+      b.add(mat.paint('#d29a3f'), ball(r * .42, 6, 4), [v[0] + fx, v[1] + fy + .008, v[2] + .025]);
     }
+    b.mini = false;
   });
 }
 /** Cadeira de bistrô em madeira vergada. */
@@ -232,44 +239,44 @@ function chairs(b: Build) {
   const w = wood('mel'), seat = wood('claro');
   for (const x of TABLE_X) {
     const z = CHAIR_Z, T = SEAT_H - .02;
-    b.add(w, grain(disc(.41, .055, .024, 36), 0), [x, T - .055, z]); b.add(seat, grain(disc(.35, .03, .014, 32), 0), [x, T - .022, z]);
-    for (const s of [-1, 1]) b.add(w, tube([[s * .27, T - .05, .26], [s * .29, .22, .29], [s * .33, 0, .34]], q => mix(.034, .025, q), 6, 8), [x, 0, z]);
+    b.add(w, grain(coin(.41, .055, .024, 28, true), 0), [x, T - .055, z]); b.add(seat, grain(coin(.35, .03, .014, 24, true), 0), [x, T - .022, z]);
+    for (const s of [-1, 1]) b.add(w, tube([[s * .27, T - .05, .26], [s * .29, .22, .29], [s * .33, 0, .34]], q => mix(.034, .025, q), 4, 6), [x, 0, z]);
     // pés de trás e encosto são uma vara só
-    b.add(w, tube([[-.33, 0, -.4], [-.3, .3, -.33], [-.31, .62, -.36], [-.32, .95, -.43], [-.2, 1.24, -.5], [0, 1.32, -.52], [.2, 1.24, -.5], [.32, .95, -.43], [.31, .62, -.36], [.3, .3, -.33], [.33, 0, -.4]], .032, 32, 7), [x, 0, z]);
-    b.add(w, tube([[-.17, T, -.34], [-.18, .8, -.41], [-.11, 1.05, -.46], [0, 1.12, -.475], [.11, 1.05, -.46], [.18, .8, -.41], [.17, T, -.34]], .022, 18, 6), [x, 0, z]);
-    b.add(w, new THREE.TorusGeometry(.29, .015, 6, 28), [x, .2, z], [PI / 2, 0, 0]);
+    b.add(w, tube([[-.33, 0, -.4], [-.3, .3, -.33], [-.31, .62, -.36], [-.32, .95, -.43], [-.2, 1.24, -.5], [0, 1.32, -.52], [.2, 1.24, -.5], [.32, .95, -.43], [.31, .62, -.36], [.3, .3, -.33], [.33, 0, -.4]], .032, 26, 6), [x, 0, z]);
+    b.add(w, tube([[-.17, T, -.34], [-.18, .8, -.41], [-.11, 1.05, -.46], [0, 1.12, -.475], [.11, 1.05, -.46], [.18, .8, -.41], [.17, T, -.34]], .022, 14, 5), [x, 0, z]);
+    b.add(w, new THREE.TorusGeometry(.29, .015, 4, 22), [x, .2, z], [PI / 2, 0, 0]);
   }
 }
 function pendants(b: Build, soft: Build) {
   for (const x of TABLE_X) {
     const p: R3 = [x, 3.72, -2.35];
-    b.add(M.trim(), lathe([[.345, 0], [.35, .012], [.33, .05], [.25, .17], [.14, .25], [.07, .29], [.06, .285], [.13, .235], [.235, .155], [.315, .045], [.335, .008], [.345, 0]], 36), p);
-    b.add(mat.enamel(C.terra), lathe([[.356, .004], [.352, .02], [.336, .058], [.256, .178], [.146, .258], [.07, .3], [.055, .37], [.03, .39], [0, .39]], 36), p);
-    b.add(mat.brass(), disc(.034, .06, .01, 14), [x, p[1] + .385, p[2]]);
-    b.add(mat.paint('#4c4038'), new THREE.CylinderGeometry(.019, .019, 22, 6), [x, p[1] + 11.4, p[2]]);
-    soft.add(M.bulb(), ball(.085, 16, 10), [x, p[1] + .075, p[2]]);
+    b.add(M.trim(), lathe([[.345, 0], [.35, .012], [.06, .285], [.13, .235], [.235, .155], [.315, .045], [.335, .008], [.345, 0]].filter((_, i) => i !== 1), 26), p);
+    b.add(mat.enamel(C.terra), lathe([[.356, .004], [.352, .02], [.336, .058], [.256, .178], [.146, .258], [.07, .3], [.055, .37], [.03, .39], [0, .39]], 28), p);
+    b.add(mat.brass(), coin(.034, .06, .01, 10, true), [x, p[1] + .385, p[2]]);
+    b.add(mat.paint('#4c4038'), new THREE.CylinderGeometry(.019, .019, 22, 6, 1, true), [x, p[1] + 11.4, p[2]]);
+    soft.add(M.bulb(), ball(.085, 12, 8), [x, p[1] + .075, p[2]]);
   }
 }
 
 /** Folha larga curvada; nasce na origem e cai para +z. */
-function blade(L: number, W: number, bend: number, tone: string) {
-  const g = new THREE.PlaneGeometry(1, 1, 4, 9), p = g.attributes.position, sw = new Float32Array(p.count);
+function blade(L: number, W: number, bend: number, tone: string, n = 6) {
+  const g = new THREE.PlaneGeometry(1, 1, 4, n), p = g.attributes.position, sw = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i) * 2, t = p.getY(i) + .5, a = bend * t * t * .9 + .12, w = W * Math.sin(PI * Math.min(1, .06 + t ** .8 * .94)) ** .75;
     p.setXYZ(i, u * w / 2, L * t * Math.cos(a), L * t * Math.sin(a) + Math.abs(u) * w * .16); sw[i] = t;
   }
   g.computeVertexNormals(); g.setAttribute('sway', new THREE.BufferAttribute(sw, 1));
-  const q = g.toNonIndexed(), c = new THREE.Color(tone), uv = q.attributes.uv;
+  const q = g, c = new THREE.Color(tone), uv = q.attributes.uv;
   let i = 0; paint(q, (_x, _y, _z, _n, o) => { const u = Math.abs(uv.getX(i) - .5) * 2, t = uv.getY(i); i++; o.copy(c).multiplyScalar(.72 + t * .3 + u * .12); if (u < .1) o.lerp(new THREE.Color('#c3cf94'), .3); });
   return q;
 }
 function plant(b: Build, soft: Build, x: number, z: number, s: number, seed: number, n = 15, y = 0, kind = 0) {
   const r = rng(seed);
-  b.add(mat.clay(C.terra), wobble(lathe([[0, 0], [.19, 0], [.2, .015], [.262, .36], [.292, .365], [.3, .38], [.302, .455], [.285, .475], [.258, .46], [.25, .4], [0, .4]], 32), .005, 5, seed), [x, y, z], [0, 0, 0], [s, s, s]);
-  b.add(mat.paint('#4e3a2b', .95), disc(.25, .03, .01, 20), [x, y + .4 * s, z], [0, 0, 0], [s, s, s]);
+  b.add(mat.clay(C.terra), wobble(lathe([[0, 0], [.19, 0], [.2, .015], [.262, .36], [.292, .365], [.3, .38], [.302, .455], [.285, .475], [.258, .46], [.25, .4]], kind ? 16 : 22), .005, 5, seed), [x, y, z], [0, 0, 0], [s, s, s]);
+  b.add(mat.paint('#4e3a2b', .95), new THREE.CircleGeometry(.255, 16).rotateX(-PI / 2), [x, y + .428 * s, z], [0, 0, 0], [s, s, s]);
   for (let i = 0; i < n; i++) {
     const k = i / n, a = i * 2.4 + r() * .4, L = (kind ? .5 + r() * .2 : mix(1.15, .62, k) + r() * .18), tone = ['#5b8452', '#6b935b', '#507a4e', '#7da064'][Math.floor(r() * 4)];
-    soft.add(M.leaf(), blade(L, L * (kind ? .2 : .36), kind ? 1.3 + r() * .5 : mix(.45, 1.35, k) + r() * .2, tone), [x + Math.sin(a) * .07 * s, y + .4 * s, z + Math.cos(a) * .07 * s], [0, a, 0], [s, s, s]);
+    soft.add(M.leaf(), blade(L, L * (kind ? .2 : .36), kind ? 1.3 + r() * .5 : mix(.45, 1.35, k) + r() * .2, tone, kind ? 4 : 6), [x + Math.sin(a) * .07 * s, y + .4 * s, z + Math.cos(a) * .07 * s], [0, a, 0], [s, s, s]);
   }
 }
 /** Quadrinho com aquarela simples. */
@@ -296,10 +303,10 @@ function kitchen(b: Build, soft: Build, flat: Build) {
     b.add(top, box(w + .02, .085, D + .06, .024, 0), [cx, 1.0575, Z + .01]);
     for (let i = 0; i < n; i++) {
       const dw = w / n - .05, dx = x0 + (i + .5) * w / n, z = F - .07;
-      b.add(cab, box(dw, .2, .05, .014), [dx, .885, z]); b.add(brass, ball(.032, 12, 8), [dx, .885, z + .055]);
+      b.add(cab, box(dw, .2, .05, .014), [dx, .885, z]); b.add(brass, ball(.032, 9, 6), [dx, .885, z + .055]);
       if (dw < .3) { b.add(cab, box(dw, .6, .05, .014), [dx, .46, z]); continue; }
       for (const s of [-1, 1]) { b.add(cab, box(.09, .6, .05, .012), [dx + s * (dw / 2 - .045), .46, z]); b.add(cab, box(dw, .09, .05, .012), [dx, .46 + s * .255, z]); }
-      b.add(cab, box(dw - .1, .5, .02, .004), [dx, .46, z]); b.add(brass, ball(.032, 12, 8), [dx + (i % 2 ? -1 : 1) * (dw / 2 - .05), .62, z + .055]);
+      b.add(cab, box(dw - .1, .5, .02, .004), [dx, .46, z]); b.add(brass, ball(.032, 9, 6), [dx + (i % 2 ? -1 : 1) * (dw / 2 - .05), .62, z + .055]);
     }
   };
   cabinet(2.76, RX - RW / 2 - .01, 1); cabinet(RX + RW / 2 + .01, 6.75, 2);
@@ -307,51 +314,51 @@ function kitchen(b: Build, soft: Build, flat: Build) {
   const fz = F + .03; b.add(cream, box(RW, .98, D, .045), [RX, .57, Z + .02]); b.add(iron, box(RW + .02, .05, D + .03, .02), [RX, 1.075, Z + .02]);
   b.add(mat.paint('#3f4a42'), box(RW - .08, .1, D - .1, .01), [RX, .05, Z]);
   b.add(cream, box(RW - .1, .19, .05, .024), [RX, .93, fz]);
-  for (let i = 0; i < 4; i++) { const kx = RX + (i - 1.5) * .38; b.add(iron, disc(.056, .05, .016, 20), [kx, .93, fz + .025], [PI / 2, 0, 0]); b.add(brass, box(.014, .07, .012, .004), [kx, .94, fz + .078]); }
+  for (let i = 0; i < 4; i++) { const kx = RX + (i - 1.5) * .38; b.add(iron, coin(.056, .05, .016, 12, true), [kx, .93, fz + .025], [PI / 2, 0, 0]); b.add(brass, box(.014, .07, .012, .004), [kx, .94, fz + .078]); }
   b.add(cream, box(RW - .14, .6, .06, .03), [RX, .47, fz]); b.add(mat.paint('#4a3227', .3), box(1.0, .3, .02, .008), [RX, .46, fz + .025]);
-  b.add(brass, tube([[-.66, 0, 0], [.66, 0, 0]], .022, 2, 10), [RX, .71, fz + .1]); for (const s of [-1, 1]) b.add(brass, box(.035, .035, .1, .01), [RX + s * .6, .71, fz + .05]);
+  b.add(brass, tube([[-.66, 0, 0], [.66, 0, 0]], .022, 1, 8), [RX, .71, fz + .1]); for (const s of [-1, 1]) b.add(brass, box(.035, .035, .1, .01), [RX + s * .6, .71, fz + .05]);
   // luz morna do forno
   flat.add(memo('salon:oven', () => new THREE.MeshBasicMaterial({ map: drawTex('forno', 128, 64, (g, w, h) => { const q = g.createRadialGradient(w / 2, h, 4, w / 2, h * .9, w * .55); q.addColorStop(0, '#e79a4e'); q.addColorStop(.5, '#a65a2c'); q.addColorStop(1, '#4a2a1c'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) })), new THREE.PlaneGeometry(.9, .22), [RX, .46, fz + .0365]);
   // pano de prato pendurado
   soft.add(memo('salon:towel', () => { const m = mat.cloth('#ffffff', 2).clone(); m.side = THREE.DoubleSide; m.map = drawTex('pano', 128, 128, (g, w, h) => { g.fillStyle = '#efe6d5'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(184,98,72,.55)'; for (let i = 0; i < 4; i++) { g.fillRect(i * 32 + 8, 0, 14, h); g.fillRect(0, i * 32 + 8, w, 14); } }); return m; }), drape(.34, .42, 2), [RX + .36, .735, fz + .135]);
   // bocas e grelhas
   for (const [x, z] of [[RX - .42, Z + .04], [RX + .42, Z + .04]]) {
-    b.add(iron, disc(.13, .035, .012, 20), [x, 1.1, z]);
+    b.add(iron, coin(.13, .035, .012, 14, true), [x, 1.1, z]);
     for (const s of [-1, 1]) { b.add(iron, box(.74, .035, .035, .012), [x, 1.135, z + s * .3]); b.add(iron, box(.035, .035, .62, .012), [x + s * .355, 1.135, z]); b.add(iron, box(.26, .035, .03, .01), [x + s * .23, 1.14, z]); b.add(iron, box(.03, .035, .22, .01), [x, 1.14, z + s * .2]); }
   }
   // frigideira
   const px = RX - .42, pz = Z + .06, py = 1.158;
-  b.add(mat.iron('#3a3634'), lathe([[0, 0], [.29, 0], [.32, .015], [.4, .11], [.415, .115], [.41, .1], [.33, .02], [.3, .016], [0, .016]], 40), [px, py, pz]);
-  b.add(wood('escuro'), tube([[0, 0, 0], [.2, .03, 0], [.42, .045, 0]], q => .026 + .012 * Math.sin(q * PI), 10, 10), [px - .36, py + .1, pz + .17], [0, -2.7, 0]);
+  b.add(mat.iron('#3a3634'), lathe([[0, 0], [.29, 0], [.32, .015], [.4, .11], [.415, .115], [.41, .1], [.33, .02], [.3, .016], [0, .016]], 32), [px, py, pz]);
+  b.add(wood('escuro'), tube([[0, 0, 0], [.2, .03, 0], [.42, .045, 0]], q => .026 + .012 * Math.sin(q * PI), 6, 7), [px - .36, py + .1, pz + .17], [0, -2.7, 0]);
   // panela de barro esmaltada com tampa
   const qx = RX + .42, qz = Z + .02, pot = mat.enamel('#b8603f');
-  b.add(pot, lathe([[0, 0], [.27, 0], [.315, .03], [.335, .12], [.335, .33], [.35, .345], [.345, .365], [.32, .365]], 40), [qx, py, qz]);
-  b.add(pot, lathe([[.345, .365], [.34, .385], [.26, .43], [.12, .462], [.04, .47], [0, .47]], 40), [qx, py, qz]); b.add(brass, ball(.045, 14, 10), [qx, py + .51, qz], [0, 0, 0], [1, .8, 1]);
-  for (const s of [-1, 1]) b.add(pot, tube([[.3, .25, -.1], [.42, .27, -.075], [.445, .275, 0], [.42, .27, .075], [.3, .25, .1]], .024, 14, 8), [qx, py, qz], [0, s > 0 ? 0 : PI, 0]);
+  b.add(pot, lathe([[0, 0], [.27, 0], [.315, .03], [.335, .12], [.335, .33], [.35, .345], [.345, .365], [.32, .365]], 32), [qx, py, qz]);
+  b.add(pot, lathe([[.345, .365], [.34, .385], [.26, .43], [.12, .462], [.04, .47], [0, .47]], 32), [qx, py, qz]); b.add(brass, ball(.045, 10, 7), [qx, py + .51, qz], [0, 0, 0], [1, .8, 1]);
+  for (const s of [-1, 1]) b.add(pot, tube([[.3, .25, -.1], [.42, .27, -.075], [.445, .275, 0], [.42, .27, .075], [.3, .25, .1]], .024, 10, 6), [qx, py, qz], [0, s > 0 ? 0 : PI, 0]);
   // coifa rebocada com viga de madeira
   const hood = new THREE.CylinderGeometry(.62, 1.24, 1.0, 4, 1).rotateY(PI / 4).toNonIndexed(); hood.computeVertexNormals();
   b.add(M.trim(), grain(hood, 1, 1), [RX, 3.02, -3.05], [0, 0, 0], [1.02, 1, .66]); b.add(M.trim(), box(.9, HIGH, .58, .02), [RX, 3.4 + HIGH / 2, -3.05]);
   b.add(wood('mel'), box(1.88, .15, 1.24, .025), [RX, 2.49, -2.97]);
   // prateleira com potes
   const sx = 5.98, sy = 2.12, sz = WALL + .27; b.add(top, box(1.75, .06, .44, .018), [sx, sy, sz]);
-  for (const s of [-1, 1]) b.add(brass, tube([[0, 0, .3], [0, -.05, .16], [0, -.2, .05]], .014, 8, 6), [sx + s * .7, sy - .03, WALL + .03]);
+  for (const s of [-1, 1]) b.add(brass, tube([[0, 0, .3], [0, -.05, .16], [0, -.2, .05]], .014, 5, 5), [sx + s * .7, sy - .03, WALL + .03]);
   const jars: [number, string, number, number][] = [[-.66, '#e8dcc4', .15, .32], [-.3, '#cf9a4c', .135, .26], [.04, '#b8674a', .145, .3], [.38, '#8ea183', .13, .25]];
-  for (const [x, c, r, h] of jars) { b.add(mat.ceramic(c, .5), lathe([[0, 0], [r * .88, 0], [r, .025], [r, h - .04], [r * .86, h], [0, h]], 24), [sx + x, sy + .03, sz]); b.add(top, disc(r * .9, .05, .014, 22), [sx + x, sy + .03 + h, sz]); b.add(top, ball(.026, 8, 6), [sx + x, sy + .1 + h, sz]); }
+  for (const [x, c, r, h] of jars) { b.add(mat.ceramic(c, .5), lathe([[0, 0], [r * .88, 0], [r, .025], [r, h - .04], [r * .86, h], [0, h]], 20), [sx + x, sy + .03, sz]); b.add(top, coin(r * .9, .05, .014, 18, true), [sx + x, sy + .03 + h, sz]); b.add(top, ball(.026, 7, 5), [sx + x, sy + .1 + h, sz]); }
   // canecas penduradas ficam sob a prateleira
-  for (const [i, c] of ['#d9c39d', '#8ea183', '#c98262'].entries()) { const x = sx - .4 + i * .4; b.add(mat.ceramic(c, .45), lathe([[0, 0], [.07, 0], [.085, .02], [.09, .16], [.08, .16], [.075, .025], [0, .02]], 20), [x, sy - .27, sz], [0, 0, .25]); b.add(mat.ceramic(c, .45), new THREE.TorusGeometry(.05, .014, 6, 14), [x - .09, sy - .16, sz]); }
+  for (const [i, c] of ['#d9c39d', '#8ea183', '#c98262'].entries()) { const x = sx - .4 + i * .4; b.add(mat.ceramic(c, .45), lathe([[0, 0], [.07, 0], [.085, .02], [.09, .16], [.08, .16], [.075, .025], [0, .02]], 14), [x, sy - .27, sz], [0, 0, .25]); b.add(mat.ceramic(c, .45), new THREE.TorusGeometry(.05, .014, 5, 10), [x - .09, sy - .16, sz]); }
   plant(b, soft, sx + .7, sz, .42, 21, 13, sy + .03, 1);
   // sobre a bancada: colheres, tábua com pão e tigela de tomates
-  b.add(mat.ceramic('#e3d6bd', .5), lathe([[0, 0], [.11, 0], [.13, .03], [.125, .24], [.135, .26], [.115, .26], [.11, .05], [0, .05]], 24), [5.13, 1.1, -3.15]);
-  for (const [a, c] of [[-.28, 0], [.05, 1], [.3, 0]]) { b.add(wood(c ? 'escuro' : 'claro'), tube([[0, .06, 0], [a * .5, .5, 0]], .013, 2, 6), [5.13, 1.1, -3.15 + a * .1]); b.add(wood(c ? 'escuro' : 'claro'), ball(1, 12, 8), [5.13 + a * .57, 1.65, -3.15 + a * .1], [0, 0, -a * .5], [.05, .075, .02]); }
+  b.add(mat.ceramic('#e3d6bd', .5), lathe([[0, 0], [.11, 0], [.13, .03], [.125, .24], [.135, .26], [.115, .26], [.11, .05], [0, .05]], 18), [5.13, 1.1, -3.15]);
+  for (const [a, c] of [[-.28, 0], [.05, 1], [.3, 0]]) { b.add(wood(c ? 'escuro' : 'claro'), tube([[0, .06, 0], [a * .5, .5, 0]], .013, 1, 5), [5.13, 1.1, -3.15 + a * .1]); b.add(wood(c ? 'escuro' : 'claro'), ball(1, 9, 6), [5.13 + a * .57, 1.65, -3.15 + a * .1], [0, 0, -a * .5], [.05, .075, .02]); }
   b.add(wood('claro'), box(.85, .05, .5, .02), [5.6, 1.125, -2.62], [0, .06, 0]);
-  const loaf = wobble(new THREE.SphereGeometry(1, 28, 18), .05, 2, 3); loaf.scale(.29, .15, .165);
+  const loaf = wobble(new THREE.SphereGeometry(1, 20, 13), .05, 2, 3); loaf.scale(.29, .15, .165);
   b.add(memo('salon:bread', () => new THREE.MeshStandardMaterial({ map: colorTex('pao', 128, 128, (u, v) => mixRGB(mixRGB(hex('#b9743a'), hex('#d79a58'), tileNoise(u, v, 6, 9, 3)), hex('#ecd3a4'), smoothstep(.55, .9, tileNoise(u, v, 14, 4, 2)) * .5)), roughness: .85, normalMap: bumps.fine() })), loaf, [5.56, 1.285, -2.62], [0, .2, 0]);
-  for (let i = 0; i < 3; i++) b.add(mat.paint('#ecd2a0', .9), ball(1, 10, 6), [5.43 + i * .125, 1.418 - Math.abs(i - 1) * .018, -2.575 - i * .025], [.1, .75, (1 - i) * .25], [.022, .016, .085]);
-  b.add(mat.ceramic('#8fa796', .42), wobble(lathe([[0, 0], [.15, 0], [.16, .02], [.29, .15], [.32, .21], [.305, .215], [.27, .15], [.14, .04], [0, .035]], 36), .004, 4), [6.32, 1.1, -2.72]);
-  const tom = mat.ceramic('#c04a32', .45); for (const [x, y, z, r] of [[-.12, .19, .06, .125], [.12, .2, .07, .12], [.01, .19, -.12, .125], [0, .34, .01, .118]]) { b.add(tom, ball(r, 20, 14), [6.32 + x, 1.1 + y, -2.72 + z], [0, 0, x], [1, .86, 1]); for (let k = 0; k < 5; k++) b.add(mat.leaf('#5b8452'), ball(1, 6, 4), [6.32 + x + Math.cos(k * 1.257) * .03, 1.1 + y + r * .84, -2.72 + z + Math.sin(k * 1.257) * .03], [0, -k * 1.257, 0], [.038, .008, .013]); }
+  b.mini = true; for (let i = 0; i < 3; i++) b.add(mat.paint('#ecd2a0', .9), ball(1, 7, 4), [5.43 + i * .125, 1.418 - Math.abs(i - 1) * .018, -2.575 - i * .025], [.1, .75, (1 - i) * .25], [.022, .016, .085]); b.mini = false;
+  b.add(mat.ceramic('#8fa796', .42), wobble(lathe([[0, 0], [.15, 0], [.16, .02], [.29, .15], [.32, .21], [.305, .215], [.27, .15], [.14, .04], [0, .035]], 26), .004, 4), [6.32, 1.1, -2.72]);
+  const tom = mat.ceramic('#c04a32', .45); for (const [x, y, z, r] of [[-.12, .19, .06, .125], [.12, .2, .07, .12], [.01, .19, -.12, .125], [0, .34, .01, .118]]) { b.add(tom, ball(r, 14, 9), [6.32 + x, 1.1 + y, -2.72 + z], [0, 0, x], [1, .86, 1]); for (let k = 0; k < 5; k++) b.add(mat.leaf('#5b8452'), ball(1, 5, 3), [6.32 + x + Math.cos(k * 1.257) * .03, 1.1 + y + r * .84, -2.72 + z + Math.sin(k * 1.257) * .03], [0, -k * 1.257, 0], [.038, .008, .013]); }
   // geladeira arredondada
-  const gx = 7.62, gc = mat.enamel('#c9cfb8'); b.add(gc, rbox(1.3, 1.55, 1.05, .11, 4), [gx, .9, -2.95]); b.add(gc, rbox(1.3, .85, 1.05, .11, 4), [gx, 2.11, -2.95]); b.add(mat.paint('#4c4f48'), rbox(1.18, 2.3, .9, .03), [gx, 1.25, -2.98]);
-  for (const [y, h] of [[1.3, .4], [1.95, .28]]) b.add(brass, tube([[0, -h / 2, 0], [0, -h / 2 + .03, .07], [0, h / 2 - .03, .07], [0, h / 2, 0]], .02, 14, 8), [gx - .48, y, -2.43]);
+  const gx = 7.62, gc = mat.enamel('#c9cfb8'); b.add(gc, rbox(1.3, 1.55, 1.05, .11, 2), [gx, .9, -2.95]); b.add(gc, rbox(1.3, .85, 1.05, .11, 2), [gx, 2.11, -2.95]); b.add(mat.paint('#4c4f48'), cbox(1.18, 2.3, .9, .03), [gx, 1.25, -2.98]);
+  for (const [y, h] of [[1.3, .4], [1.95, .28]]) b.add(brass, tube([[0, -h / 2, 0], [0, -h / 2 + .03, .07], [0, h / 2 - .03, .07], [0, h / 2, 0]], .02, 10, 6), [gx - .48, y, -2.43]);
   plant(b, soft, gx + .1, -2.95, .6, 5, 13, 2.53, 1);
 }
 
@@ -375,21 +382,19 @@ export function makeSalon(): Salon {
   shell(b, soft, flat); WIN.forEach(x => windowAt(b, soft, x)); door(b, soft); tables(b); chairs(b); pendants(b, soft); kitchen(b, soft, flat);
   picture(b, flat, -6.0, 2.85, .62, .78, 'pera'); picture(b, flat, 1.32, 2.72, .56, .7, 'limao'); picture(b, flat, 2.04, 2.72, .56, .7, 'cenoura');
   plant(b, soft, -6.35, -2.95, 1.15, 2); plant(b, soft, 2.06, -3.05, .8, 11, 13);
-  b.done(obj); soft.done(obj); flat.done(obj, false);
-  obj.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.material === M.bulb() || m.material === outside())) m.castShadow = m.receiveShadow = false; });
+  b.done(obj); soft.done(obj, false, M.leaf()); flat.done(obj, false);
   // sombras de contato
-  const sh = (x: number, z: number, rx: number, rz = rx, k = .4) => { const c = contact(rx, rz, k); c.position.x = x; c.position.z = z; obj.add(c); };
-  for (const x of TABLE_X) { sh(x, TABLE_Z, .62, .62, .3); sh(x, CHAIR_Z, .5, .5, .3); }
-  sh(-6.35, -2.95, .36); sh(2.06, -3.05, .26);
+  const sh = (x: number, z: number, r: number, k: number) => { const c = contact(r, r, k); c.position.x = x; c.position.z = z; return c; };
+  obj.add(fuse(TABLE_X.flatMap(x => [sh(x, TABLE_Z, .62, .3), sh(x, CHAIR_Z, .5, .3)])), fuse([sh(-6.35, -2.95, .36, .4), sh(2.06, -3.05, .26, .4)]));
   // manchas de sol: janela imaginária na lateral esquerda, projetada na direção do sol
   const kx = -SUN[0] / SUN[1], kz = -SUN[2] / SUN[1];
-  const floorLight = (x: number, z: number, w: number, h: number, k: number) => obj.add(quad([x, .008, z], [0, 0, w], [kx * h, 0, kz * h], lightMat(k)));
-  floorLight(-6.4, .75, 1.5, 2.7, 1.2); floorLight(-3.2, .75, 1.5, 2.7, 1.2); floorLight(0, .75, 1.5, 2.7, 1.2);
+  const floorLight = (x: number, z: number, w: number, h: number, k: number) => quad([x, .008, z], [0, 0, w], [kx * h, 0, kz * h], lightMat(k));
+  obj.add(fuse([-6.4, -3.2, 0].map(x => floorLight(x, .75, 1.5, 2.7, 1.2))));
   const s = -SUN[1] / SUN[2]; // inclinação na parede
   obj.add(quad([-6.75, 3.3, WALL + .012], [.95, .95 * s, 0], [0, 1.7, 0], lightMat(.32)));
   // brilho das luminárias na parede
-  for (const x of TABLE_X) obj.add(quad([x - 1.1, 2.35, WALL + .014], [2.2, 0, 0], [0, 2, 0], lightMat(.16, true)));
-  const d = dust(); obj.add(d.o);
+  obj.add(fuse(TABLE_X.map(x => quad([x - 1.1, 2.35, WALL + .014], [2.2, 0, 0], [0, 2, 0], lightMat(.16, true)))));
+  const d = dust(); obj.add(d.o); obj.children.forEach(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   const leaf = M.leaf();
   return { obj, update(_dt, t) { leaf.userData.t.value = t; d.m.uniforms.t.value = t; } };
 }
