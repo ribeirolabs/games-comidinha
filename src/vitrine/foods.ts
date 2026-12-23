@@ -51,8 +51,8 @@ export const views: Record<string, () => View> = {
   icones: () => {
     const ids: [MealId, number][] = [['fish', 0], ['fish', 1], ['fish', 2], ['egg', 0], ['egg', 1], ['egg', 2], ['rice', 0], ['rice', 1], ['rice', 2], ['broccoli', 1], ['tomato', 1], ['carrot', 1]];
     const div = document.createElement('div'); div.style.cssText = 'position:fixed;inset:0;background:#fff6e6;display:grid;grid-template-columns:repeat(6,110px);place-content:center;gap:20px;z-index:9';
-    for (const [id, d] of ids) { const o = makeFood(id, d).obj, S: Record<MealId, Shot> = { fish: { t: [.15, .2, 0], w: 2.4, h: 1.9, pitch: .95 }, egg: { t: [0, .1, 0], w: 1.75, h: 1.6, pitch: .95 }, rice: { t: [0, .42, 0], w: 1.5, h: 1.4, pitch: .45 }, broccoli: { t: [0, .47, 0], w: 1.2, h: 1.15, pitch: .35 }, tomato: { t: [0, .36, 0], w: 1.05, h: 1, pitch: .5 }, carrot: { t: [0, .18, 0], w: 1.4, h: 1.2, pitch: .9 } };
-      const im = new Image(100, 100); im.src = photo(o, S[id], 200); div.append(im); }
+    for (const [id, d] of ids) { const o = makeFood(id, d).obj, S: Partial<Record<MealId, Shot>> = { fish: { t: [.15, .2, 0], w: 2.4, h: 1.9, pitch: .95 }, egg: { t: [0, .1, 0], w: 1.75, h: 1.6, pitch: .95 }, rice: { t: [0, .42, 0], w: 1.5, h: 1.4, pitch: .45 }, broccoli: { t: [0, .47, 0], w: 1.2, h: 1.15, pitch: .35 }, tomato: { t: [0, .36, 0], w: 1.05, h: 1, pitch: .5 }, carrot: { t: [0, .18, 0], w: 1.4, h: 1.2, pitch: .9 } };
+      const im = new Image(100, 100); im.src = photo(o, S[id]!, 200); div.append(im); }
     document.body.append(div); return { world: bench(), shot: { t: [0, 0, 0], w: 5, h: 5, pitch: .5 } };
   },
 };

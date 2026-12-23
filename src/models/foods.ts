@@ -5,6 +5,7 @@ import { ball, lathe, paint, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, hex, memo, mixRGB, normalTex, rep, tileNoise } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
 import { tidy } from './leve';
+import { makeBeans, makeCorn, makeSteak } from './meals';
 import type { CutParts, Food, FoodId, MealId } from './types';
 
 /**
@@ -501,5 +502,8 @@ export function makeFood(id: MealId, done = 1): Food {
     case 'broccoli': return makeBroccoli();
     case 'tomato': return makeTomato();
     case 'carrot': return makeCarrot();
+    case 'steak': return makeSteak(done);
+    case 'beans': return makeBeans(done);
+    case 'corn': return makeCorn();
   }
 }

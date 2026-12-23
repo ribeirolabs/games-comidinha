@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { back, moveShot, onTick, pick, project, safePoint, setShot, setWorld, T, tween, VH, wait, type Shot, type World } from '../core/engine';
+import { back, moveShot, onTick, pick, project, safePoint, setShot, setWorld, T, tween, VH, VW, wait, type Shot, type World } from '../core/engine';
 import { mat } from '../core/materials';
 import { disc, rbox } from '../core/shapes';
 import { clamp, dispose, mesh, mix } from '../core/util';
@@ -12,7 +12,7 @@ import { sfx } from './audio';
 import { bag, randomDessert, randomOrder, wantsDessert } from './config';
 import { kitchen } from './kitchen';
 import { did, helping, S, say, type Cooked, type Menu } from './state';
-import { $, bubble, img, iris, mark, ticket, type Bubble } from './ui';
+import { $, bubble, img, imgs, iris, mark, ticket, type Bubble } from './ui';
 
 const PI = Math.PI;
 export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.35, 1.45, -.8], w: 12.7, h: 6.6, pitch: .5 }, title: { t: [.2, .95, 1.7], w: 5.4, h: 4.5, pitch: .14 } };
@@ -35,7 +35,7 @@ export function initSalon() {
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
 /** Tudo que ainda vai entrar no salão, para preparar no carregamento. */
-const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard']];
+const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['steak', 'beans', 'corn'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
 export function salonExtras(): THREE.Object3D[] { const l = [1, 2, 3, 4, 5].map(i => makePerson(i).obj); return [...l, makeBadge(true), makeBadge(false), makeSmoke().obj, confetti(0, true), ...MEALS.map(m => plated(m.map(id => ({ id, v: 1 }))).obj)]; }
 let active = true;
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
@@ -80,7 +80,7 @@ const toTable = (c: Customer) => walk(route(c.x + 1.24, TABLE_Z + .1), -1.2);
 // ---- pedido e entrega ----
 /** O balão do cliente mostra o pedido em desenhos, um de cada vez. */
 async function showOrder(c: Customer, items: FoodId[]) {
-  const b = bubble(() => [c.x - .42, 2.12, CHAIR_Z + .3], [], true, true); for (const i of items) { const m = img(i); m.className = 'pop'; b.inn.append(m); sfx.pop(); await wait(.6); }
+  const b = bubble(() => [c.x - .42, 2.12, CHAIR_Z + .3], [], true, true); for (const m of imgs(items)) { m.className = 'pop'; b.inn.append(m); sfx.pop(); await wait(.6); }
   await wait(1.7); b.rm();
 }
 const busy = () => { S.mode = 'busy'; S.hint = null; spot = ''; $('casa').hidden = true; };
@@ -156,12 +156,12 @@ function confetti(x: number, still = false): THREE.Object3D | (() => void) {
 
 // ---- toque no salão: tocar no destino ou arrastar a chef até ele ----
 let dragChef = false;
-function customerAt(x: number, y: number) { let b: Customer | null = null, m = Math.max(80, VH * .17); for (const c of cust) { if (c.st === 'in' || c.st === 'out') continue; for (const h of [.75, 1.6]) { const p = project([c.x, h, CHAIR_Z + .5]), d = Math.hypot(p[0] - x, p[1] - y); if (d < m) { m = d; b = c; } } } return b; }
+function customerAt(x: number, y: number) { let b: Customer | null = null, m = Math.max(80, Math.min(VH, VW) * .17); for (const c of cust) { if (c.st === 'in' || c.st === 'out') continue; for (const h of [.75, 1.6]) { const p = project([c.x, h, CHAIR_Z + .5]), d = Math.hypot(p[0] - x, p[1] - y); if (d < m) { m = d; b = c; } } } return b; }
 const input = {
   down(x: number, y: number) { const p = debug.chef(); dragChef = Math.hypot(p[0] - x, p[1] - y) < VH * .17; },
   move(x: number, y: number) { if (!dragChef) return; const q = pick(x, y, .05); trail.forEach((d, i) => { const k = (i + 1) / 9; d.visible = true; d.position.set(mix(chef.obj.position.x, q[0], k), .03, mix(chef.obj.position.z, q[2], k)); }); },
   async up(x: number, y: number) {
-    trail.forEach(d => { d.visible = false; }); const c = customerAt(x, y); if (c) return goCustomer(c); if (pick(x, y, .9)[0] > 2.5) return goKitchen();
+    trail.forEach(d => { d.visible = false; }); if (pick(x, y, .9)[0] > 2.5) return goKitchen(); /* antes do cliente: em tela estreita a área dele chega até o fogão */ const c = customerAt(x, y); if (c) return goCustomer(c);
     const q = pick(x, y, 0); if (q[2] > -1 && Math.hypot(x - S.downAt[0], y - S.downAt[1]) + (dragChef ? 0 : 99) > 20) { const h = S.hint, r = spot; busy(); await walk(route(clamp(q[0], -5.8, 5.8), clamp(q[2], LANE, 2.5)), 0); S.mode = 'salon'; S.hint = h; spot = r; $('casa').hidden = false; }
   },
 };

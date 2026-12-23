@@ -6,7 +6,10 @@ import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex } from '../core/
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smooth, smoothstep } from '../core/util';
 import { cached, casterOf, cbox, coin, shadowGeo, tidy, weldNormals } from './leve';
 import { makeBowl } from './props';
-import type { CutParts, Food, ToppingId } from './types';
+import type { CutParts, Food, FruitId, ToppingId } from './types';
+
+/** tudo que pode ir em cima de uma pizza, salgada ou doce */
+export type TopId = ToppingId | FruitId;
 
 /**
  * Modo pizza. A massa, o molho e o queijo derretido são camadas de um material só, misturadas no shader:
@@ -42,6 +45,12 @@ const sauceTex = () => drawTex('pizza:molho', 512, 512, (g, w, h) => {
   g.putImageData(d, 0, 0);
   for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(236,96,44,${.2 + r() * .3})`; g.beginPath(); g.ellipse(r() * w, r() * h, 4 + r() * 9, 3 + r() * 6, r() * 3, 0, 7); g.fill(); } // pedacinhos de tomate
   for (let i = 0; i < 90; i++) { g.save(); g.translate(r() * w, r() * h); g.rotate(r() * 6); g.fillStyle = r() > .4 ? 'rgba(70,92,34,.85)' : 'rgba(96,30,12,.7)'; g.fillRect(-3, -1.3, 4 + r() * 4, 2.6); g.restore(); } // orégano
+});
+/** creme de chocolate ao leite, com voltas mais claras da colher */
+const chocoTex = () => drawTex('pizza:choco', 512, 512, (g, w, h) => {
+  const A = hex('#6d3a1e'), B = hex('#8a5230'), C = hex('#532812'), d = g.createImageData(w, h);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const q = fbm(x * .008, y * .008, 3, 3), n = .5 + .5 * Math.sin(q * 26 + Math.hypot(x - w / 2, y - h / 2) * .05), p = mixRGB(mixRGB(C, A, smoothstep(0, .55, n)), B, smoothstep(.6, 1, n) * .8); d.data.set([p[0], p[1], p[2], 255], i); }
+  g.putImageData(d, 0, 0);
 });
 const cheeseTex = () => drawTex('pizza:queijo', 512, 512, (g, w, h) => {
   const A = hex('#f6bb45'), B = hex('#fcdc92'), C = hex('#e2952c'), d = g.createImageData(w, h), r = rng(21);
@@ -105,18 +114,18 @@ const flourTex = () => drawTex('pizza:farinha', 512, 512, (g, w, h) => {
 
 // ---- material em camadas ----
 const blank = () => memo('pizza:semMolho', () => { const t = new THREE.DataTexture(new Uint8Array(4), 2, 2, THREE.RedFormat); t.needsUpdate = true; return t; });
-interface Layers { uMask: { value: THREE.Texture }; uFill: { value: number }; uRaw: { value: number }; uMelt: { value: number }; uDone: { value: number }; uCut: { value: number } }
-function layered(mask: THREE.Texture): { m: THREE.MeshStandardMaterial; u: Layers } {
-  const u: Layers = { uMask: { value: mask }, uFill: { value: 0 }, uRaw: { value: 0 }, uMelt: { value: 0 }, uDone: { value: 0 }, uCut: { value: 0 } };
+interface Layers { uMask: { value: THREE.Texture }; uFill: { value: number }; uRaw: { value: number }; uMelt: { value: number }; uDone: { value: number }; uCut: { value: number }; uSweet: { value: number } }
+function layered(mask: THREE.Texture, sweet = false): { m: THREE.MeshStandardMaterial; u: Layers } {
+  const u: Layers = { uMask: { value: mask }, uFill: { value: 0 }, uRaw: { value: 0 }, uMelt: { value: 0 }, uDone: { value: 0 }, uCut: { value: 0 }, uSweet: { value: sweet ? 1 : 0 } };
   const m = new THREE.MeshStandardMaterial({ roughness: .8 }); m.customProgramCacheKey = () => 'pizza';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { tD: { value: dataTex() }, tS: { value: sauceTex() }, tC: { value: cheeseTex() }, tN: { value: cheeseN() }, tG: { value: gratedTex() }, tB: { value: bumps.soft() } });
+    Object.assign(s.uniforms, u, { tD: { value: dataTex() }, tS: { value: sweet ? chocoTex() : sauceTex() }, tC: { value: cheeseTex() }, tN: { value: cheeseN() }, tG: { value: gratedTex() }, tB: { value: bumps.soft() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCap; varying float vCap; varying vec3 vP; uniform float uDone, uCut;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vP = position; vCap = aCap; { float r = length(position.xz); transformed.y += min(uDone, 1.) * smoothstep(.02, .2, position.y) * (.012 + .05 * smoothstep(1.2, 1.4, r)); }
         if (aCap > .5 && uCut < .5) transformed = vec3(0., .01, 0.); // lado das fatias: escondido enquanto está inteira`); // a borda cresce no forno
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying float vCap; varying vec3 vP; uniform mat3 normalMatrix; uniform sampler2D uMask, tD, tS, tC, tN, tG, tB; uniform float uFill, uRaw, uMelt, uDone, uCut;
+        varying float vCap; varying vec3 vP; uniform mat3 normalMatrix; uniform sampler2D uMask, tD, tS, tC, tN, tG, tB; uniform float uFill, uRaw, uMelt, uDone, uCut, uSweet;
         const float PX = 1. / 64.; float pzR; vec2 pzT;`)
       .replace('#include <map_fragment>', `
         vec2 q = vP.xz, uvI = vec2(q.x, -q.y) / 3.1 + .5, uvM = q / 3.1 + .5; float r = length(q); vec3 D = texture2D(tD, uvI).rgb;
@@ -125,12 +134,15 @@ function layered(mask: THREE.Texture): { m: THREE.MeshStandardMaterial; u: Layer
         // massa: creme e enfarinhada; assada fica dourada com manchas
         vec3 raw = mix(vec3(.80, .62, .39), vec3(.93, .80, .60), D.r * .6 + D.g * .4), gold = mix(vec3(.60, .265, .06), vec3(.38, .12, .022), smoothstep(.35, .8, D.r) * .75 + smoothstep(.2, .02, vP.y) * .5);
         gold = mix(gold, vec3(.26, .085, .025), smoothstep(.68, .84, D.r * .7 + D.g * .4) * .75); gold = mix(vec3(.66, .36, .12), gold, rim);
+        raw = mix(raw, vec3(.93, .80, .60), uSweet * .4); gold = mix(gold, mix(vec3(.80, .50, .20), vec3(.62, .30, .085), smoothstep(.4, .85, D.r)), uSweet * .65); // doce: borda clara
         vec3 c = mix(raw, gold, A); pzR = .82;
         // molho
         float m0 = texture2D(uMask, uvM).r, m = max(m0, uFill), lim = r + (D.r - .5) * .13;
         float s = smoothstep(.36, .52, m + (D.g - .5) * .3) * smoothstep(1.27, 1.21, lim), edge = s * (1. - s) * 4.;
         vec2 gm = vec2(texture2D(uMask, uvM + vec2(PX, 0.)).r - texture2D(uMask, uvM - vec2(PX, 0.)).r, texture2D(uMask, uvM + vec2(0., PX)).r - texture2D(uMask, uvM - vec2(0., PX)).r) * (1. - uFill);
-        vec3 sc = texture2D(tS, uvI).rgb; sc = mix(sc, sc * vec3(.72, .55, .5), A * .6); c = mix(c * (1. - edge * .25), sc, s); pzR = mix(pzR, .36, s); pzT = mix(pzT, pzT * 1.9 - gm * 1.6, s);
+        vec3 sc = texture2D(tS, uvI).rgb; sc = mix(sc, sc * mix(vec3(.72, .55, .5), vec3(.78, .68, .62), uSweet), A * .6); c = mix(c * (1. - edge * .25), sc, s); pzR = mix(pzR, mix(.36, mix(.42, .2, A), uSweet), s); pzT = mix(pzT, pzT * 1.9 - gm * 1.6, s);
+        { float w = r * 17. - atan(q.y, q.x) + D.r * 4.; pzT += q / max(r, .05) * cos(w) * .22 * s * uSweet; // marca da colher no creme, com um fio de luz que cresce ao assar
+          c = mix(c, vec3(.36, .16, .075), smoothstep(.7, 1., sin(w)) * smoothstep(.36, .62, D.r) * (.35 + .4 * A) * s * uSweet); }
         // queijo ralado, ainda cru
         vec4 g = texture2D(tG, uvI); float gk = g.a * smoothstep(0., .25, uRaw * 1.3 - D.g * .5 - .25) * smoothstep(1.25, 1.2, lim); c = mix(c, g.rgb, gk); pzR = mix(pzR, .62, gk);
         // queijo derretido
@@ -199,8 +211,8 @@ export function makeDough(): DoughObj {
   setOpen(0); return { obj: group(flour(), c, o), setOpen };
 }
 
-// ---- fatiar e servir (calabresa e cogumelo) ----
-interface Unit { piece: number; g: Geo; side: number; x: number; z: number; face: V3; spin: number; at: V3; to: V3; q: THREE.Quaternion }
+// ---- fatiar e servir ----
+interface Unit { /** casca e folhas: somem quando é servido */ gone?: boolean; piece: number; g: Geo; side: number; x: number; z: number; face: V3; spin: number; at: V3; to: V3; q: THREE.Quaternion }
 type Pose = [x: number, z: number, side: number, face: V3, spin: number, lift: number];
 const unit = (piece: number, g: Geo, [x, z, side, face, spin, lift]: Pose): Unit => {
   g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()), v = new THREE.Vector3(); g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere(); g.userData.shared = true;
@@ -208,11 +220,12 @@ const unit = (piece: number, g: Geo, [x, z, side, face, spin, lift]: Pose): Unit
   for (let i = 0; i < p.count; i++) low = Math.min(low, v.fromBufferAttribute(p, i).applyQuaternion(q).y); return { piece, g, side, x, z, face, spin, at: c.toArray() as V3, to: [x, lift - low, z], q };
 };
 interface Plan { cuts: number[]; size: { top: number; half: number }[]; units: Unit[] }
-function assemble(id: 'pepperoni' | 'mushroom', plan: Plan, m: THREE.Material): Food {
+function assemble(id: TopId, plan: Plan, m: THREE.Material): Food {
   const obj = new THREE.Group(), P = plan.units, n = P.length, N = plan.cuts.length, gaps = plan.cuts.map(() => 0), offs = [...gaps, 0], one = new THREE.Quaternion(), ms = P.map(u => { const o = mesh(u.g, m); obj.add(o); return o; }); let sv = 0;
   const apply = () => {
     let x = 0; for (let i = 0; i < N; i++) x -= gaps[i] / 2; for (let i = 0; i <= N; i++) { offs[i] = x; x += gaps[i] ?? 0; }
-    for (let i = 0; i < n; i++) { const u = P[i], k = smooth(clamp(sv * 1.5 - i / n * .5, 0, 1)); ms[i].position.set(mix(u.at[0] + offs[u.piece], u.to[0], k), mix(u.at[1], u.to[1], k) + Math.sin(k * PI) * .3, mix(u.at[2], u.to[2], k)); ms[i].quaternion.slerpQuaternions(one, u.q, k); }
+    for (let i = 0; i < n; i++) { const u = P[i]; if (u.gone) { const s = 1 - smoothstep(0, .35, sv); ms[i].visible = s > .01; ms[i].scale.setScalar(Math.max(.01, s)); ms[i].position.set(u.at[0] + offs[u.piece], u.at[1], u.at[2]); continue; }
+      const k = smooth(clamp(sv * 1.5 - i / n * .5, 0, 1)); ms[i].position.set(mix(u.at[0] + offs[u.piece], u.to[0], k), mix(u.at[1], u.to[1], k) + Math.sin(k * PI) * .3, mix(u.at[2], u.to[2], k)); ms[i].quaternion.slerpQuaternions(one, u.q, k); }
   };
   apply();
   const cut: CutParts = {
@@ -246,23 +259,26 @@ function pepPlan(): Plan {
 /** perfil [raio, eixo]: do topo do chapéu ao pé */
 const CAPJ = 6, MUSH: [number, number][] = [[0, -.36], [.14, -.35], [.26, -.305], [.36, -.215], [.425, -.1], [.448, -.02], [.45, .03], [.425, .095], [.375, .115], [.29, .085], [.19, .06], [.15, .085], [.135, .2], [.14, .33], [.168, .41], [.15, .455], [0, .47]];
 /** contorno [y, eixo] do cogumelo cortado em x: um lado desce, o outro volta */
-function section(x: number): [number, number][] {
-  const X = Math.abs(x), half = MUSH.map(([r, a], j): [number, number] => {
-    if (r > X) return [Math.sqrt(r * r - X * X), a]; const d = j < CAPJ ? -1 : 1; let i = CAPJ; while (MUSH[i + d] && MUSH[i + d][0] > X) i += d;
-    const p = MUSH[i], q = MUSH[i + d] ?? p, k = p[0] === q[0] ? 0 : clamp((p[0] - X) / (p[0] - q[0]), 0, 1); return [0, mix(p[1], q[1], k)];
+function section(x: number, prof = MUSH, peak = CAPJ): [number, number][] {
+  const X = Math.abs(x), half = prof.map(([r, a], j): [number, number] => {
+    if (r > X) return [Math.sqrt(r * r - X * X), a]; const d = j < peak ? -1 : 1; let i = peak; while (prof[i + d] && prof[i + d][0] > X) i += d;
+    const p = prof[i], q = prof[i + d] ?? p, k = p[0] === q[0] ? 0 : clamp((p[0] - X) / (p[0] - q[0]), 0, 1); return [0, mix(p[1], q[1], k)];
   });
   return [...half, ...half.slice(1, -1).reverse().map(([y, a]): [number, number] => [-y, a])];
 }
-/** Pedaço do cogumelo entre as seções dadas, com tampas onde pedir. Eixo em z, corte em x. */
-function mushSlab(xs: number[], lo: boolean, hi: boolean) {
-  const b = new Buf(), n = section(0).length, M = MUSH.length, W = col('#fff6e6'), T = col('#c99a68'), G = col('#8a5a38'), c = new THREE.Color();
-  xs.forEach(x => section(x).forEach(([y, a], i) => {
-    const j = i < M ? i : 2 * M - 2 - i, p = MUSH[Math.max(0, j - 1)], q = MUSH[Math.min(M - 1, j + 1)], nr = q[1] - p[1], na = -(q[0] - p[0]), l = 1 / (Math.hypot(nr, na) || 1), r = Math.hypot(x, y) || 1e-3;
-    c.copy(W); if (j <= CAPJ + 1) c.lerp(T, .35 + .5 * noise3(x * 6 + 9, y * 6 + 9, a * 6 + 9) + (j < 4 ? .12 : 0)); else if (j < 11) c.lerp(G, .85);
-    b.v([x, y, a], [nr * l * x / r, nr * l * y / r, na * l], SKIN_UV, c);
+interface Shape { prof: [number, number][]; peak: number; /** cor em `c`, devolve a uv da casca */ look(j: number, x: number, y: number, a: number, c: THREE.Color): readonly number[]; face(y: number, a: number): readonly number[] }
+const MW_ = col('#fff6e6'), MT = col('#c99a68'), MG = col('#8a5a38');
+const MUSHROOM: Shape = { prof: MUSH, peak: CAPJ, face: MU, look(j, x, y, a, c) { c.copy(MW_); if (j <= CAPJ + 1) c.lerp(MT, .35 + .5 * noise3(x * 6 + 9, y * 6 + 9, a * 6 + 9) + (j < 4 ? .12 : 0)); else if (j < 11) c.lerp(MG, .85); return SKIN_UV; } };
+const mushSlab = (xs: number[], lo: boolean, hi: boolean) => slab(xs, lo, hi, MUSHROOM);
+/** Pedaço de cogumelo ou morango entre as seções dadas, com tampas onde pedir. Eixo em z, corte em x. */
+function slab(xs: number[], lo: boolean, hi: boolean, S: Shape) {
+  const O = S.prof, b = new Buf(), n = section(0, O, S.peak).length, M = O.length, c = new THREE.Color();
+  xs.forEach(x => section(x, O, S.peak).forEach(([y, a], i) => {
+    const j = i < M ? i : 2 * M - 2 - i, p = O[Math.max(0, j - 1)], q = O[Math.min(M - 1, j + 1)], nr = q[1] - p[1], na = -(q[0] - p[0]), l = 1 / (Math.hypot(nr, na) || 1), r = Math.hypot(x, y) || 1e-3;
+    c.set('#fff'); const uv = S.look(j, x, y, a, c); b.v([x, y, a], [nr * l * x / r, nr * l * y / r, na * l], uv, c);
   }));
   for (let k = 0; k < xs.length - 1; k++) for (let i = 0; i < n; i++) { const p = k * n + i, q = k * n + (i + 1) % n, P = p + n, Q = q + n; b.I.push(p, q, P, P, q, Q); }
-  const cap = (x: number, s: number) => { const o = section(x), k = b.P.length / 3, pts = o.map(([y, a]) => new THREE.Vector2(y, a)); o.forEach(([y, a]) => b.v([x, y, a], [s, 0, 0], MU(y, a))); for (const t of THREE.ShapeUtils.triangulateShape(pts, [])) { const [e, f, g] = t.map(i => pts[i]), up = (f.x - e.x) * (g.y - e.y) - (f.y - e.y) * (g.x - e.x) > 0; if (up === s > 0) b.I.push(k + t[0], k + t[1], k + t[2]); else b.I.push(k + t[0], k + t[2], k + t[1]); } };
+  const cap = (x: number, s: number) => { const o = section(x, O, S.peak), k = b.P.length / 3, pts = o.map(([y, a]) => new THREE.Vector2(y, a)); o.forEach(([y, a]) => b.v([x, y, a], [s, 0, 0], S.face(y, a))); for (const t of THREE.ShapeUtils.triangulateShape(pts, [])) { const [e, f, g] = t.map(i => pts[i]), up = (f.x - e.x) * (g.y - e.y) - (f.y - e.y) * (g.x - e.x) > 0; if (up === s > 0) b.I.push(k + t[0], k + t[1], k + t[2]); else b.I.push(k + t[0], k + t[2], k + t[1]); } };
   if (lo) cap(xs[0], -1); if (hi) cap(xs[xs.length - 1], 1); return tidy(b.geo());
 }
 function mushPlan(): Plan {
@@ -271,27 +287,161 @@ function mushPlan(): Plan {
   const units = parts.map(([p, xs, pose], i) => unit(p, mushSlab(xs, i > 0, i < 5).applyMatrix4(lie), pose)), cuts = [-.22, 0, .22], v = new THREE.Vector3();
   return { cuts, units, size: cuts.map(x => { let top = 0, half = 0; for (const [y, a] of section(x)) { v.set(0, y, a).applyMatrix4(lie); top = Math.max(top, v.y); half = Math.max(half, Math.abs(v.z)); } return { top, half }; }) };
 }
-const topM = (id: ToppingId) => memo('pizza:rec:' + id, () => new THREE.MeshStandardMaterial({ map: { pepperoni: pepTex, mushroom: musTex, tomato: tomTex }[id](), vertexColors: true, roughness: { pepperoni: .46, mushroom: .62, tomato: .34 }[id] }));
-export function makeCutTopping(id: 'pepperoni' | 'mushroom'): Food {
-  const p = id === 'pepperoni' ? memo('pizza:plano:c', pepPlan) : memo('pizza:plano:m', mushPlan); return assemble(id, p, topM(id));
+
+// ---- presunto, azeitona, morango e banana ----
+// textura: metade esquerda = face cortada, metade direita = casca; o canto é branco, para peças só com cor de vértice
+const WHITE = [.006, .006], face = (a: number, b: number) => [.25 + a * .24, .5 + b * .48], skin = (s: number, t: number) => [.51 + s * .48, .01 + t * .98];
+const duo = (key: string, cut: (g: CanvasRenderingContext2D, r: () => number) => void, peel: (g: CanvasRenderingContext2D, r: () => number) => void) => drawTex('pizza:' + key, 512, 256, g => {
+  const r = rng(17), box = (x: number, f: () => void) => { g.save(); g.beginPath(); g.rect(x, 0, 256, 256); g.clip(); f(); g.restore(); };
+  box(0, () => { g.translate(128, 128); g.scale(123, 123); cut(g, r); }); box(256, () => { g.translate(256, 0); peel(g, r); }); g.fillStyle = '#fff'; g.fillRect(0, 246, 10, 10);
+});
+const blob = (g: CanvasRenderingContext2D, r: () => number, x: number, y: number, k: number, c: string) => { g.fillStyle = c; g.beginPath(); for (let j = 0; j < 8; j++) { const t = j / 8 * TAU, q = k * (.65 + r() * .6); g.lineTo(x + Math.cos(t) * q, y + Math.sin(t) * q); } g.fill(); };
+/** quadrado de cantos bem redondos, o contorno do presunto */
+const sq = (v: number) => pow(v, .5);
+const hamTex = () => duo('presunto', (g, r) => {
+  const box = (k: number, c: string) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 60; i++) { const a = i / 60 * TAU; g.lineTo(sq(Math.cos(a)) * k, sq(Math.sin(a)) * k); } g.fill(); };
+  g.fillStyle = '#c07a52'; g.fillRect(-1.1, -1.1, 2.2, 2.2); box(.93, '#fff0e2'); box(.81, '#f3a7a6'); g.lineCap = 'round';
+  for (let i = 0; i < 34; i++) blob(g, r, (r() - .5) * 1.4, (r() - .5) * 1.4, .06 + r() * .12, r() > .5 ? 'rgba(226,122,128,.3)' : 'rgba(252,196,190,.4)');
+  for (let i = 0; i < 9; i++) { const x = (r() - .5) * 1.2, y = (r() - .5) * 1.2, a = r() * 7; g.strokeStyle = 'rgba(255,232,222,.75)'; g.lineWidth = .02 + r() * .025; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * .15, y + Math.sin(a) * .15, x + Math.cos(a + .7) * .3, y + Math.sin(a + .7) * .3); g.stroke(); }
+}, (g, r) => { // casca dourada riscada em losangos
+  g.fillStyle = '#dc8c7e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 60; i++) blob(g, r, r() * 256, r() * 256, 10 + r() * 20, r() > .5 ? 'rgba(190,96,74,.3)' : 'rgba(244,176,160,.35)');
+  for (const [w, c, o] of [[7, 'rgba(250,206,186,.55)', 2.5], [3.4, 'rgba(142,66,44,.8)', 0]] as const) { g.strokeStyle = c; g.lineWidth = w; for (let i = -8; i < 16; i++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(i * 36 + o, s > 0 ? 0 : 256); g.lineTo(i * 36 + 144 + o, s > 0 ? 256 : 0); g.stroke(); } }
+});
+const BERRY: [number, number][] = [[0, -.33], [.12, -.355], [.24, -.345], [.335, -.285], [.385, -.19], [.392, -.09], [.365, .05], [.305, .19], [.22, .32], [.13, .41], [.055, .45], [0, .46]], BPEAK = 5;
+const berryTex = () => duo('morango', (g, r) => {
+  const out = section(0, BERRY, BPEAK), heart = (k: number, c: string | CanvasGradient) => { g.fillStyle = c; g.beginPath(); for (const [y, a] of out) g.lineTo(y / .45 * k, (a - .06) / .45 * k - .02 * (1 - k)); g.fill(); };
+  g.fillStyle = '#c51c17'; g.fillRect(-1.1, -1.1, 2.2, 2.2); const f = g.createRadialGradient(0, -.1, .08, 0, -.05, .85); f.addColorStop(0, '#ffd9c8'); f.addColorStop(.45, '#fb9f8c'); f.addColorStop(.8, '#ee5b4b'); f.addColorStop(1, '#d92f24'); heart(.83, f);
+  g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + r() * .1, q = .5 + r() * .12; g.strokeStyle = 'rgba(255,232,220,.6)'; g.lineWidth = .022; g.beginPath(); g.moveTo(Math.cos(a) * .2, Math.sin(a) * .3 - .08); g.lineTo(Math.cos(a) * q, Math.sin(a) * q - .06); g.stroke(); }
+  g.fillStyle = '#fff3e6'; g.beginPath(); g.moveTo(0, .42); g.bezierCurveTo(-.34, .08, -.34, -.5, 0, -.52); g.bezierCurveTo(.34, -.5, .34, .08, 0, .42); g.fill(); g.fillStyle = '#f7b3a0'; g.beginPath(); g.ellipse(0, -.12, .065, .24, 0, 0, 7); g.fill();
+}, (g, r) => { // pele com as sementinhas: x = do cabo à ponta, y = em volta
+  const f = g.createLinearGradient(0, 0, 256, 0); f.addColorStop(0, '#d8422e'); f.addColorStop(.16, '#cf2219'); f.addColorStop(1, '#bd1613'); g.fillStyle = f; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) { const x = 14 + i * 25 + r() * 4, y = (j + (i % 2 ? .25 : .75)) * 32 + r() * 5; g.fillStyle = 'rgba(120,8,8,.55)'; g.beginPath(); g.ellipse(x, y, 8, 7, 0, 0, 7); g.fill(); g.fillStyle = '#f3c65a'; g.beginPath(); g.ellipse(x + .5, y, 5, 3, 0, 0, 7); g.fill(); }
+});
+const banTex = () => duo('banana', (g, r) => {
+  const f = g.createRadialGradient(0, 0, .1, 0, 0, 1); f.addColorStop(0, '#f3d995'); f.addColorStop(.42, '#f7e4ae'); f.addColorStop(.6, '#fdf2cf'); f.addColorStop(.88, '#fbeec6'); f.addColorStop(1, '#e8c878'); g.fillStyle = f; g.fillRect(-1.1, -1.1, 2.2, 2.2); g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + .5; g.strokeStyle = 'rgba(200,146,66,.7)'; g.lineWidth = .05; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * .4, Math.sin(a) * .4); g.stroke(); for (const d of [-.42, 0, .42]) { const q = .27 + (d ? .03 : .1), b = a + PI / 3 + d; g.fillStyle = '#6b4322'; g.beginPath(); g.ellipse(Math.cos(b) * q, Math.sin(b) * q, .06, .034, b, 0, 7); g.fill(); } }
+  for (let i = 0; i < 40; i++) { const a = r() * 7; g.strokeStyle = 'rgba(224,190,120,.35)'; g.lineWidth = .02; g.beginPath(); g.moveTo(Math.cos(a) * .58, Math.sin(a) * .58); g.lineTo(Math.cos(a) * .9, Math.sin(a) * .9); g.stroke(); }
+}, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); });
+
+type Ring = (i: number, j: number) => V3;
+/** Casca de seções fechadas ao longo de x; devolve quem copia só o trecho pedido (as normais vêm da casca inteira, então a emenda não aparece). */
+function loft(m: number, n: number, ring: Ring, look: (p: V3, i: number, j: number, c: THREE.Color) => readonly number[], flip = false) {
+  const f = new Buf(), c = new THREE.Color(); for (let i = 0; i < m; i++) for (let j = 0; j <= n; j++) { const p = ring(i, j % n); c.set('#fff'); f.v(p, [0, 0, 0], look(p, i, j, c), c); }
+  const quad = (o: number[], p: number, q: number) => { if (flip) o.push(p, p + 1, q, q, p + 1, q + 1); else o.push(p, q, p + 1, q, q + 1, p + 1); }; for (let i = 0; i < m - 1; i++) for (let j = 0; j < n; j++) quad(f.I, i * (n + 1) + j, (i + 1) * (n + 1) + j);
+  const g = f.geo(); weldNormals(g); const N = g.attributes.normal.array;
+  return (b: Buf, a: number, e: number) => {
+    const k = b.P.length / 3, v0 = a * (n + 1), v1 = (e + 1) * (n + 1); for (let i = v0 * 3; i < v1 * 3; i++) { b.P.push(f.P[i]); b.N.push(N[i]); b.C.push(f.C[i]); } for (let i = v0 * 2; i < v1 * 2; i++) b.U.push(f.U[i]);
+    for (let i = 0; i < e - a; i++) for (let j = 0; j < n; j++) quad(b.I, k + i * (n + 1) + j, k + (i + 1) * (n + 1) + j);
+  };
+}
+/** Face cortada: anéis de fora para dentro (o último pode ser um ponto só). `s` = lado para onde olha. */
+function lid(b: Buf, n: number, s: number, rings: ((j: number) => V3)[], look: (p: V3, i: number, c: THREE.Color) => readonly number[], up = 0) {
+  const k = b.P.length / 3, c = new THREE.Color(), l = Math.hypot(1, up); rings.forEach((f, i) => { for (let j = 0; j <= n; j++) { const p = f(j % n); c.set('#fff'); b.v(p, [s / l, up / l, 0], look(p, i, c), c); } });
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 1; j <= n; j++) { const o = k + i * (n + 1) + j, q = o + n + 1; if (s > 0) b.I.push(q, o, o - 1, q, o - 1, q - 1); else b.I.push(q, o - 1, o, q, q - 1, o - 1); }
+}
+/** monte de oito fatias, como o da calabresa */
+const HEAP: Pose[] = [[-.02, -.1, 1, [-.35, 1, .5], 0, .1], [-.42, -.2, 1, [-.3, 1, .25], .5, 0], [-.4, .2, 1, [-.35, 1, .3], 2, .05], [-.03, .38, 1, [-.1, 1, .4], 1, .02], [.35, .22, 1, [.25, 1, .35], 4, .06], [.43, -.18, -1, [.3, 1, .2], 3, .02], [.04, -.42, -1, [.05, 1, .3], 2, 0], [.08, .02, -1, [.3, 1, .6], 1, .16]];
+const PIECE = [0, 0, 1, 1, 2, 2, 3, 3];
+/** Presunto: peça de cantos redondos, com a ponta já cortada mostrando o rosa. */
+function hamPlan(): Plan {
+  const xs = [-.6, -.59, -.45, -.3, -.15, 0, .15, .3, .46, .57, .62, .645, .65], K = [.985, 1, 1, 1, 1, 1, 1, 1, 1, .975, .88, .6, .001], n = 36, H = .29, cutsAt = [0, 2, 3, 4, 5, 6, 7, 8, 12];
+  const ring: Ring = (i, j) => { const a = j / n * TAU, x = xs[i], w = K[i] * (1 + (noise3(x * 3 + 9, Math.cos(a) * 1.5 + 9, Math.sin(a) * 1.5 + 9) - .5) * .06), y = sq(Math.sin(a)) * H * w; return [x + clamp((-.3 - x) / .3, 0, 1) * y * .85, H + y, sq(Math.cos(a)) * H * w]; };
+  const rind = loft(xs.length, n, ring, (p, _i, j) => skin(p[0] / 1.3 + .5, (j / n + .25) % 1 === 0 && j ? 1 : Math.abs((j / n + .25) % 1 * 2 - 1))), look = (p: V3) => face(p[2] / H, (p[1] - H) / H);
+  const units = HEAP.map((p, u) => {
+    const [a, e] = [cutsAt[u], cutsAt[u + 1]], b = new Buf(); rind(b, a, e); const flat = (i: number, s: number, up = 0) => lid(b, n, s, [j => ring(i, j), () => [xs[i], H, 0]], look, up);
+    flat(a, -1, a ? 0 : .85); if (u < 7) flat(e, 1); return unit(PIECE[u], tidy(b.geo()), [p[0], p[1], p[2], p[3], [.1, .5, -.3, .2, .7, .3, -.2, .15][u], p[5]]);
+  }), cuts = [-.3, 0, .3]; return { cuts, units, size: cuts.map(() => ({ top: H * 2, half: H })) };
+}
+const OLV = { skin: '#76852a', dark: '#4d5a18', flesh: '#c3c566', hole: '#3c4212' };
+/** Azeitona verde sem caroço: o furo atravessa e aparece na ponta, virado para cima. */
+function olivePlan(): Plan {
+  const A = .45, B = .3, n = 24, q0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(-.766, .5, .4).normalize()), v = new THREE.Vector3(), rho = .29, U = [-.22, -.16, -.08, 0, .08, .16, .28], cutsAt = [0, 4, 5, 6, 7, 8, 9, 10, 13];
+  const ball = (u: number, a: number) => { const k = Math.sqrt(1 - u * u); return v.set(u, k * Math.sin(a), k * Math.cos(a)); }, put = (p: THREE.Vector3): V3 => [p.x * A, B + p.y * B, p.z * B], w = new THREE.Vector3();
+  const mouth = (a: number) => ball(-Math.cos(rho), a).applyQuaternion(q0); // boca do furo na ponta esquerda
+  const ring: Ring = (i, j) => { const a = j / n * TAU; if (i < 4) { w.copy(ball(U[0] / A, a)); return put(mouth(a).lerp(w, [0, .22, .5, .78][i]).normalize()); } return put(ball(i < 11 ? U[i - 4] / A : [.8, .895, Math.cos(rho)][i - 11], a)); };
+  const hole: Ring = (i, j) => { const a = j / n * TAU, h = .098; if (i > 0 && i < 8) return [U[i - 1], B + h * Math.sin(a), h * Math.cos(a)]; return i ? [A * Math.cos(rho), B + h * Math.sin(a), h * Math.cos(a)] : put(mouth(a)); };
+  const S = col(OLV.skin), D = col(OLV.dark), F = col(OLV.flesh), O = col(OLV.hole), out = loft(14, n, ring, (p, i, _j, c) => { c.copy(S).lerp(D, clamp(noise3(p[0] * 7 + 5, p[1] * 7 + 5, p[2] * 7 + 5) * 1.1 - .15, 0, 1)); if (i === 0 || i === 13) c.lerp(F, .55); return WHITE; }), tun = loft(9, n, hole, (_p, i, _j, c) => { c.copy(O); if (i === 0 || i === 8) c.lerp(F, .25); return WHITE; }, true);
+  const units = HEAP.map((p, u) => {
+    const [a, e] = [cutsAt[u], cutsAt[u + 1]], b = new Buf(); out(b, a, e); tun(b, u, u + 1);
+    const flat = (i: number, k: number, s: number) => { const at = (t: number) => (j: number): V3 => { const P = ring(i, j), Q = hole(k, j); return [P[0], mix(P[1], Q[1], t), mix(P[2], Q[2], t)]; }; lid(b, n, s, [at(0), at(.13), at(.2), at(.86), at(1)], (_p, t, c) => { c.copy(t < 2 ? S : F); if (t === 4) c.lerp(O, .6); return WHITE; }); };
+    if (u) flat(a, u, -1); if (u < 7) flat(e, u + 1, 1); return unit(PIECE[u], tidy(b.geo()), [p[0] * .86, p[1] * .86, p[2], p[3], p[4], p[5]]);
+  }), cuts = [-.16, 0, .16]; return { cuts, units, size: cuts.map(x => ({ top: B + B * Math.sqrt(1 - (x / A) ** 2), half: B * Math.sqrt(1 - (x / A) ** 2) })) };
+}
+/** Morango deitado, folhas para trás; as folhas saem quando é servido. */
+const berryLook = (y: number, a: number) => face(y / .45, -(a - .06) / .45);
+const berrySlab = (xs: number[], lo: boolean, hi: boolean) => slab(xs, lo, hi, { prof: BERRY, peak: BPEAK, face: berryLook, look: (_j, x, y, a) => skin((a + .33) / .8, Math.atan2(Math.abs(y), x) / PI) });
+function leaf(b: Buf, a: number, L: number, w: number) {
+  const c = Math.cos(a), s = Math.sin(a), G = col('#86bf56'), D = col('#5b9a40'), at = (r: number, t: number, z: number): V3 => [c * r - s * t, s * r + c * t, z], mid = [[.0, -.4], [.4, -.445], [.75, -.4], [1, -.31]], W = [.35, 1, .7, 0];
+  for (const f of [-1, 1]) { const k = b.P.length / 3; mid.forEach(([r, z], i) => { for (const t of [-1, 0, 1]) b.v(at(r * L, t * w * W[i], z + (t ? .025 : 0) + f * .006), [c * .3 * f, s * .3 * f, f], WHITE, t ? G : D); if (i) for (const o of [0, 1]) { const p = k + (i - 1) * 3 + o, q = p + 3; if (f > 0) b.I.push(p, q, p + 1, p + 1, q, q + 1); else b.I.push(p, p + 1, q, p + 1, q + 1, q); } }); }
+}
+function berryPlan(): Plan {
+  const E = [.19, .255, .31, .355, .38, .3919], lie = new THREE.Matrix4().makeTranslation(0, .39, -.04).multiply(new THREE.Matrix4().makeRotationX(.24)), neg = (l: number[]) => l.map(v => -v).reverse();
+  const parts: [number, number[], Pose][] = [[0, neg(E), [-.42, -.36, 1, [-.3, 1, .3], -PI / 2 + .3, 0]], [1, neg([.1, .15, .19]), [-.36, .2, 1, [-.3, 1, .3], -PI / 2 + .35, .02]], [1, neg([0, .05, .1]), [.02, -.02, 1, [-.05, 1, .3], -PI / 2, .1]], [2, [0, .05, .1], [.38, .2, -1, [.3, 1, .3], PI / 2 - .35, .04]], [2, [.1, .15, .19], [.06, -.42, -1, [0, 1, .15], PI / 2 - .5, 0]], [3, E, [.46, -.34, -1, [.3, 1, .3], PI / 2, .02]]];
+  const units = parts.map(([p, xs, pose], i) => unit(p, berrySlab(xs, i > 0, i < 5).applyMatrix4(lie), pose)), B4 = [0, 1, 2, 3].map(() => new Buf()), r = rng(5);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2, L = .36 + r() * .06, x = Math.cos(a) * L * .55; leaf(B4[x < -.19 ? 0 : x < 0 ? 1 : x < .19 ? 2 : 3], a, L, .085); }
+  const st = tube([[.03, 0, -.38], [.035, .01, -.47], [.06, .04, -.55]], .032, 4, 7), sb = B4[2], k = sb.P.length / 3, sp = st.attributes.position, sn = st.attributes.normal, sc = col('#7da350'); for (let i = 0; i < sp.count; i++) sb.v([sp.getX(i), sp.getY(i), sp.getZ(i)], [sn.getX(i), sn.getY(i), sn.getZ(i)], WHITE, sc); for (const i of st.index!.array) sb.I.push(i + k);
+  B4.forEach((b, p) => { if (b.I.length) units.push({ ...unit(p, tidy(b.geo()).applyMatrix4(lie), [0, 0, 1, [1, 0, 0], 0, 0]), gone: true }); });
+  const cuts = [-.19, 0, .19], v = new THREE.Vector3(); return { cuts, units, size: cuts.map(x => { let top = 0, half = 0; for (const [y, a] of section(x, BERRY, BPEAK)) { v.set(0, y, a).applyMatrix4(lie); top = Math.max(top, v.y); half = Math.max(half, Math.abs(v.z)); } return { top, half }; }) };
+}
+/** Banana com casca; a casca some quando ela é servida, e ficam as rodelas. */
+function bananaPlan(): Plan {
+  const n = 25, R = .225, T = .028, cz = (x: number) => .1 - .5 * x * x, key = (x: number, l: [number, number][]) => { for (let i = 1; i < l.length; i++) if (x <= l[i][0]) return mix(l[i - 1][1], l[i][1], smooth((x - l[i - 1][0]) / (l[i][0] - l[i - 1][0]))); return l[l.length - 1][1]; };
+  const rad = (x: number) => key(x, [[-.72, .001], [-.71, .034], [-.67, .05], [-.42, R * .97], [0, R], [.42, R * .97], [.67, .062], [.8, .05], [.815, .058], [.82, .001]]);
+  const px = [-.72, -.71, -.67, -.6, -.52, -.44, -.36, -.18, 0, .18, .36, .44, .52, .6, .67, .74, .8, .815, .82], cutP = [0, 6, 8, 10, 18], fx = [-.6, -.59, -.565, -.53, -.36, -.18, 0, .18, .36, .53, .565, .59, .6], cutF = [0, 3, 4, 5, 6, 7, 8, 9, 12];
+  const at = (x: number, a: number, r: number): V3 => [x, R + Math.sin(a) * r, cz(x) + Math.cos(a) * r], ring: Ring = (i, j) => { const a = j / n * TAU, x = px[i]; return at(x, a, rad(x) * (1 + .055 * Math.cos(a * 5 - PI / 2 * 5))); };
+  const inner: Ring = (i, j) => { const x = fx[i], e = clamp((Math.abs(x) - .5) / .1, 0, 1); return at(x, j / n * TAU, Math.max(.001, (rad(x) - T) * Math.sqrt(1 - e * e))); };
+  const Y = col('#f4c62e'), Y2 = col('#e3a91c'), G = col('#a9b23a'), K = col('#5a3a1e'), W = col('#f6e6b8'), P = col('#fff0bd');
+  const peel = loft(px.length, n, ring, (p, i, j, c) => { const x = p[0]; c.copy(Y).lerp(Y2, clamp(noise3(x * 5 + 5, p[1] * 9, p[2] * 9) * .7 + (Math.cos(j / n * TAU * 5 - PI / 2 * 5) > .7 ? .3 : 0), 0, 1)).lerp(G, smoothstep(.52, .7, x) * .6); if (i < 3 || i > 15) c.lerp(K, .85); return WHITE; }), flesh = loft(fx.length, n, inner, (_p, _i, _j, c) => { c.copy(W); return WHITE; });
+  const units: Unit[] = HEAP.map((p, u) => {
+    const [a, e] = [cutF[u], cutF[u + 1]], b = new Buf(); flesh(b, a, e); const flat = (i: number, s: number) => { const x = fx[i], q = rad(x) - T; lid(b, n, s, [j => inner(i, j), () => at(x, 0, 0)], p => face((p[2] - cz(x)) / q, (p[1] - R) / q)); };
+    if (u) flat(a, -1); if (u < 7) flat(e, 1); return unit(PIECE[u], tidy(b.geo()), [p[0] * .88, p[1] * .88, p[2], p[3], p[4], p[5]]);
+  });
+  for (let p = 0; p < 4; p++) {
+    const b = new Buf(), a = cutP[p], e = cutP[p + 1]; peel(b, a, e); const flat = (i: number, s: number) => lid(b, n, s, [j => ring(i, j), j => at(px[i], j / n * TAU, rad(px[i]) - T)], (_p, _i, c) => { c.copy(P); return WHITE; });
+    if (p) flat(a, -1); if (p < 3) flat(e, 1); units.push({ ...unit(p, tidy(b.geo()), [0, 0, 1, [1, 0, 0], 0, 0]), gone: true });
+  }
+  const cuts = [-.36, 0, .36]; return { cuts, units, size: cuts.map(x => ({ top: R + rad(x), half: rad(x) + Math.abs(cz(x)) })) };
+}
+/** três rodelinhas de azeitona encostadas, furo vazado */
+function oliveRings() {
+  const l: Geo[] = [], S = col(OLV.skin), D = col(OLV.dark), F = col(OLV.flesh), O = col(OLV.hole);
+  [[-.115, -.09, .14, .0, .08], [.13, -.06, .15, .03, -.12], [-.01, .14, .145, .012, .05]].forEach(([x, z, R, y, t], i) => {
+    const h = R * .4, p: [number, number][] = [[h, -.02], [R * .93, -.02], [R, 0], [R, .035], [R * .95, .055], [R * .86, .06], [R * .8, .06], [h * 1.12, .058], [h, .045], [h, -.02]], b = new Buf(), n = 18, c = new THREE.Color();
+    for (let j = 0; j <= n; j++) p.forEach(([r, q], k) => { const a = j / n * TAU, w = 1 + (noise3(Math.cos(a) + 5, Math.sin(a) + 5, i * 3) - .5) * .08; c.copy(k < 6 ? S : F); if (k < 2) c.copy(D); if (k > 7) c.copy(O); b.v([Math.cos(a) * r * w, q, Math.sin(a) * r], [0, 1, 0], WHITE, c); });
+    for (let j = 0; j < n; j++) for (let k = 0; k < p.length - 1; k++) { const o = j * p.length + k, q = o + p.length; b.I.push(o, o + 1, q, o + 1, q + 1, q); } const g = tidy(b.geo()); weldNormals(g); l.push(g.rotateZ(t).translate(x, y, z));
+  }); return mergeGeometries(l)!;
+}
+/** a rodela usa só a metade esquerda da textura */
+const leftHalf = (g: Geo) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .01 + u.getX(i) * .48, .01 + u.getY(i) * .98); return g; };
+
+const LOOK: Record<TopId, { map?: () => THREE.Texture; rough: number }> = { pepperoni: { map: pepTex, rough: .46 }, mushroom: { map: musTex, rough: .62 }, tomato: { map: tomTex, rough: .34 }, ham: { map: hamTex, rough: .5 }, olive: { rough: .36 }, berry: { map: berryTex, rough: .36 }, banana: { map: banTex, rough: .5 } };
+const topM = (id: TopId) => memo('pizza:rec:' + id, () => new THREE.MeshStandardMaterial({ map: LOOK[id].map?.() ?? null, vertexColors: true, roughness: LOOK[id].rough }));
+const PLANS: Record<Exclude<TopId, 'tomato'>, () => Plan> = { pepperoni: pepPlan, mushroom: mushPlan, ham: hamPlan, olive: olivePlan, berry: berryPlan, banana: bananaPlan };
+export function makeCutTopping(id: Exclude<TopId, 'tomato'>): Food {
+  return assemble(id, memo('pizza:plano:' + id, PLANS[id]), topM(id));
 }
 
 // ---- recheio em cima da pizza ----
 /** rodela com uv planar: perfil [raio, altura] do centro de cima até a borda de baixo */
-function round(prof: [number, number][], R: number, n: number, dark: string) {
+function round(prof: [number, number][], R: number, n: number, dark: string, f = (v: number) => v) {
   const b = new Buf(), D = col(dark), W = col('#fff'), c = new THREE.Color();
-  for (let j = 0; j <= n; j++) prof.forEach(([r, y], i) => { const a = j / n * TAU, w = 1 + (noise3(Math.cos(a) + 5, Math.sin(a) + 5, R * 9) - .5) * .1; c.copy(W); if (i > prof.length - 4) c.lerp(D, .8); b.v([Math.cos(a) * r * R * w, y + (r > .7 ? Math.cos(a * 2 + 1) * .012 : 0), Math.sin(a) * r * R * w], [0, 1, 0], [.5 + Math.cos(a) * r * .49, .5 + Math.sin(a) * r * .49], c); });
+  for (let j = 0; j <= n; j++) prof.forEach(([r, y], i) => { const a = j / n * TAU, w = 1 + (noise3(Math.cos(a) + 5, Math.sin(a) + 5, R * 9) - .5) * .1; c.copy(W); if (i > prof.length - 4) c.lerp(D, .8); b.v([f(Math.cos(a)) * r * R * w, y + (r > .7 ? Math.cos(a * 2 + 1) * .012 : 0), f(Math.sin(a)) * r * R * w], [0, 1, 0], [.5 + f(Math.cos(a)) * r * .49, .5 + f(Math.sin(a)) * r * .49], c); });
   const M = prof.length; for (let j = 0; j < n; j++) for (let i = 0; i < M - 1; i++) { const p = j * M + i, q = p + M; if (i) b.I.push(p, q, p + 1); if (i < M - 2) b.I.push(p + 1, q, q + 1); } const g = b.geo(); weldNormals(g); return g;
 }
-const TOPG: Record<ToppingId, () => Geo> = {
+const TOPG: Record<TopId, () => Geo> = {
   pepperoni: () => share('pep', () => round([[0, .045], [.6, .045], [.86, .066], [1, .088], [1.01, .05], [.97, -.02], [0, -.02]], .245, 18, '#9a5a4c')),
   tomato: () => share('tom', () => round([[0, .05], [.7, .055], [.92, .062], [1, .045], [.99, -.02], [0, -.02]], .315, 20, '#e8b0a0')),
   mushroom: () => share('mus', () => mushSlab([-.02, .055], true, true).translate(0, 0, -.055).rotateZ(PI / 2).rotateY(PI / 2).scale(.64, 1, .64)),
+  // fatia quadrada de presunto, com duas pontas levantadas
+  ham: () => share('pres', () => { const g = leftHalf(round([[0, .05], [.5, .05], [.85, .054], [1, .046], [1, .0], [.98, -.02], [0, -.02]], .245, 28, '#d8b8a8', sq)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getX(i) + p.getZ(i); p.setY(i, p.getY(i) + k * k * .22); } weldNormals(g); return g; }),
+  olive: () => share('azei', oliveRings),
+  berry: () => share('mora', () => berrySlab([-.03, .05], true, true).translate(0, 0, -.05).rotateZ(PI / 2).rotateY(PI / 2).scale(.66, 1, .66)),
+  banana: () => share('bana', () => leftHalf(round([[0, .07], [.55, .072], [.9, .068], [1, .045], [1.01, .01], [.97, -.02], [0, -.02]], .255, 20, '#ecd49a'))),
 };
 /** onde cai cada pedaço: [fatia, ângulo dentro da fatia, raio] */
 const SPOTS: [number, number, number][] = []; for (let s = 0; s < SLICES; s++) { const k = s % 2 ? 1 : -1; SPOTS.push([s, .5 - .235 * k, .985], [s, .5 + .02 * k, .47], [s, .5 + .25 * k, .93]); }
 const LONE = new Set([4, 9, 14, 17]); // recheio sozinho: deixa uns vãos para o queijo aparecer
-const spotsOf = (tops: ToppingId[], id: ToppingId) => { const n = tops.length, i = tops.indexOf(id), l: number[] = []; SPOTS.forEach((_, k) => { if (n === 1 ? !LONE.has(k) : n === 2 ? (k + (k / 6 | 0)) % 2 === i : (k + (k / 3 | 0)) % 3 === i) l.push(k); }); return l; };
+const spotsOf = (tops: TopId[], id: TopId) => { const n = tops.length, i = tops.indexOf(id), l: number[] = []; SPOTS.forEach((_, k) => { if (n === 1 ? !LONE.has(k) : n === 2 ? (k + (k / 6 | 0)) % 2 === i : (k + (k / 3 | 0)) % 3 === i) l.push(k); }); return l; };
 
 const NS = 160, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), EU = new THREE.Euler();
 /** fio de queijo curvo, 4 lados */
@@ -310,7 +460,7 @@ export interface PizzaObj {
   paint(x: number, z: number): number;
   fillSauce(k: number): void;
   setCheese(k: number): void;
-  setTopping(id: ToppingId, k: number): void;
+  setTopping(id: TopId, k: number): void;
   setDone(v: number): void;
   setEaten(k: number): void;
   complete(v: number): void;
@@ -318,17 +468,18 @@ export interface PizzaObj {
 const MN = 64, CELL = PIZZA_R * 2 / MN, BRUSH = .54, SAUCE_R = 1.2;
 const cell = (v: number) => clamp(Math.floor((v + PIZZA_R) / CELL), 0, MN - 1);
 const inside = () => memo('pizza:dentro', () => { let n = 0; for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) if (Math.hypot((i + .5) * CELL - PIZZA_R, (j + .5) * CELL - PIZZA_R) < SAUCE_R) n++; return n; });
-export function makePizza(tops: ToppingId[]): PizzaObj {
+export function makePizza(tops: TopId[], sweet = false): PizzaObj {
   const mask = new Uint8Array(MN * MN), tex = new THREE.DataTexture(mask, MN, MN, THREE.RedFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  const { m, u } = layered(tex), g = share('pizza', () => polar(open_, true)), base = mesh(g, m), all = g.index!.count, obj = group(contact(1.48), base); let left = SLICES;
+  const { m, u } = layered(tex, sweet), g = share('pizza', () => polar(open_, true)), base = mesh(g, m), all = g.index!.count, obj = group(contact(1.48), base); let left = SLICES;
   // a malha é dividida entre todas as pizzas: cada uma escolhe suas fatias na hora de desenhar
   base.onBeforeRender = base.onBeforeShadow = () => { g.setDrawRange(0, all / SLICES * left); };
   // fios de queijo
   const seeds = strandSeeds(), sm = memo('pizza:fioM', () => new THREE.MeshStandardMaterial({ color: '#ffcb6b', roughness: .58 })), fios = new THREE.InstancedMesh(strandG(), sm, NS); fios.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fios.receiveShadow = true; fios.castShadow = false; fios.userData.noShadow = true; fios.frustumCulled = false; fios.visible = false; obj.add(fios);
+  const low = sweet ? .025 : 0; // sem queijo, a fruta assenta no creme
   const rec = tops.map(id => {
     const at = spotsOf(tops, id), o = new THREE.InstancedMesh(TOPG[id](), topM(id).clone(), at.length); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; obj.add(o);
     const s = tops.length > 2 ? .93 : tops.length < 2 && id === 'mushroom' ? 1.16 : 1, r = rng(id.length * 7 + 3), P = new Float32Array(at.flatMap((k, i) => { const [f, a, d] = SPOTS[k], q = (f + a) / SLICES * TAU + (r() - .5) * .06, R = d + (r() - .5) * .05; return [Math.cos(q) * R, Math.sin(q) * R, id === 'mushroom' ? -q - PI / 2 + (r() - .5) * 1.6 : r() * TAU, (r() - .5) * .12, s * (.95 + r() * .12), (i * .618) % 1]; }));
-    return { id, o, P, fat: at.map(k => SPOTS[k][0]), k: 0 };
+    o.position.y = -low; return { id, o, P, fat: at.map(k => SPOTS[k][0]), k: 0 };
   });
   let cov = 0, lx = 9, lz = 9, cheese = 0, done = 0;
   const show = () => { // o que aparece com as fatias que sobraram
@@ -350,6 +501,7 @@ export function makePizza(tops: ToppingId[]): PizzaObj {
     },
     fillSauce(k) { u.uFill.value = clamp(k, 0, 1); },
     setCheese(k) {
+      if (sweet) return;
       k = clamp(k, 0, 1); if (k === cheese) return; cheese = k; const d = seeds.d;
       for (let i = 0; i < NS; i++) { const o = i * 6, t = clamp((k - d[o + 5] * .55) / .45, 0, 1); EU.set((1 - t) * 5 * (d[o + 5] - .5), d[o + 2] + (1 - t) * 3, d[o + 3] * .6); M4.compose(V.set(d[o] * (1 - .25 * (1 - t)), d[o + 4] + fall(t), d[o + 1] * (1 - .25 * (1 - t))), Q.setFromEuler(EU), SC.setScalar(t > 0 ? 1 : 0)); fios.setMatrixAt(i, M4); }
       fios.instanceMatrix.needsUpdate = true; melt(); show();
@@ -362,7 +514,7 @@ export function makePizza(tops: ToppingId[]): PizzaObj {
     },
     setDone(v) {
       v = clamp(v, 0, 2); if (v === done) return; done = v; u.uDone.value = v; melt(); show(); const a = Math.min(v, 1), b = smooth(clamp(v - 1, 0, 1));
-      for (const t of rec) { const c = (t.o.material as THREE.MeshStandardMaterial).color, q = BAKED[t.id]; c.setRGB(mix(mix(1, q[0], a), .06, b), mix(mix(1, q[1], a), .045, b), mix(mix(1, q[2], a), .04, b)); t.o.position.y = -.03 * a; }
+      for (const t of rec) { const c = (t.o.material as THREE.MeshStandardMaterial).color, q = BAKED[t.id]; c.setRGB(mix(mix(1, q[0], a), .06, b), mix(mix(1, q[1], a), .045, b), mix(mix(1, q[2], a), .04, b)); t.o.position.y = -.03 * a - low; }
     },
     setEaten(k) { const n = SLICES - Math.floor(clamp(k, 0, 1) * SLICES + 1e-4); u.uCut.value = k > 0 ? 1 : 0; if (n === left) return; left = n; obj.children[0].visible = n > 3; show(); },
     complete(v) { self.fillSauce(1); self.setCheese(1); for (const id of tops) self.setTopping(id, 1); self.setDone(v); },
@@ -370,7 +522,7 @@ export function makePizza(tops: ToppingId[]): PizzaObj {
   obj.userData.free = () => tex.dispose(); // chamado por dispose()
   return self;
 }
-const BAKED: Record<ToppingId, V3> = { pepperoni: [.86, .72, .66], mushroom: [.74, .48, .26], tomato: [.95, .82, .7] };
+const BAKED: Record<TopId, V3> = { ham: [.95, .8, .74], olive: [.8, .74, .55], berry: [.86, .64, .6], banana: [.95, .74, .42], pepperoni: [.86, .72, .66], mushroom: [.74, .48, .26], tomato: [.95, .82, .7] };
 
 // ---- utensílios ----
 export interface PinObj { obj: THREE.Group; roll(d: number): void }
@@ -384,6 +536,7 @@ export function makeRollingPin(): PinObj {
   }), spin = group(body), obj = group(spin); return { obj, roll(d) { spin.rotation.x = d / R; } };
 }
 const sauceM = () => memo('pizza:molhoM', () => new THREE.MeshStandardMaterial({ map: sauceTex(), roughness: .34, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.5, .5) }));
+const chocoM = () => memo('pizza:chocoM', () => new THREE.MeshStandardMaterial({ map: chocoTex(), roughness: .3, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.5, .5) }));
 /** superfície de molho com a marca da colher em espiral */
 function pool(R: number, y: number, amp: number) {
   const g = new THREE.CircleGeometry(1, 1), P: number[] = [], U: number[] = [], I: number[] = [], n = 36, m = 12;
@@ -391,17 +544,19 @@ function pool(R: number, y: number, amp: number) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); tidy(g); weldNormals(g); return g;
 }
 export const makeSauceBowl = (): THREE.Group => cached('pizza:tigelaMolho', () => group(makeBowl(.7, .42, '#dcd0bc'), mesh(pool(.625, .3, .07), sauceM())));
+/** Creme de chocolate da pizza doce. */
+export const makeChocoBowl = (): THREE.Group => cached('pizza:tigelaChoco', () => group(makeBowl(.7, .42, '#e0d5c2'), mesh(pool(.625, .3, .07), chocoM())));
 export const makeCheeseBowl = (): THREE.Group => cached('pizza:tigelaQueijo', () => {
   const r = rng(6), l: Geo[] = [], dark = col('#eeb04e'), lite = col('#ffdb8c'), c = new THREE.Color(), H = (d: number) => .32 + .24 * (1 - (d / .62) ** 2);
   const mound = lathe([[0, .5], [.2, .48], [.4, .4], [.55, .32], [.62, .27]], 20); paint(mound, (_x, _y, _z, _n, o) => o.set('#c9964a')); mound.deleteAttribute('uv'); const mi = mound.index!; for (let i = 0; i < mi.count; i += 3) { const a = mi.getX(i + 1); mi.setX(i + 1, mi.getX(i + 2)); mi.setX(i + 2, a); } mound.computeVertexNormals(); l.push(tidy(mound));
   for (let i = 0; i < 120; i++) { const a = i * 2.4, d = Math.sqrt((i + .5) / 120) * .58, g = strandG().clone(); g.userData = {}; c.copy(dark).lerp(lite, r()); const k = c.clone(); paint(g, (_x, _y, _z, _n, o) => o.copy(k)); g.rotateZ((r() - .5) * .9).rotateX((r() - .5) * .5).rotateY(r() * TAU).translate(Math.cos(a) * d, H(d) + r() * .05, Math.sin(a) * d); l.push(g); }
   return group(makeBowl(.7, .42, '#7f9f94'), mesh(mergeGeometries(l)!, memo('pizza:montinhoM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }))));
 });
-/** Concha cheia de molho; o cabo sobe para trás à direita. */
-export const makeLadle = (): THREE.Group => cached('pizza:concha', () => {
+/** Concha cheia de molho (ou de chocolate, com `sweet`); o cabo sobe para trás à direita. */
+export const makeLadle = (sweet = false): THREE.Group => cached('pizza:concha' + (sweet ? 'Doce' : ''), () => {
   const a = -.8, c = Math.cos(a), s = Math.sin(a), at = (r: number, y: number) => [c * r, y, s * r], steel = memo('pizza:conchaM', () => { const m = mat.steel('#c4c6c6', .4).clone(); m.side = THREE.DoubleSide; return m; });
   const cup = tidy(lathe([[0, 0], [.14, .012], [.25, .06], [.32, .15], [.345, .25], [.355, .262], [.335, .262], [.31, .16], [.24, .08], [0, .03]], 30)), arm = tube([at(.33, .24), at(.42, .36), at(.6, .56), at(.95, .86)], t => mix(.045, .034, t), 12, 8), grip = tube([at(.88, .8), at(1.1, .985), at(1.6, 1.4), at(1.72, 1.5)], t => .075 * Math.min(1, Math.sqrt(Math.min(t + .02, 1.001 - t) * 14)), 14, 10); weldNormals(arm); weldNormals(grip);
-  return group(mesh(mergeGeometries([cup, arm])!, steel), mesh(grip, mat.wood('mel')), mesh(pool(.31, .215, .05), sauceM()));
+  return group(mesh(mergeGeometries([cup, arm])!, steel), mesh(grip, mat.wood('mel')), mesh(pool(.31, .215, .05), sweet ? chocoM() : sauceM()));
 });
 
 // ---- forno ----

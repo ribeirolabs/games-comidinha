@@ -16,9 +16,9 @@ Na tela de início ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou
 1. Tocar no cliente (ou arrastar a chef até ele): a chef anda até a mesa e anota o pedido.
 2. O pedido aparece em desenhos.
 3. Tocar na cozinha: a chef vai até lá.
-4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão à carbonara: quebrar os três ovos na tigela (um arrasto só; quebram sozinhos em sequência), pôr queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza: cortar o recheio, abrir a massa com o rolo, espalhar o molho, pôr queijo e recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
+4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão à carbonara: quebrar os três ovos na tigela (um arrasto só; quebram sozinhos em sequência), pôr queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza (a doce leva creme de chocolate e fruta, sem queijo): cortar o recheio, abrir a massa com o rolo, espalhar o molho, pôr queijo e recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
 5. Entregar ao cliente e esperar a reação: certinho ou X.
-6. Às vezes, depois do prato certo, o mesmo cliente fica e pede sobremesa: sorvete, com o sabor e a cobertura do pedido. É uma etapa curta, sem fogo. Vale para os três modos.
+6. Às vezes, depois do prato certo, o mesmo cliente fica e pede sobremesa: sorvete, bolo ou milk-shake, com o sabor e o enfeite do pedido. A primeira é sempre sorvete, a mais curta. Vale para os três modos.
 
 ## Mecânicas decididas
 - **Ponto da comida:** existe a hora certa de tirar. Comida queimada ou crua piora a avaliação do cliente.
@@ -31,7 +31,7 @@ Na tela de início ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
 - **Receitas longas** (carbonara) só depois dos primeiros pedidos, e vêm sozinhas, sem acompanhamento.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.
-- **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe ou ovo) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. Os primeiros pedidos de cada modo têm só 2 coisas.
+- **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe, ovo ou bife) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. Os primeiros pedidos de cada modo têm só 2 coisas.
 
 ## Técnica
 - Three.js, TypeScript e Vite, rodando no navegador do tablet. `npm run dev` para jogar, `npm run build` gera um único `dist/index.html`.

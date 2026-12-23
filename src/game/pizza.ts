@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { back, onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { clamp, mix } from '../core/util';
-import { makeCheeseBowl, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl, OVEN_IN, PIZZA_R } from '../models/pizza';
+import { makeCheeseBowl, makeChocoBowl, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl, OVEN_IN, PIZZA_R } from '../models/pizza';
 import { makeBell, makeBoard, makeBowl, makePlate, makeRing, makeSmoke } from '../models/props';
-import type { Puff, ToppingId } from '../models/types';
+import type { FruitId, Puff, ToppingId } from '../models/types';
 import { loop, sfx, stopLoop } from './audio';
 import { CFG } from './config';
 import { served } from './food';
@@ -15,15 +15,16 @@ import { gauge, type Gauge } from './ui';
 const PZ = .1, tapped = (x: number, y: number) => Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14;
 
 /** Massa: abre com o rolo, espalha o molho com o dedo e vira as tigelas de queijo e recheio. */
-export async function pizzaStage(tops: ToppingId[]) {
-  const dough = makeDough(), pin = makeRollingPin(), pizza = makePizza(tops), sauce = makeSauceBowl(), ladle = makeLadle(), halo = makeRing(PIZZA_R + .15);
-  const bowls: { id: 'cheese' | ToppingId; o: THREE.Group; home: Vec3; full: THREE.Object3D | null; on: boolean }[] = []; 
+export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false) {
+  const dough = makeDough(), pin = makeRollingPin(), pizza = makePizza(tops, sweet), sauce = sweet ? makeChocoBowl() : makeSauceBowl(), ladle = makeLadle(sweet), halo = makeRing(PIZZA_R + .15);
+  const bowls: { id: 'cheese' | ToppingId | FruitId; o: THREE.Group; home: Vec3; full: THREE.Object3D | null; on: boolean }[] = []; 
   await nextStage({ w: 9.4, h: 5.8, z: -.15 }, g => {
     dough.obj.position.set(0, 0, PZ); dough.setOpen(0); pizza.obj.position.set(0, 0, PZ); pizza.obj.visible = false; halo.position.set(0, .02, PZ); halo.visible = false;
     pin.obj.position.set(0, .95, -1.5); sauce.position.set(-3.3, 0, .1); ladle.position.set(-3.3, .3, .1); g.add(dough.obj, pizza.obj, halo, pin.obj, sauce, ladle);
-    (['cheese', ...tops] as const).forEach((id, i) => {
-      const home: Vec3 = [3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][tops.length])[i]], o = new THREE.Group(); let full: THREE.Object3D | null = null;
-      if (id === 'cheese') o.add(makeCheeseBowl()); else { full = served(id).obj; full.position.y = .16; full.scale.setScalar(.8); o.add(makeBowl(.74, .4, ['#7f9f94', '#d6b069'][i - 1]), full); }
+    const list: ('cheese' | ToppingId | FruitId)[] = sweet ? tops : ['cheese', ...tops];
+    list.forEach((id, i) => {
+      const home: Vec3 = [3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][list.length - 1])[i]], o = new THREE.Group(); let full: THREE.Object3D | null = null;
+      if (id === 'cheese') o.add(makeCheeseBowl()); else { full = served(id).obj; full.position.y = .16; full.scale.setScalar(.8); o.add(makeBowl(.74, .4, ['#7f9f94', '#d6b069'][i % 2]), full); }
       o.position.set(...home); g.add(o); bowls.push({ id, o, home, full, on: false });
     });
   });
@@ -50,7 +51,7 @@ export async function pizzaStage(tops: ToppingId[]) {
     if (done > CFG.molho && S.mode === 'sauce') { S.mode = 'busy'; did('sauce'); sauced(); }
   };
   S.handlers.sauce = { down(x, y) { on = true; spread(x, y); }, move(x, y) { if (on && S.mode === 'sauce') spread(x, y); }, up(x, y) { on = false; if (S.mode !== 'sauce') return; lad[1] = .55; if (tapped(x, y)) teach('sauce'); else hintNow(); } };
-  S.mode = 'sauce'; say('Agora espalha o molho!'); hintNow(); S.hint = () => ({ k: 'sauce', a: project(at(-1.1, .15, -.3)), b: project(at(1.1, .15, .5)) });
+  S.mode = 'sauce'; say(sweet ? 'Agora espalha o chocolate!' : 'Agora espalha o molho!'); hintNow(); S.hint = () => ({ k: 'sauce', a: project(at(-1.1, .15, -.3)), b: project(at(1.1, .15, .5)) });
   await sauceEnd; S.hint = null; lad[0] = -3.3; lad[1] = .3; lad[2] = .1; await tween(.5, u => pizza.fillSauce(u)); sfx.plim(); stopLad();
 
   // ---- queijo primeiro, depois os recheios: a tigela vira e cai tudo de uma vez ----
@@ -67,18 +68,18 @@ export async function pizzaStage(tops: ToppingId[]) {
     move(x, y) { if (!held) return; const q = local(x, y, .8); held.o.position.set(q[0], .8, q[2]); halo.visible = true; },
     up(x, y) {
       halo.visible = false; if (!held) return; const b = held, q = local(x, y, .8), go = tapped(x, y) || Math.hypot(q[0], q[2] - PZ) < PIZZA_R + .6; held = null;
-      if (go && (b.id === 'cheese' || bowls[0].on)) return void pour(b);
+      if (go && (sweet || b.id === 'cheese' || bowls[0].on)) return void pour(b);
       if (go) { sfx.nope(); teach('drop'); say('Primeiro o queijo!'); const c = bowls[0].o; void tween(.5, u => { c.rotation.z = Math.sin(u * Math.PI * 5) * .12; }); } void fly(b.o, b.home, undefined, .3, .3);
     },
   };
-  S.mode = 'drop'; say('Agora o queijo!'); hintNow(); S.hint = hint; await dropEnd; sfx.plim(); await wait(.5); return pizza;
+  S.mode = 'drop'; say(sweet ? 'Agora a fruta!' : 'Agora o queijo!'); hintNow(); S.hint = hint; await dropEnd; sfx.plim(); await wait(.5); return pizza;
 }
 
-/** Forno: arrasta para dentro, espera o verde, arrasta para o prato e toca o sino. */
-export async function ovenStage(pizza: ReturnType<typeof makePizza>, tops: ToppingId[]): Promise<Cooked[]> {
+/** Forno: arrasta para dentro, espera o verde, arrasta para o prato e toca o sino. O bolo não tem sino: ainda falta enfeitar. */
+export async function ovenStage(pizza: { obj: THREE.Group; setDone(v: number): void }, id: 'pizza' | 'sweetpizza' | 'cake'): Promise<number> {
   const oven = makeOven(), board = makeBoard(), plate = makePlate(1.8), bell = makeBell(), OX = 2.05, HX = -2.75, IN: Vec3 = [OX + OVEN_IN[0], OVEN_IN[1], -.35 + OVEN_IN[2]], BELL = [2.3, 2.45], home: Vec3 = [HX, .22, PZ + .2];
   let stage!: THREE.Group, st: 'raw' | 'fly' | 'cook' | 'done' = 'raw', from: 'raw' | 'cook' | null = null, t = 0, g: Gauge | undefined, smoke: Puff | undefined, late = false, fin!: () => void; const end = new Promise<void>(r => fin = r);
-  const { raw, ok: ok0 } = CFG.ponto.pizza, ok = Math.max(CFG.okMin, ok0 - S.served * CFG.aperto), o = pizza.obj, p = { id: 'pizza' as const, st: 'raw', t: 0, raw, ok }; S.its = [p]; outOf.pizza = () => [at(...IN), at(HX, 1, PZ + .2)];
+  const { raw, ok: ok0 } = CFG.ponto[id] ?? CFG.ponto.pizza, ok = Math.max(CFG.okMin, ok0 - S.served * CFG.aperto), o = pizza.obj, p = { id, st: 'raw', t: 0, raw, ok }; S.its = [p]; outOf[id] = () => [at(...IN), at(HX, 1, PZ + .2)];
   await nextStage({ w: 10.6, h: 6.3, x: -.05, z: .1 }, s => {
     stage = s; oven.obj.position.set(OX, 0, -.35); oven.setFire(true); board.scale.set(.72, .8, 1.15); board.position.set(HX, 0, PZ + .2); plate.position.set(HX, 0, 18); bell.obj.position.set(BELL[0], 0, BELL[1]); bell.obj.scale.setScalar(.01); bell.obj.visible = false; o.position.set(...home); s.add(oven.obj, board, plate, bell.obj, o);
   });
@@ -91,7 +92,7 @@ export async function ovenStage(pizza: ReturnType<typeof makePizza>, tops: Toppi
   const inOven = async () => { st = 'fly'; from = null; did('bake'); await fly(o, IN, .8, .4, .3); sfx.plop(); loop('fry'); g ??= gauge(raw, ok, CFG.queima, at(IN[0], .1, 2.0), 30); st = 'cook'; };
   const out = async () => {
     st = 'fly'; from = null; did('take'); stopLoop('fry'); oven.setFire(false); g!.rm(); const v = val(); if (v > 1.35) say('Ih, queimou!'); else if (v < .9) say('Hum, ainda está cru!'); else { say('No ponto!'); sfx.coin(); }
-    await fly(o, [HX, .15, PZ + .2], 1, .35, .5); sfx.dish(); smoke?.obj.position.set(HX, .5, PZ + .2); st = 'done'; bell.obj.visible = true; sfx.pop(); await tween(.35, k => bell.obj.scale.setScalar(Math.max(.01, k)), back); S.mode = 'bell'; S.hint = () => ({ k: 'bell', a: project(at(BELL[0], .5, BELL[1])) }); hintNow(); say('Agora toca o sino!');
+    await fly(o, [HX, .15, PZ + .2], 1, .35, .5); sfx.dish(); smoke?.obj.position.set(HX, .5, PZ + .2); st = 'done'; if (id === 'cake') return void wait(.5).then(fin); bell.obj.visible = true; sfx.pop(); await tween(.35, k => bell.obj.scale.setScalar(Math.max(.01, k)), back); S.mode = 'bell'; S.hint = () => ({ k: 'bell', a: project(at(BELL[0], .5, BELL[1])) }); hintNow(); say('Agora toca o sino!');
   };
   S.handlers.oven = {
     down(x, y) { const q = local(x, y, .4); if (st === 'raw' && Math.hypot(q[0] - HX, q[2] - PZ) < 2.1) from = 'raw'; else if (st === 'cook' && t > 1 && (Math.hypot(q[0] - IN[0], q[2] - IN[2]) < 1.9 || g!.hit(x, y))) from = 'cook'; if (from) sfx.tap(); },
@@ -103,9 +104,8 @@ export async function ovenStage(pizza: ReturnType<typeof makePizza>, tops: Toppi
     },
   };
   S.handlers.bell = { down(x, y) { const q = local(x, y, .3); if (Math.hypot(q[0] - BELL[0], q[2] - BELL[1]) < 1.1) { S.mode = 'busy'; fin(); } } };
-  S.mode = 'oven'; say('Coloca a pizza no forno!'); hintNow();
+  S.mode = 'oven'; say(id === 'cake' ? 'Coloca o bolo no forno!' : 'Coloca a pizza no forno!'); hintNow();
   S.hint = () => st === 'raw' ? { k: 'bake', a: project(at(HX, .3, PZ + .2)), b: project(at(...IN)) } : st === 'cook' && t >= raw ? { k: 'take', a: project(at(...IN)), b: project(at(HX, .3, PZ + .2)) } : null;
   const swap = onTick(() => { if (st !== 'cook') return; swap(); void tween(.4, k => { board.position.x = mix(HX, -9, k); }).then(() => { board.visible = false; return tween(.4, k => { plate.position.z = mix(18, PZ + .2, k); }); }); }); // enquanto assa, a tábua sai e o prato chega
-  await end; did('bell'); S.hint = null; sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5); stop(); stopLoop('fry');
-  return [{ id: 'pizza', v: val() }, ...tops.map(id => ({ id, v: 1 }))];
+  await end; S.hint = null; if (id !== 'cake') { did('bell'); sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5); } stop(); stopLoop('fry'); return val();
 }

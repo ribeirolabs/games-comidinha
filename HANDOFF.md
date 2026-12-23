@@ -23,17 +23,19 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 6. **Arroz mais delicado: feito.** Grãos menores, que incham e se mexem menos.
 
 ### O que dá para cozinhar hoje
-- **Comida:** peixe, ovo frito, arroz, tomate, cenoura e brócolis.
+- **Comida:** peixe, ovo frito, bife, arroz, feijão, tomate, cenoura, brócolis e milho. Arroz e feijão nunca vêm juntos, porque o fogão só tem uma panela.
 - **Macarrão à carbonara** (dentro de comida): o primeiro vem no quarto pedido, depois aparece de vez em quando (`CFG.chanceMacarrao`). Para testar direto: `?admin-pedido=carbonara`.
-- **Pizza:** molho e queijo sempre; calabresa, cogumelo e tomate conforme o pedido.
+- **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido.
+- **Pizza doce** (dentro de pizza): creme de chocolate, morango e banana. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceDoce`). Para testar: `?admin-pedido=sweetpizza,berry`.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
 
 - **Sobremesa** (qualquer modo): taça de sorvete de morango, chocolate ou creme, com granulado, calda ou cereja. O mesmo cliente pede depois do prato: a primeira vez no segundo prato certo, depois às vezes (`CFG.sobremesaDepois`, `CFG.chanceSobremesa`). Para testar: `?admin-sobremesa=icecream,vanilla,cherry` (já no primeiro cliente; vazio = sorteada) ou `?admin-pedido=icecream,chocolate,sprinkles` (direto como pedido).
+- **Bolo e milk-shake** (sobremesas; a primeira sobremesa é sempre sorvete): bolo = massa na forma, forno, cobertura com a espátula, enfeite; milk-shake = sorvete e leite no liquidificador, botão, copo, enfeite (`src/game/treats.ts`, sobre a bancada genérica de `src/game/bench.ts`). Para testar: `?admin-pedido=cake,pinkfrost,cherry` e `?admin-pedido=shake,strawberry,sprinkles`.
 
 Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica (`CFG.risco`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
 
 ### Próximas receitas (ideias do Igor)
-- **Confeitaria**, com bolo: misturar a massa, assar, cobrir e enfeitar. Pode ser um quarto botão na tela de início.
+- **Confeitaria**: o bolo já existe como sobremesa; falta misturar a massa e ter mais receitas. Pode ser um quarto botão na tela de início.
 
 ### Escolhas para confirmar
 - Do quarto pedido em diante de cada modo, podem vir 3 coisas (`CFG.faceis`, `CFG.chanceTres`).
@@ -43,9 +45,12 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 ## Endereço do jogo
 https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
 
+## Lote pronto, esperando o ok do Igor
+Bife, feijão, milho, presunto, azeitona, pizza doce, bolo e milk-shake estão no branch e ainda não na `main`.
+
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor e creme.
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador e leite.
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.

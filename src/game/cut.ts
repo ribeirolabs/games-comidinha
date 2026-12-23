@@ -14,7 +14,7 @@ import { did, helping, hintNow, S, say, teach, type Hint } from './state';
 
 const FY = .26, FZ = .1, BX = -4.1;
 /** Escala de cada um na tábua, onde fica maior que na tigela. */
-const BIG: Record<CutId, number> = { tomato: 2.3, carrot: 2.5, broccoli: 2.2, pepperoni: 2.4, mushroom: 2.5 };
+const BIG: Record<CutId, number> = { tomato: 2.3, carrot: 2.5, broccoli: 2.2, pepperoni: 2.4, mushroom: 2.5, corn: 2.4, ham: 2.4, olive: 2.5, berry: 2.1, banana: 2.4 };
 const BOWL_Z = [-1.1, .45, 2], BOWL_C = ['#c98a6c', '#7f9f94', '#d6b069'];
 
 /**

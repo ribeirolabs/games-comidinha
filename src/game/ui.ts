@@ -5,12 +5,13 @@ import { clamp, smooth } from '../core/util';
 import { makeFood } from '../models/foods';
 import { makeBacon, makeCarbonara } from '../models/carbonara';
 import { makeBall, makeCup, makeSweet } from '../models/icecream';
+import { makeCakeDone, makeFrostBowl, makeShake } from '../models/sweets';
 import { makePizza } from '../models/pizza';
 import { makePlate } from '../models/props';
 import { makeBottle, makePart, makeSnack } from '../models/snack';
-import { COOK, NAME, type FoodId, type MealId } from '../models/types';
+import { COOK, FLAVORS, FROSTS, NAME, type FoodId, type MealId } from '../models/types';
 import { sfx } from './audio';
-import { makeCut, served, SLOT } from './food';
+import { makeCut, served, SLOT, whole } from './food';
 import { helping, S, type Menu } from './state';
 
 export const $ = (id: string) => document.getElementById(id)!;
@@ -18,7 +19,7 @@ export const $ = (id: string) => document.getElementById(id)!;
 // ---- miniaturas das comidas ----
 const thumbs: Record<string, string> = {};
 /** Inclinação de cada uma, para a foto ficar reconhecível: [pitch, giro x, giro y]. */
-const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], carbonara: [.55, 0, 0], bacon: [.7, 0, 0], icecream: [.4, 0, 0], strawberry: [.4, 0, 0], chocolate: [.4, 0, 0], vanilla: [.4, 0, 0], sprinkles: [.35, 0, 0], syrup: [.85, 0, 0], cherry: [.6, 0, 0], burger: [.3, 0, .2], hotdog: [.7, 0, .35], pepperoni: [.6, 0, .75], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
+const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], carbonara: [.55, 0, 0], bacon: [.7, 0, 0], icecream: [.4, 0, 0], strawberry: [.4, 0, 0], chocolate: [.4, 0, 0], vanilla: [.4, 0, 0], sprinkles: [.35, 0, 0], syrup: [.85, 0, 0], cherry: [.6, 0, 0], steak: [.7, .2, .2], beans: [.6, 0, 0], corn: [.7, 0, .5], ham: [.6, 0, .5], olive: [.6, 0, .5], sweetpizza: [.9, .1, .3], berry: [.85, 0, .25], banana: [.8, 0, .2], cake: [.45, 0, .3], shake: [.25, 0, 0], pinkfrost: [.75, 0, 0], chocofrost: [.75, 0, 0], whitefrost: [.75, 0, 0], burger: [.3, 0, .2], hotdog: [.7, 0, .35], pepperoni: [.6, 0, .75], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
 /** Foto do objeto inteiro, bem enquadrado. */
 function snap(o: THREE.Object3D, pitch: number, px: number) {
   const g = new THREE.Group(); g.add(o); g.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverseVisible(m => { if ((m as THREE.Mesh).isMesh && !m.userData.noShadow) b.expandByObject(m, true); });
@@ -27,7 +28,9 @@ function snap(o: THREE.Object3D, pitch: number, px: number) {
 function portrait(id: FoodId, v: number): THREE.Object3D {
   if (id === 'icecream') return makeCup(); if (id === 'strawberry' || id === 'chocolate' || id === 'vanilla') return makeBall(id); if (id === 'sprinkles' || id === 'syrup' || id === 'cherry') return makeSweet(id);
   if (id === 'bacon') return makeBacon(v).obj; if (id === 'carbonara') return makeCarbonara(v).obj;
-  if (id === 'pizza') { const p = makePizza([]); p.complete(v); return p.obj; }
+  if (id === 'cake') { const c = makeCakeDone(FROSTS[v - 3] ?? 'whitefrost', [], v < 3 ? v : 1); c.setEaten(.13); return c.obj; } if (id === 'shake') return makeShake(FLAVORS[v - 3] ?? 'vanilla', []).obj; if (id === 'pinkfrost' || id === 'chocofrost' || id === 'whitefrost') return makeFrostBowl(id);
+  if (id === 'ham' || id === 'olive' || id === 'berry' || id === 'banana') return whole(id);
+  if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza([], id === 'sweetpizza'); p.complete(v); return p.obj; }
   if (id === 'burger') return v === 1 ? makeSnack('burger', []) : makePart('patty', v).obj; if (id === 'hotdog') return v === 1 ? makeSnack('hotdog', []) : makePart('sausage', v).obj;
   if (id === 'pepperoni' || id === 'mushroom') { const f = makeCut(id); if (id === 'pepperoni') f.cut!.setGaps([.32, 0, 0]); return f.obj; /* igual ao que está na tigela */ } if (id === 'cheese' || id === 'lettuce') return makePart(id).obj; if (id === 'ketchup' || id === 'mustard') return makeBottle(id);
   return makeFood(id as MealId, v).obj;
@@ -35,9 +38,14 @@ function portrait(id: FoodId, v: number): THREE.Object3D {
 export function thumb(id: FoodId, v = 1) {
   return thumbs[id + v] ??= readyURL(`icone:${id}:${v}`) ?? (() => { const o = portrait(id, v), [p, x, y] = POSE[id]!; o.rotation.set(x, y, 0); return snap(o, p, 224); })();
 }
-const HOT: FoodId[] = [...COOK, 'carbonara', 'bacon', 'pizza', 'burger', 'hotdog'];
+const HOT: FoodId[] = [...COOK, 'carbonara', 'bacon', 'pizza', 'sweetpizza', 'cake', 'burger', 'hotdog'];
+/** O bolo e o milk-shake aparecem no pedido já na cor certa: estado 3 em diante = cada cobertura ou sabor. */
+const TINT: Partial<Record<FoodId, FoodId[]>> = { cake: FROSTS, shake: FLAVORS };
+const look = (id: FoodId, all: FoodId[]) => { const i = TINT[id]?.findIndex(t => all.includes(t)) ?? -1; return i < 0 ? 1 : 3 + i; };
+/** Os desenhos de um pedido. */
+export const imgs = (items: FoodId[]) => items.map(i => img(i, look(i, items)));
 /** Todos os ícones do jogo: [comida, estado]. */
-export const ICONS: [FoodId, number][] = [...(Object.keys(POSE) as FoodId[]).map(i => [i, 1] as [FoodId, number]), ...HOT.flatMap(i => [[i, 0], [i, 2]] as [FoodId, number][])];
+export const ICONS: [FoodId, number][] = [...(Object.keys(POSE) as FoodId[]).map(i => [i, 1] as [FoodId, number]), ...(Object.keys(TINT) as FoodId[]).flatMap(i => TINT[i]!.map((_, n) => [i, 3 + n] as [FoodId, number])), ...HOT.flatMap(i => [[i, 0], [i, 2]] as [FoodId, number][])];
 /** Desenhos grandes da tela inicial. */
 export const MENUS: Menu[] = ['meal', 'pizza', 'snack'];
 export function cover(m: Menu) {
@@ -50,7 +58,7 @@ export function cover(m: Menu) {
 }
 export function img(id: FoodId, v = 1) { const i = new Image(); i.src = thumb(id, v); i.alt = NAME[id]; return i; }
 export const mark = (s: string) => { const i = document.createElement('i'); i.textContent = s; return i; };
-export function ticket(items: FoodId[] | null) { $('tk').replaceChildren(...(items ?? []).map(i => img(i))); $('tk').hidden = !items; }
+export function ticket(items: FoodId[] | null) { $('tk').replaceChildren(...imgs(items ?? [])); $('tk').hidden = !items; }
 
 // ---- balões ----
 export interface Bubble { inn: HTMLElement; rm(): void }

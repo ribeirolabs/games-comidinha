@@ -81,7 +81,7 @@ const bits = (x: number, y: number, z: number, f: number, keep: number, r0: numb
     const px = a + h(2), py = b + h(3), pz = c + h(4), l = Math.hypot(px, py, pz) || 1, q = f / l; m = Math.min(m, Math.hypot(x * f - px * q, y * f - py * q, z * f - pz * q) / mix(r0, r1, h(5)));
   } return m;
 };
-const TONE: Record<FlavorId, [string, string, string]> = { strawberry: ['#cf6377', '#ec8b9b', '#f8b9c0'], chocolate: ['#4a281b', '#734530', '#966349'], vanilla: ['#d79a4c', '#f8d190', '#ffe8ba'] };
+export const TONE: Record<FlavorId, [string, string, string]> = { strawberry: ['#cf6377', '#ec8b9b', '#f8b9c0'], chocolate: ['#4a281b', '#734530', '#966349'], vanilla: ['#d79a4c', '#f8d190', '#ffe8ba'] };
 const creamMap = (id: FlavorId) => colorTex('sorv:' + id, TX, TX, (u, v) => {
   const [D, M, L] = TONE[id].map(hex), h = hAt(u, v);
   return onBall(u, v, (x, y, z, t) => {
@@ -125,9 +125,9 @@ export function makeBall(id: FlavorId): THREE.Group { return group(mesh(ballGeo(
 // ---- taça ----
 const WHITE = '#fbf4e8', TEAL = '#7f9f94', RAW = '#b98a63';
 /** louça com as cores nos vértices: branco, filete e barro num material só */
-const china = () => memo('sorv:louca', () => { const m = mat.ceramic('#ffffff', .4).clone(); m.vertexColors = true; return m; });
+export const china = () => memo('sorv:louca', () => { const m = mat.ceramic('#ffffff', .4).clone(); m.vertexColors = true; return m; });
 /** torneado com faixas de cor: [raio, altura, cor] */
-const glazed = (p: [number, number, string?][], seg: number, seed = 1, warp?: (v: THREE.Vector3) => void) => {
+export const glazed = (p: [number, number, string?][], seg: number, seed = 1, warp?: (v: THREE.Vector3) => void) => {
   const l: number[][] = [], c: THREE.Color[] = []; let k = WHITE;
   p.forEach(([r, y, n]) => { if (n && n !== k && l.length) { l.push([r, y]); c.push(col(k)); } if (n) k = n; l.push([r, y]); c.push(col(k)); });
   const g = lathe(l, seg), a = g.attributes.position, C = new Float32Array(a.count * 3), v = new THREE.Vector3();
@@ -150,9 +150,9 @@ const BRUSH = .3, RAIN = .36;
 const under = (x: number, z: number, n: number) => { let y = Math.hypot(x, z) < MOUTH ? .5 : .03; for (let i = 0; i < n; i++) { const bx = n < 2 ? 0 : i ? BX : -BX, bz = n < 2 ? 0 : i ? -.03 : .03, d = R * R - (x - bx) ** 2 - (z - bz) ** 2; if (d > 0) y = Math.max(y, (n < 2 ? .87 : BY) + Math.sqrt(d)); } return y; };
 
 // ---- granulado ----
-const CANDY = ['#e4506a', '#f3b52c', '#3f9fc4', '#6db04a', '#fff6e6', '#ef7f35', '#a06cc0'];
+export const CANDY = ['#e4506a', '#f3b52c', '#3f9fc4', '#6db04a', '#fff6e6', '#ef7f35', '#a06cc0'];
 const SPR_L = .062, SPR_R = .0225, PER = 52, LOOSE = 12, TOP = R * .45, NEVER = 1e6;
-const sprinkleGeo = () => { const g = tidy(lathe([[0, -SPR_L], [SPR_R * .92, -SPR_L + SPR_R * .5], [SPR_R * .92, SPR_L - SPR_R * .5], [0, SPR_L]], 5)); weldNormals(g); g.deleteAttribute('uv'); return g; };
+export const sprinkleGeo = () => { const g = tidy(lathe([[0, -SPR_L], [SPR_R * .92, -SPR_L + SPR_R * .5], [SPR_R * .92, SPR_L - SPR_R * .5], [0, SPR_L]], 5)); weldNormals(g); g.deleteAttribute('uv'); return g; };
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P3 = new THREE.Vector3(), N3 = new THREE.Vector3(), T3 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 /** deita um confeito na superfície: normal N3, posição P3, giro s */
 const lay = (s: number, lift: number) => { T3.set(Math.cos(s), 0, Math.sin(s)); T3.addScaledVector(N3, -T3.dot(N3)).addScaledVector(N3, lift).normalize(); return M4.compose(P3, Q.setFromUnitVectors(UP, T3), ONE); };
@@ -235,7 +235,7 @@ const cells = (n: number): Cells => memo('sorv:casas' + n, () => {
     c.kind[o] = q < 1.3 ? (q < CAP && !inside ? 3 : 1) : 2; if (q > .72) c.kind[o] |= 4; if ((c.kind[o] & 3) === 3) c.goal++; // 1 = o dedo alcança, 3 = conta, 2 = só escorrido, 4 = ladeira
   } return c;
 });
-const SAUCE = '#34150a';
+export const SAUCE = '#34150a';
 /** casca de calda sobre cada bola, um pouco acima do sorvete; aB = centro da bola e qual é */
 const syrupGeo = (n: number) => share('calda' + n, () => mergeGeometries(Array.from({ length: n }, (_, b) => {
   const c = ballAt(b, n), H = 36, g = grid(DOME - 1, H, (i, j) => { const t = theta(i), a = (j % H) / H * TAU, x = Math.sin(t) * Math.cos(a), y = Math.cos(t), z = Math.sin(t) * Math.sin(a), r = R * (1 + lump(x, y, z)) + .019; return { p: [x * r, y * r, z * r], uv: [.5 + Math.cos(a) * t / SYR / 2, .5 + Math.sin(a) * t / SYR / 2] }; });
@@ -259,7 +259,7 @@ function syrupMat(n: number, uE: U<THREE.Vector2>, uP: U<THREE.Vector2>, tM: THR
   };
   return m;
 }
-const streamMat = () => memo('sorv:fioM', () => new THREE.MeshPhysicalMaterial({ color: SAUCE, roughness: .2, clearcoat: .6, clearcoatRoughness: .12 }));
+export const streamMat = () => memo('sorv:fioM', () => new THREE.MeshPhysicalMaterial({ color: SAUCE, roughness: .2, clearcoat: .6, clearcoatRoughness: .12 }));
 const DRY = -.12, WET = 1.3;
 function syrupTop(n: number, uE: U<THREE.Vector2>, live: boolean): Top {
   const uP = { value: v2(WET) }, W = MK * n, px = live ? new Uint8Array(W * MK) : null, wet = new Float32Array(live ? W * MK : 0), tex = px ? new THREE.DataTexture(px, W, MK, THREE.RedFormat) : dry(); let painted = false, last = -9;
@@ -299,13 +299,13 @@ function syrupTop(n: number, uE: U<THREE.Vector2>, live: boolean): Top {
 
 // ---- cereja ----
 const CH = .175;
-const cherryMat = () => memo('sorv:cerejaM', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: .5, clearcoatRoughness: .15 }));
-/** cereja com covinha e cabinho, centro na origem */
-const cherryGeo = () => share('cereja', () => {
-  const b = grid(12, 22, (i, j) => { const t = i / 12 * PI, a = (j % 22) / 22 * TAU, s = Math.sin(t), dip = .3 * Math.exp(-((t / .34) ** 2)), crease = 1 - .05 * Math.exp(-(((a - 1.2) / .35) ** 2)) * s; return { p: [Math.cos(a) * s * CH * 1.04 * crease, (Math.cos(t) - dip) * CH * .97, Math.sin(a) * s * CH * crease], uv: [0, 0] }; });
+export const cherryMat = () => memo('sorv:cerejaM', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: .5, clearcoatRoughness: .15 }));
+/** cereja com covinha e cabinho, centro na origem; `n` e `m` = anéis e lados */
+export const cherryGeo = (n = 12, m = 22) => share('cereja' + (n === 12 ? '' : n), () => {
+  const b = grid(n, m, (i, j) => { const t = i / n * PI, a = (j % m) / m * TAU, s = Math.sin(t), dip = .3 * Math.exp(-((t / .34) ** 2)), crease = 1 - .05 * Math.exp(-(((a - 1.2) / .35) ** 2)) * s; return { p: [Math.cos(a) * s * CH * 1.04 * crease, (Math.cos(t) - dip) * CH * .97, Math.sin(a) * s * CH * crease], uv: [0, 0] }; });
   const A = col('#a80f22'), B = col('#d42a30'), D = col('#5e0914'), S = col('#6f8a3a'), E = col('#7a5a34');
   paint(b, (x, y, z, _n, o) => { o.copy(A).lerp(B, clamp(noise3(x * 9 + 9, y * 9 + 9, z * 9 + 9) * 1.3 - .3, 0, 1)); o.lerp(D, .8 * smoothstep(.055, .01, Math.hypot(x, z)) * (y > 0 ? 1 : 0)); });
-  const c = tube([[0, CH * .6, 0], [.008, .2, 0], [.045, .33, -.02], [.125, .43, -.05]], t => .0125 + .011 * smoothstep(.82, 1, t), 9, 6); paint(c, (_x, y, _z, _n, o) => { o.copy(S).lerp(E, smoothstep(.25, .43, y)); });
+  const c = tube([[0, CH * .6, 0], [.008, .2, 0], [.045, .33, -.02], [.125, .43, -.05]], t => .0125 + .011 * smoothstep(.82, 1, t), n === 12 ? 9 : 6, n === 12 ? 6 : 5); paint(c, (_x, y, _z, _n, o) => { o.copy(S).lerp(E, smoothstep(.25, .43, y)); });
   const tip = paint(ball(.0235, 6, 5).translate(.125, .43, -.05), (_x, _y, _z, _n, o) => { o.copy(E); }); return tidy(mergeGeometries([b, c, tip])!);
 });
 function cherryTop(n: number): Top {

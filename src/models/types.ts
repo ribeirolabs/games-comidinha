@@ -3,9 +3,11 @@ import type * as THREE from 'three';
 /** Contratos entre os modelos (visual) e o jogo (regras). Mudou aqui, avise os dois lados. */
 
 /** comidas do modo refeição, feitas por foods.ts */
-export type MealId = 'fish' | 'egg' | 'rice' | 'broccoli' | 'tomato' | 'carrot';
+export type MealId = 'fish' | 'egg' | 'rice' | 'broccoli' | 'tomato' | 'carrot' | 'steak' | 'beans' | 'corn';
 /** recheios da pizza, todos passam pela tábua (tomate é o mesmo da refeição) */
-export type ToppingId = 'pepperoni' | 'mushroom' | 'tomato';
+export type ToppingId = 'pepperoni' | 'mushroom' | 'tomato' | 'ham' | 'olive';
+/** pizza doce: creme de chocolate no lugar do molho e do queijo, com fruta fatiada na tábua */
+export type FruitId = 'berry' | 'banana';
 export type SnackId = 'burger' | 'hotdog';
 /** o que vai no lanche além da carne e do pão */
 export type ExtraId = 'cheese' | 'lettuce' | 'tomato' | 'ketchup' | 'mustard';
@@ -14,16 +16,20 @@ export type PastaId = 'carbonara' | 'pasta' | 'bacon';
 /** sobremesa: a taça, os sabores e as coberturas */
 export type FlavorId = 'strawberry' | 'chocolate' | 'vanilla';
 export type SweetId = 'sprinkles' | 'syrup' | 'cherry';
-export type DessertId = 'icecream' | FlavorId | SweetId;
-export type FoodId = DessertId | MealId | PastaId | 'pizza' | ToppingId | SnackId | ExtraId;
-export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot'];
-export const COOK: MealId[] = ['fish', 'egg', 'rice'];
-export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato'];
+/** bolo: a cobertura que ela espalha. O enfeite é um SweetId */
+export type FrostId = 'pinkfrost' | 'chocofrost' | 'whitefrost';
+export type DessertId = 'icecream' | 'cake' | 'shake' | FrostId | FlavorId | SweetId;
+export type FoodId = DessertId | MealId | PastaId | 'pizza' | 'sweetpizza' | ToppingId | FruitId | SnackId | ExtraId;
+export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot', 'corn'];
+export const COOK: MealId[] = ['fish', 'egg', 'steak', 'rice', 'beans'];
+export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato', 'ham', 'olive'];
+export const FRUITS: FruitId[] = ['berry', 'banana'];
+export const FROSTS: FrostId[] = ['pinkfrost', 'chocofrost', 'whitefrost'];
 export const FLAVORS: FlavorId[] = ['strawberry', 'chocolate', 'vanilla'];
 export const SWEETS: SweetId[] = ['sprinkles', 'syrup', 'cherry'];
 export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato'], hotdog: ['ketchup', 'mustard'] };
 /** nome com artigo */
-export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', icecream: 'o sorvete', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja' };
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', icecream: 'o sorvete', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca' };
 
 export interface Food {
   obj: THREE.Group;

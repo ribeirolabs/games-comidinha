@@ -37,6 +37,7 @@ export const sfx = {
   /** bisnaga */ squirt: () => { noise(.9, .16, 520, 2.2, 0, 900); note(150, .5, .07, 'sawtooth', 0, 105); },
   /** batedor e colher */ stir: () => { noise(.13, .14, 1500, 1.4, 0, 900); note(1900, .04, .03, 'triangle'); }, /** creme caindo */ cream: () => noise(1.1, .16, 480, 1.2, 0, 300),
   /** aperta a bisnaga enquanto o dedo anda */ squeeze: () => { noise(.24, .15, 560, 2.2, 0, 820); note(150, .2, .05, 'sawtooth', 0, 120); },
+  /** liquidificador ligado */ blend: () => { noise(2.1, .13, 900, 1.6, 0, 1500); note(170, 2.1, .07, 'sawtooth', 0, 230); }, /** leite caindo */ milk: () => noise(.9, .14, 620, 1.1, 0, 420),
   /** boleador raspando o sorvete */ scoop: () => noise(.32, .2, 900, .8, 0, 380),
   dish: () => { note(2100, .18, .14); note(3300, .12, .06); noise(.05, .15, 1800); },
   yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { note(f, .28, .25, 'triangle', i * .11); note(f * 2, .2, .08, 'sine', i * .11); }),
