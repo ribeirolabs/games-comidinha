@@ -1,5 +1,5 @@
 @import '@fontsource/baloo-2/latin-800.css';
-:root{color-scheme:light}
+:root{color-scheme:light;--b:clamp(46px,13vmin,58px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#f3dcb8;color:#4a3328;font:800 18px/1.2 "Baloo 2","Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -19,7 +19,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f3dcb8;color:#4a3328;
 #tk img{width:clamp(52px,11vmin,96px)}
 #rt{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center}
 /* marcador do dia: o sol anda um passo por cliente; por onde passou fica o coração; no fim, a lua */
-#day{--p:clamp(28px,5.4vmin,42px);position:relative;display:flex;align-items:center;height:58px;border-radius:99px;padding:0 10px;transition:background .8s .3s}
+#day{--p:clamp(28px,5.4vmin,42px);position:relative;display:flex;align-items:center;height:var(--b);border-radius:99px;padding:0 10px;transition:background .8s .3s}
 #day>span{width:var(--p);height:var(--p);flex:none;display:grid;place-items:center}#day svg{display:block;width:100%}
 .passo::before{content:"";width:22%;aspect-ratio:1;border-radius:50%;background:#e3cba6;grid-area:1/1}.passo:not(:empty)::before{opacity:0}
 #day .passo svg{grid-area:1/1;width:74%;animation:pop .4s .35s cubic-bezier(.3,1.7,.5,1) backwards}
@@ -31,7 +31,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f3dcb8;color:#4a3328;
 #day,#snd,#casa{background:#fffaf1;box-shadow:0 2px 3px #4a332826,0 8px 18px #4a332830}
 button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
 button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
-#snd,#casa{width:58px;height:58px;border-radius:50%;display:grid;place-items:center}
+#snd,#casa{width:var(--b);height:var(--b);border-radius:50%;display:grid;place-items:center}
 #off{display:none}#snd.mudo #on{display:none}#snd.mudo #off{display:inline}
 #hand{position:absolute;left:0;top:0;width:clamp(68px,14vmin,120px);transform-origin:31% 16%;filter:drop-shadow(0 6px 8px #4a332866);display:none}
 /* barra do ponto: sempre por cima da cena, na frente da panela */
@@ -56,8 +56,19 @@ button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 #cards img{display:block;width:100%;aspect-ratio:1;border-radius:20%;background:radial-gradient(circle at 50% 40%,#fdf2d8,#f6deb0);pointer-events:none}
 #iris{position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;border-radius:50%;background:#3fa892;transform:scale(0);transition:transform .45s ease-in}
 #iris.on{transform:scale(1)}
-#load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#f3dcb8;transition:opacity .5s}
-#load.fim{opacity:0}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;gap:24px;align-items:center;justify-content:center;text-align:center;background:#f3dcb8;transition:opacity .4s,visibility 0s}
+#load.fim{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+/* barrinha: enche conforme abre. Nas trocas de lugar, só a panelinha */
+#load i{width:clamp(120px,26vmin,220px);height:12px;border-radius:9px;background:#e3c79c;overflow:hidden}#load i::before{content:"";display:block;height:100%;border-radius:9px;background:#e58b34;transform-origin:0;transform:scaleX(var(--k,.06));transition:transform .4s}
+#load:not(.abrindo) i{display:none}#load small{font-size:14px;font-weight:400;max-width:80vw}
+#denovo{width:84px;height:84px;border-radius:50%;background:#2fa594;box-shadow:0 8px 18px #4a332850}#denovo svg{width:46px;animation:none!important;display:block;margin:auto}
 #load svg{width:clamp(120px,26vmin,220px);animation:panela .7s infinite alternate ease-in-out;will-change:transform}
 @keyframes panela{from{transform:translateY(5px) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
+/* celular em pé: o pedido desce para a segunda linha, senão ficaria atrás do sol */
+@media(max-aspect-ratio:19/20) and (max-width:600px){#tk{top:calc(max(16px,env(safe-area-inset-top,0px)) + var(--b) + 12px)}#cards{gap:3vw;padding-bottom:max(9vh,env(safe-area-inset-bottom,0px))}#cards button{width:29vw}}
+/* celular deitado: tela baixinha, a chef aparece por cima dos botões */
+@media(max-height:500px) and (orientation:landscape){#cards button{width:min(24vw,38vh)}#rt,#tk{top:max(10px,env(safe-area-inset-top,0px))}}
+/* celular em pé, enquanto abre: um celular virando, porque deitado tudo fica maior */
+#vira{display:none}@media(max-aspect-ratio:19/20) and (max-width:600px){#load.abrindo #vira{display:block;width:84px;margin-top:18px;animation:vira 2.6s infinite ease-in-out}}
+@keyframes vira{0%,25%{transform:none}55%,90%{transform:rotate(-90deg)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.pop,.gauge.now>div,.passo svg,.sol svg{animation:none!important}}

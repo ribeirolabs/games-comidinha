@@ -40,5 +40,5 @@ export const LOOK_CASA: Look = {
   id: 'casa', cabinet: '#5a9282', trim: '#f6eee0', fridge: '#b7d3c3', tile: ['#8bb8a9', '#afd1c2', '#74a799', '#e6dac6'], floor: ['#eee4d0', '#a0c0a9', '#bfb199'],
   stone: ['#dccab2', '#ceb99f', '#eaddc9', '#94785c'], jars: ['#d9cdb8', '#e6b04c', '#e58560', '#70a99d'],
 };
-/** Nome de textura de um restaurante: as da casinha carregam sempre; as dos outros, só quando ela entra lá (loadTextures(id)). */
+/** Nome de textura de um restaurante: as da casinha não têm prefixo; as dos outros, sim. Todas só são baixadas quando ela entra lá. */
 export const roomKey = (id: RoomId, name: string) => id === 'casa' ? name : `r-${id}-${name}`;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LITE } from './device';
 import { clamp, fbm, noise3, rng } from './util';
 
 /** Texturas geradas por código. Tudo repete sem emenda quando `tile` está ligado (é o padrão). */
@@ -11,22 +12,39 @@ export function memo<T>(key: string, make: () => T): T {
 // ---- texturas prontas ----
 // Gerar tudo na hora custava segundos no tablet. `npm run assar` salva cada textura em src/assets/prontos
 // e aqui elas só são abertas. Sem o arquivo (modelo novo, ainda não assado), a textura é gerada na hora.
-const files = import.meta.glob<string>('../assets/prontos/*.webp', { eager: true, query: '?inline', import: 'default' });
-const ready = new Map<string, HTMLImageElement>();
+// Cada imagem só é baixada quando um modelo a usa pela primeira vez; prewarm espera todas chegarem antes de mostrar.
+const files = import.meta.glob<string>('../assets/prontos/*.webp', { eager: true, query: '?url', import: 'default' });
+/** As grandes têm uma versão reduzida para o celular (feita pelo `npm run assar`). */
+const small = import.meta.glob<string>('../assets/prontos/leve/*.webp', { eager: true, query: '?url', import: 'default' });
 export const baking = new URLSearchParams(location.search).has('assar');
 /** Tudo que foi gerado nesta sessão, para a ferramenta de assar. */
 export const made = new Map<string, HTMLCanvasElement>();
 export const fileName = (key: string) => key.replace(/[^\w-]/g, '_');
 /** URL da imagem pronta, se existir. */
-export const readyURL = (key: string) => baking ? undefined : files[`../assets/prontos/${fileName(key)}.webp`];
-/** Sem `room`: tudo que o jogo sempre usa. Com `room`: as texturas daquele restaurante (chave com `r-<restaurante>-`). */
-export async function loadTextures(room?: string) {
-  if (baking) return; const mine = room ? new RegExp(`r-${room}-`) : /./;
-  await Promise.all(Object.entries(files).filter(([f]) => !f.includes('/icone_') && mine.test(f) && (!!room || !/r-(praia|fazenda|neve|arvore|trem|castelo|mar|espaco)-/.test(f)) && !ready.has(f.slice(f.lastIndexOf('/') + 1, -5))).map(async ([f, url]) => { const i = new Image(); i.src = url; await i.decode(); ready.set(f.slice(f.lastIndexOf('/') + 1, -5), i); }));
+export const readyURL = (key: string) => { if (baking) return; const f = fileName(key) + '.webp'; return (LITE ? small[`../assets/prontos/leve/${f}`] : undefined) ?? files[`../assets/prontos/${f}`]; };
+
+/** Abre uma imagem, tentando de novo se a rede falhar. Nunca trava: depois de quatro tentativas, devolve nada. */
+export async function openImage(url: string): Promise<HTMLImageElement | undefined> {
+  for (let n = 0; n < 4; n++) {
+    if (n) await new Promise(r => setTimeout(r, 400 * 2 ** n));
+    const i = new Image(), ok = await new Promise<boolean>(r => { const t = setTimeout(() => r(false), 15000), end = (v: boolean) => { clearTimeout(t); r(v); }; i.onload = () => end(true); i.onerror = () => end(false); i.src = url; });
+    if (ok) { await i.decode?.().catch(() => { /* já carregou: a placa de vídeo decodifica na hora */ }); return i; }
+  }
+  console.info('imagem não abriu:', url.slice(0, 80));
 }
+const LANES = 8, queue: (() => void)[] = []; let lanes = 0, asked = 0, came = 0, idle: (() => void)[] = [];
+/** Poucas de cada vez: abrir centenas juntas estoura a memória de alguns celulares. */
+function load(url: string, done: (i?: HTMLImageElement) => void) {
+  asked++; const go = async () => { lanes++; done(await openImage(url)); lanes--; came++; queue.shift()?.(); if (came === asked) { idle.forEach(f => f()); idle = []; } };
+  if (lanes < LANES) void go(); else queue.push(() => void go());
+}
+/** Todas as texturas pedidas até agora já chegaram. */
+export const texturesReady = () => came === asked ? Promise.resolve() : new Promise<void>(r => idle.push(r));
+/** Quantas já chegaram e quantas foram pedidas, para a barrinha do carregamento. */
+export const textureCount = () => [came, asked];
 function pre(key: string, srgb: boolean) {
-  const i = ready.get(fileName(key)); if (!i) { if (!baking) console.info('textura sem versão pronta:', key); return; }
-  const t = new THREE.Texture(i); t.needsUpdate = true; return finish(t, srgb);
+  const url = readyURL(key); if (!url) { if (!baking) console.info('textura sem versão pronta:', key); return; }
+  const t = finish(new THREE.Texture(), srgb); load(url, i => { if (!i) { i = canvas(4, 4) as unknown as HTMLImageElement; const g = (i as unknown as HTMLCanvasElement).getContext('2d')!; g.fillStyle = key[0] === 'n' ? '#8080ff' : '#cfc4b4'; g.fillRect(0, 0, 4, 4); } t.image = i; t.needsUpdate = true; }); return t; // cópias (rep) dividem a mesma imagem e recebem junto
 }
 
 type RGB = [number, number, number];
@@ -43,7 +61,7 @@ export function tileNoise(u: number, v: number, f: number, seed = 0, oct = 4) {
 function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const wrap = (c: HTMLCanvasElement, srgb: boolean, key: string) => { if (baking) made.set(key, c); return finish(new THREE.CanvasTexture(c), srgb); };
 function finish(t: THREE.Texture, srgb: boolean) {
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LITE ? 4 : 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

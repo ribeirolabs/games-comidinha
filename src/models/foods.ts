@@ -74,7 +74,11 @@ function tri(o: TriOpt): Tri {
         ${o.alpha ? 'diffuseColor.a = mix(mix(uA.x, uA.y, smoothstep(.55, 1., vMapUv.y)), 1., tA);' : ''}`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uG;');
     if (o.dull) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-        if (vMapUv.y > ${o.dull}) { material.clearcoat *= .12; material.roughness = max(material.roughness, .8); }`);
+        if (vMapUv.y > ${o.dull}) {
+#ifdef USE_CLEARCOAT
+          material.clearcoat *= .12;
+#endif
+          material.roughness = max(material.roughness, .8); }`);
   };
   const b = o.bump ?? [.5, .5, .5];
   const set = (v: number) => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { photo, project, T, VH, VW, wait } from '../core/engine';
-import { readyURL } from '../core/textures';
+import { openImage, readyURL } from '../core/textures';
 import { clamp, smooth } from '../core/util';
 import { makeFood } from '../models/foods';
 import { makeBacon, makeCarbonara } from '../models/carbonara';
@@ -79,7 +79,7 @@ export interface Gauge { set(t: number): void; hit(x: number, y: number): boolea
 type Ga = Gauge & { el: HTMLElement; at: readonly number[] }; const gauges = new Set<Ga>();
 /** Barra na frente da panela: rosa = cru, verde = tira agora, escuro = queimou. */
 export function gauge(raw: number, ok: number, burn: number, at: readonly number[], vw = 24): Gauge {
-  const el = document.createElement('div'); el.className = 'gauge pop'; el.style.width = `clamp(150px,${vw}vw,${vw * 14}px)`; const tot = raw + ok + burn;
+  const el = document.createElement('div'); el.className = 'gauge pop'; el.style.width = `clamp(min(150px,36vw),${vw}vw,${vw * 14}px)`; const tot = raw + ok + burn;
   el.innerHTML = `<div><span class="raw" style="flex:${raw}"></span><span class="ok" style="flex:${ok}"><svg viewBox="0 0 40 40"><path d="M8 21l8 9L32 11" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="burn" style="flex:${burn}"></span><b></b></div>`;
   $('gauges').append(el); const m = el.querySelector('b')!;
   const g: Ga = { el, at, set(t) { const k = clamp(t / tot, 0, 1); m.style.left = `${5 + k * 90}%`; el.classList.toggle('now', t >= raw && t < raw + ok); el.classList.toggle('late', t >= raw + ok); },
@@ -88,6 +88,11 @@ export function gauge(raw: number, ok: number, burn: number, at: readonly number
 }
 
 // ---- transição ----
+let pots = 0;
+/** Espera `f` com a tela coberta. Se demorar um pouquinho, aparece a panelinha mexendo. */
+export async function busyWith(f: () => Promise<unknown>) { const t = setTimeout(() => $('load').classList.remove('fim'), 250); pots++; try { await f(); } finally { clearTimeout(t); if (!--pots) $('load').classList.add('fim'); } }
+/** Desenhos do pedido já baixados, para nenhum aparecer vazio no balão. Espera no máximo 4 segundos. */
+export const iconsReady = (items: FoodId[]) => Promise.race([Promise.all(imgs(items).map(i => openImage(i.src))), wait(4)]);
 export const iris = (on: boolean) => { $('iris').classList.toggle('on', on); if (on) sfx.whoosh(); return wait(.5); };
 
 /** Reposiciona tudo o que segue o mundo. Roda depois de desenhar cada quadro. */

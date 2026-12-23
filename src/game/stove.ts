@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { tall } from './tall';
 import { onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { dispose, mix } from '../core/util';
 import { makeBacon, makePasta, makePotPasta, makeRawPasta, PASTA_IN_POT, RAW_IN_POT } from '../models/carbonara';
@@ -35,36 +36,38 @@ const skill = (id: Item['id']) => id === 'water' ? 'water' : inPot(id) ? 'rice' 
 /** Fogão de quatro bocas: frigideira na frente à esquerda, panelas à direita. Leva a comida para a panela, espera o verde e arrasta para o prato. O arroz e o feijão pedem água antes: a jarra enche todas as panelas numa vez só. */
 export async function stoveStage(ids: FoodId[]): Promise<Cooked[]> {
   let fin!: () => void, stage!: THREE.Group; const end = new Promise<void>(r => fin = r), its: Item[] = [], done: Cooked[] = [], puffs = new Set<Puff>();
-  const boil = ids.filter(inPot), rice = boil.length > 0, main = ids.find(i => !deep(i)), fry = ids.includes('fries') ? { oil: makeOil(), raw: makeFries(), in: basketOf() } : null, IN_X = -3.85, OUT_X = 4.6, stove = makeStove();
+  const boil = ids.filter(inPot), rice = boil.length > 0, main = ids.find(i => !deep(i)), fry = ids.includes('fries') ? { oil: makeOil(), raw: makeFries(), in: basketOf() } : null, stove = makeStove();
+  /** lugar do que entra (à esquerda) e do que sai (à direita); em pé, a primeira e a segunda fileira embaixo do fogão */
+  const row = (z: number, y: number): [number, number] => [X0 + (z - .5) * 1.28, y], inAt = (z: number) => tall() ? row(z, 4.1) : [-3.85, z] as [number, number], outAt = (z: number) => tall() ? row(z, 6.05) : [4.6, z] as [number, number];
   const bx = (n: number) => X0 + BURNER[n][0], bz = (n: number) => STOVE_Z + BURNER[n][1], spots = [1, 2].slice(0, boil.length); // panelas: frente direita e, se forem duas, fundo direita
   const jug = rice ? makeJug() : null, waters = spots.map(n => { const o = makePotWater(); o.setLevel(0); o.obj.visible = false; o.obj.position.set(bx(n), POT, bz(n)); return { n, ...o }; }); let wet = !rice, wiggle = 0;
-  const plateAt = (x: number, z: number) => { const p = makePlate(.95); p.position.set(x, 0, z); return p; };
+  const plateAt = ([x, z]: [number, number]) => { const p = makePlate(.95); p.position.set(x, 0, z); return p; };
   const outZ = (id: Item['id']) => { const i = ids.indexOf(id as FoodId), n = ids.length; return [[.3], [-.65, 1.25], [-1.2, .7, 2.6]][n - 1][Math.max(0, i)]; };
-  const add = (id: Item['id'], o: THREE.Object3D, home: Vec3, spot: number, set?: Item['set']) => { const c = CFG.ponto[id] ?? { raw: 0, ok: 0 }, z = outZ(id), i: Item = { id, o, home, spot, x: bx(spot), pz: bz(spot), z, st: 'raw', t: 0, raw: c.raw, ok: Math.max(ids.length > 2 ? CFG.okMinTres : fry ? CFG.okMinBatata : CFG.okMin, c.ok - S.served * CFG.aperto), s0: o.scale.x, set }; o.position.set(...home); stage.add(o); outOf[id] = () => [at(i.x, deep(id) ? 1 : .5, i.pz), at(OUT_X, 1, z)]; its.push(i); };
-  await nextStage({ w: 11.6, h: 7.3, x: .4, z: -.6 }, g => {
+  const add = (id: Item['id'], o: THREE.Object3D, home: Vec3, spot: number, set?: Item['set']) => { const c = CFG.ponto[id] ?? { raw: 0, ok: 0 }, z = outZ(id), i: Item = { id, o, home, spot, x: bx(spot), pz: bz(spot), z, st: 'raw', t: 0, raw: c.raw, ok: Math.max(ids.length > 2 ? CFG.okMinTres : fry ? CFG.okMinBatata : CFG.okMin, c.ok - S.served * CFG.aperto), s0: o.scale.x, set }; o.position.set(...home); stage.add(o); outOf[id] = () => [at(i.x, deep(id) ? 1 : .5, i.pz), at(outAt(z)[0], 1, outAt(z)[1])]; its.push(i); };
+  await nextStage({ w: 11.6, h: 7.3, x: .4, z: -.6, tall: { w: 8.1, h: 9.8, x: .4, z: 1.1 } }, g => {
     stage = g; stove.obj.position.set(X0, 0, STOVE_Z); g.add(stove.obj);
     if (main) { const p = makePan(); p.position.set(bx(0), STOVE_Y, bz(0)); g.add(p); }
     for (const w of waters) { const p = makePot(); p.position.set(bx(w.n), STOVE_Y, bz(w.n)); g.add(p, w.obj); }
     if (fry) { const p = makePot(); p.position.set(bx(1), STOVE_Y, bz(1)); fry.oil.obj.position.set(bx(1), POT, bz(1)); fry.in.obj.position.set(bx(1), POT + BASKET, bz(1)); fry.in.fries.obj.visible = false; g.add(p, fry.oil.obj, fry.in.obj); } // a cesta já espera dentro do óleo
-    ids.forEach(id => g.add(plateAt(OUT_X, outZ(id))));
+    ids.forEach(id => g.add(plateAt(outAt(outZ(id)))));
     const zs = [[.3], [-.8, 1.2], [-1.35, .4, 2.2], [-1.75, -.25, 1.2, 2.75]][(rice ? 1 : 0) + ids.length - 1]; let k = 0;
-    if (rice) add('water', jug!.obj, [IN_X, 0, zs[k++]], spots[0]); // a água primeiro; arroz antes da frigideira: demora mais, e nada queima enquanto ela cuida da água
-    boil.forEach((id, n) => { const z = zs[k++]; add(id, id === 'pasta' ? makeRawPasta() : id === 'beans' ? makeBeansRaw() : makeRiceBowlRaw(), [IN_X + (id === 'pasta' ? .1 : 0), 0, z], spots[n]); });
+    if (rice) { const p = inAt(zs[k++]); add('water', jug!.obj, [p[0], 0, p[1]], spots[0]); } // a água primeiro; arroz antes da frigideira: demora mais, e nada queima enquanto ela cuida da água
+    boil.forEach((id, n) => { const p = inAt(zs[k++]); add(id, id === 'pasta' ? makeRawPasta() : id === 'beans' ? makeBeansRaw() : makeRiceBowlRaw(), [p[0] + (id === 'pasta' ? .1 : 0), 0, p[1]], spots[n]); });
     if (main) {
-      const mz = zs[k]; g.add(plateAt(IN_X, mz)); const home: Vec3 = [IN_X, .08, mz];
+      const p = inAt(zs[k]); g.add(plateAt(p)); const home: Vec3 = [p[0], .08, p[1]];
       if (main === 'egg') add('egg', makeRawEgg(), home, 0);
       else if (main === 'bacon' || main === 'mince') { const f = main === 'mince' ? makeMince(0) : makeBacon(0); f.obj.scale.setScalar(.95); add(main, f.obj, home, 0, f.setDone); }
       else if (main === 'steak' || main === 'fish') { const f = makeFood(main, 0); f.cut?.setGaps([.05, .05, .05, .05]); f.obj.scale.setScalar(.78); add(main, f.obj, home, 0, v => f.setDone(v)); }
       else { const f = makePart(main === 'burger' ? 'patty' : 'sausage', 0); f.obj.scale.setScalar(MEAT); add(main, f.obj, home, 0, f.setDone); } k++;
     }
-    if (fry) { const f = fry.raw; f.to('pile', 1); f.obj.scale.setScalar(PILE); g.add(plateAt(IN_X, zs[k])); add('fries', f.obj, [IN_X, .08, zs[k]], 1, v => fry.in.fries.setDone(v)); }
+    if (fry) { const f = fry.raw; f.to('pile', 1); f.obj.scale.setScalar(PILE); const p = inAt(zs[k]); g.add(plateAt(p)); add('fries', f.obj, [p[0], .08, p[1]], 1, v => fry.in.fries.setDone(v)); }
   });
   S.its = its;
   const val = (i: Item) => i.t < i.raw ? i.t / i.raw * .85 : i.t < i.raw + i.ok ? mix(.95, 1.1, (i.t - i.raw) / i.ok) : Math.min(2, 1.45 + (i.t - i.raw - i.ok) / CFG.queima * .6);
   const next = () => its.some(i => i.id === 'water' && i.st === 'fly') ? undefined : its.find(i => i.st === 'raw' && (!inPot(i.id) || wet));
   const ask = () => { const r = next(); if (r) say({ water: 'Primeiro, coloca a água na panela!', rice: 'Agora coloca o arroz!', egg: 'Coloca o ovo na frigideira!', fish: 'Coloca o peixe na frigideira!', burger: 'Coloca a carne na frigideira!', hotdog: 'Coloca a salsicha na frigideira!', pasta: 'Agora coloca o macarrão!', bacon: 'Coloca o bacon na frigideira!', mince: 'Coloca a carne na frigideira!', steak: 'Coloca o bife na frigideira!', beans: 'Agora coloca o feijão!', fries: 'Agora coloca a batata no óleo!' }[r.id as 'water']); };
   const hint = () => {
-    const k = its.find(i => i.st === 'cook' && i.t >= i.raw); if (k) return { k: 'take', a: project(at(k.x, deep(k.id) ? 1 : .6, k.pz - .1)), b: project(at(OUT_X, .3, k.z)) };
+    const k = its.find(i => i.st === 'cook' && i.t >= i.raw); if (k) return { k: 'take', a: project(at(k.x, deep(k.id) ? 1 : .6, k.pz - .1)), b: project(at(outAt(k.z)[0], .3, outAt(k.z)[1])) };
     const r = next(); return r ? { k: skill(r.id), a: project(at(r.home[0], .4, r.home[2])), b: project(at(r.x, .6, r.pz)) } : null;
   };
   S.mode = 'stove'; ask(); hintNow(); S.hint = hint;
@@ -103,8 +106,8 @@ export async function stoveStage(ids: FoodId[]): Promise<Cooked[]> {
   }
   async function take(i: Item) {
     i.st = 'out'; did('take'); const v = val(i), id = i.id as FoodId; puffs.delete(i.puff!); dispose(i.puff!.obj); i.g!.rm(); if (i.pot) dispose(i.pot);
-    if (v > 1.35) { say('Ih, queimou!'); void wait(.4).then(() => { const s = makeSmoke(); s.obj.position.set(OUT_X, .5, i.z); stage.add(s.obj); puffs.add(s); }); } else if (v < .9) say('Hum, ainda está cru!'); else { say('No ponto!'); sfx.coin(); }
-    await fly(i.o, [OUT_X, .08, i.z], id === 'fish' || id === 'steak' ? .72 : id === 'burger' || id === 'hotdog' ? MEAT : id === 'fries' ? 1 : .95, .3, .4); sfx.dish(); i.st = 'done'; done.push({ id, v }); if (done.length === ids.length) fin();
+    if (v > 1.35) { say('Ih, queimou!'); void wait(.4).then(() => { const s = makeSmoke(); s.obj.position.set(outAt(i.z)[0], .5, outAt(i.z)[1]); stage.add(s.obj); puffs.add(s); }); } else if (v < .9) say('Hum, ainda está cru!'); else { say('No ponto!'); sfx.coin(); }
+    await fly(i.o, [outAt(i.z)[0], .08, outAt(i.z)[1]], id === 'fish' || id === 'steak' ? .72 : id === 'burger' || id === 'hotdog' ? MEAT : id === 'fries' ? 1 : .95, .3, .4); sfx.dish(); i.st = 'done'; done.push({ id, v }); if (done.length === ids.length) fin();
   }
   /** Tirou da panela: o fogo apaga e o ponto para de andar. O arroz já sai na tigela. */
   function lift(i: Item) {

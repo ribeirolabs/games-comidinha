@@ -52,8 +52,16 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 - Batata frita sem sal, para não somar mais um gesto.
 - Cogumelo, azeitona, presunto, morango e banana ainda são cortados em 4 pedaços e viram 8 fatias ao cair na tigela (a banana perde a casca sozinha). Cenoura, brócolis e milho não têm esse salto grande.
 
+## Celular
+O Igor tentou abrir no celular dele e ficou preso na panelinha. Causa provável, sem ter como confirmar daqui: o jogo preparava tudo antes da primeira tela (10,6 MB baixados, uns 250 MB de textura na placa de vídeo e 182 programas de desenho). Agora:
+- **Abre só a rua**: 1,6 MB, 13 MB de textura e 37 programas. O resto é montado quando ela entra (salão) ou quando vai cozinhar (só aquela receita, só na primeira vez).
+- **Versão leve** no celular (`src/core/device.ts`). Se o jogo cair enquanto abre, na próxima vez abre no modo mais leve, em qualquer aparelho, e continua nele (`?leve=0` desfaz).
+- **Não fica mais preso**: rede ruim tenta de novo; se nada resolver em 45 segundos, ou se der erro, aparece um botão de tentar de novo e uma linha com o motivo, para o adulto.
+- **Em pé**: ingredientes em fileiras embaixo do prato, câmera do salão perto do próximo destino, pedido na segunda linha. **Deitado**: botões e marcadores menores.
+- **Falta**: sentir num celular de verdade a abertura, a espera na primeira vez de cada receita e a fluidez. No tablet, essa espera também é nova.
+
 ## Endereço do jogo
-https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
+https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. A versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`), que é baixada inteira por trás depois que o jogo abre. Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
@@ -61,4 +69,4 @@ https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório públ
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.
-- Tablet em pé funciona, mas sobra parede e chão; pede enquadramento próprio.
+- Em pé ainda sobra bastante chão no salão.
