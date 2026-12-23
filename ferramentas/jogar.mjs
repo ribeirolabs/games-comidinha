@@ -4,7 +4,7 @@
 import { createRequire } from 'module'; import { mkdirSync } from 'fs'; const { chromium } = createRequire(import.meta.url)('playwright');
 const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href, pedido = ''] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}_q${q}_p${pedido}`; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +W, height: +H }, hasTouch: true });
-let errs = 0, n = 0; p.on('pageerror', e => { errs++; console.log('ERRO', e.stack?.slice(0, 500)); }); p.on('console', m => { if (m.type() === 'error') { errs++; console.log('console', m.text().slice(0, 300)); } });
+let certos = 0, errs = 0, n = 0; p.on('pageerror', e => { errs++; console.log('ERRO', e.stack?.slice(0, 500)); }); p.on('console', m => { if (m.type() === 'error') { errs++; console.log('console', m.text().slice(0, 300)); } });
 const shot = s => p.screenshot({ path: `${dir}/${String(n++).padStart(2, '0')}_${s}.png` });
 const st = () => p.evaluate(() => ({ m: game.S.mode, h: game.hint, s: game.S.served, said: game.S.said, its: game.its }));
 const until = async (f, ms = 50000) => { const t = Date.now(); let s; while (Date.now() - t < ms) { s = await st(); if (f(s)) return s; await p.waitForTimeout(40); } await shot('TRAVOU'); throw Error('travou ' + JSON.stringify(s)); };
@@ -15,8 +15,9 @@ await p.addInitScript(() => { const g = window.engasgos = []; let l = performanc
 try {
   const t0 = Date.now(); await p.goto(`${base}?q=${q}&vel=${vel}&dpr=1${pedido ? '&pedido=' + pedido : ''}`); await p.waitForSelector('#go:not([disabled])', { timeout: 60000 }); console.log('pronto para jogar em', Date.now() - t0, 'ms'); await p.evaluate(() => { engasgos.length = 0; }); await p.waitForTimeout(700); await rest(500); await shot('titulo'); await p.click('#go');
   for (let r = 0; r < +rounds; r++) {
-    let s = await until(s => s.m === 'salon' && s.h); await rest(600); await shot('salao'); await tap(s.h.a); await until(s => /Eu quero/.test(s.said)); await rest(2300); await shot('pedido');
-    s = await until(s => s.m === 'salon' && s.h && /cozinha/.test(s.said)); await rest(300); await shot('cozinha'); await tap(s.h.a); let tabua = 0; // tábua: peixe e/ou legumes
+    let s = await until(s => s.m === 'salon' && s.h); await rest(600); // depois de um X, o pedido continua: vai direto para a cozinha
+    const denovo = r > 0 && s.s === certos; certos = s.s; if (!denovo) { await shot('salao'); await tap(s.h.a); await until(s => /Eu quero/.test(s.said)); await rest(2300); await shot('pedido'); }
+    s = await until(s => s.m === 'salon' && s.h && (denovo || /cozinha/.test(s.said))); await rest(300); await shot('cozinha'); await tap(s.h.a); let tabua = 0; // tábua: peixe e/ou legumes
     while ((s = await until(s => ['cut', 'pick', 'stove'].includes(s.m) && (s.h || s.m === 'stove'))).m !== 'stove') {
       await rest(700); tabua++; if (s.m === 'pick') { await shot('pegar'); if (mode === 'raw') { await tap(await p.evaluate(() => game.bowl(1))); await rest(1200); await until(s => s.m === 'pick'); await shot('errado'); } s = await until(s => s.m === 'pick' && s.h); await drag(s.h.a, s.h.b); await until(s => s.m === 'cut'); continue; }
       await shot('corte'); await p.mouse.move(W / 2, H / 2); await p.mouse.down(); let k = 0; while ((s = await st()).m === 'cut' && k < 400) { k++; await p.mouse.move(W / 2 + Math.sin(k) * 60, H / 2 + Math.cos(k * 1.7) * 60, { steps: 2 }); if (k === 5) await shot('cortando'); } await p.mouse.up(); await rest(900); await shot('cortado');

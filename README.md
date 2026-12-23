@@ -7,6 +7,8 @@ npm install
 npm run dev
 ```
 
+`npm run build` gera a pasta `dist/`. Só o `dist/index.html` já basta para jogar; a pasta inteira, em um endereço https, também deixa instalar o jogo no tablet com ícone e abrir sem internet.
+
 - `CLAUDE.md`: regras do projeto
 - `HANDOFF.md`: onde estamos e as próximas etapas
 - `src/core`: motor, luz, materiais; `src/models`: comidas, pessoas, salão, cozinha; `src/game`: regras do jogo

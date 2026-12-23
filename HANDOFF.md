@@ -3,26 +3,28 @@
 Atualizado em 23/12/2026.
 
 ## Onde estamos
-O jogo foi refeito em Three.js (`src/`), do pedido à reação do cliente, com visual novo. **O Igor e a filha ainda não testaram esta versão**: o que está abaixo são escolhas feitas na ausência dele, para ele confirmar ou mudar.
+Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do cliente. O protótipo antigo ficou em `prototipo/`. A filha do Igor jogou a primeira versão e adorou os bonequinhos.
 
-### Pedidos do Igor
-1. **Corte do peixe mais claro: feito.** A faca espera sobre a linha acesa; arrastar em qualquer direção faz ela descer, e no fim ela pula para a próxima linha. Dá para seguir sem soltar o dedo. Um toque simples também faz um corte. Regulagem: `CFG.arrasteCorte`.
-2. **Ponto na frente da câmera: feito.** Barra em HTML na frente de cada panela, sempre por cima da cena; pulsa no verde. Tocar na barra também tira a comida. A mãozinha de dica vem do lado para não cobrir a barra.
-3. **Visual mais realista: primeira versão feita.** Uma direção só (miniatura realista: materiais foscos com textura, luz de janela, oclusão nos cantos), sem as opções lado a lado que ele costuma preferir, porque ele pediu para seguir sem esperar.
-4. **Diálogos: não começado.** `say()` em `src/game/state.ts` recebe o texto de cada fala na hora certa.
+### Pedidos do Igor depois do primeiro teste
+1. **Carregamento demorado e travadinhas: mexido, falta sentir no tablet.** Texturas e ícones agora vêm prontos; a qualidade é medida no carregamento e só muda com a tela coberta; tudo que aparece depois é preparado antes; modelos mais leves.
+2. **Água antes do arroz: feito.** Arroz antes da água volta para o lugar e a jarra balança.
+3. **Cortar tomate, cenoura e brócolis: feito.** Ela busca na tigela o legume do pedido; o errado balança e volta, sem contar como erro.
+4. **Ovo quebrando: feito.**
+5. **Pedidos e clientes aleatórios: feito.** Regras em `randomOrder` e `CFG.faceis` (`src/game/config.ts`).
+6. **Comida sumindo enquanto o cliente come: feito.** Se não gostou, só prova.
 
 ### Escolhas para confirmar
-- Interior da frigideira claro, para a comida queimada aparecer.
-- Peixe com olho e sorriso, mesmo depois de frito.
-- Proporção das pessoas: cabeça ainda grande (cerca de 3 cabeças e meia de altura).
+- Do quarto pedido em diante, podem vir 3 comidas (`CFG.faceis`, `CFG.chanceTres`).
+- A mãozinha sugere o arroz antes do peixe ou do ovo, porque ele demora mais.
+
+## Próxima etapa: endereço próprio
+O jogo já está pronto para ser instalado no tablet (ícone, tela cheia, funciona sem internet: `public/`). Falta o Igor escolher onde hospedar. O repositório é privado; confirme com ele antes de publicar em qualquer lugar.
 
 ## Falta verificar
-- **Fluidez em tablet de verdade.** Foi testado só em navegador sem placa de vídeo. O jogo baixa a resolução e depois a qualidade sozinho se ficar lento; `?q=0`, `1` ou `2` fixa a qualidade. Se pesar, os primeiros cortes são os triângulos do salão (76 mil) e das pessoas (cerca de 20 mil cada).
-- **Tempo de carregamento** no tablet: as texturas são geradas na hora.
-- **Sons**: portados do protótipo com ajustes, ninguém ouviu ainda.
+- **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
+- **Sons**: ninguém confirmou ainda se estão bons, incluindo os novos (água, casca do ovo, grãos).
 
 ## Ideias de melhoria
+- Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.
 - Tablet em pé funciona, mas sobra parede e chão; pede enquadramento próprio.
-- Listras da camiseta do menino e hastes dos óculos da vovó podem melhorar.
-- Mostrar mais a carne nos cortes do peixe.
-- Publicação: o repositório é privado; confirme com o Igor antes de usar GitHub Pages.
+- Mais comidas, para o sorteio variar mais.
