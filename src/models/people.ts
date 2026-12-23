@@ -584,6 +584,8 @@ const ARMS: Record<Pose, [Arm, Arm]> = {
   note: [A([-.03, -.035, .33], [-.75, -.4, .4], [-.3, -.5, -.7], [.9, -.5, -.2], .75), A([-.03, -.225, .28], [-.6, .3, .6], [-.3, .75, -.5], [.8, -.6, -.2], .5)],
   proud: [0, 1].map(() => A([.055, -.315, .05], [-.35, -.35, .85], [-.95, -.1, -.35], [1, .1, -.45], .3)) as [Arm, Arm],
   no: [0, 1].map(() => A([.03, -.04, .3], [-.08, 1, .15], [0, -.1, 1], [.8, -.8, -.2], .04)) as [Arm, Arm],
+  // beijinho: a mão vai à boca e depois solta o beijo para a frente
+  kiss: [A([-.125, .235, .345], [-.32, .95, -.12], [-.1, .1, -1], [.8, -.7, .1], .12), IDLE], blow: [A([-.0, .13, .42], [-.12, .3, 1], [0, 1, -.3], [.8, -.7, 0], .06), IDLE],
   eat: [A([-.1, .2, .33], [-.7, .35, .3], [-.35, -.2, -.9], [.8, -.7, .1], .8), REST],
 };
 const LID = { ok: [44, -56], yay: [30, 30], yuck: [0, 0], chew: [38, -42] } as Record<Face, [number, number]>;
@@ -649,7 +651,7 @@ export function makePerson(i: number): Person {
       const seat = (SEAT + .085) / L.size - HIP, bounce = pose === 'yay' ? Math.abs(Math.sin(T * 6.5)) : 0;
       const hips = bones[B.hips]; hips.position.y = HIP + sit * seat + w * (c2 * .035 - .02) + st.hop * bounce * .09 + sit * (pose === 'yay' ? bounce * .02 : 0) - (1 - sit) * .004 * (1 + Math.sin(T * 1.9));
       hips.rotation.set(0, w * s1 * -.1, w * s1 * .035 + (1 - w) * (1 - sit) * Math.sin(T * .7) * .012);
-      const br = Math.sin(T * 1.9); go('lean', pose === 'proud' ? -.07 : pose === 'note' ? .05 : pose === 'carry' ? -.03 : pose === 'no' ? -.05 : pose === 'eat' ? .06 : 0, 7);
+      const br = Math.sin(T * 1.9); go('lean', pose === 'proud' ? -.07 : pose === 'note' ? .05 : pose === 'carry' ? -.03 : pose === 'no' ? -.05 : pose === 'eat' ? .06 : pose === 'blow' ? .09 : 0, 7);
       chest.rotation.set(st.lean + w * .05 + br * .006, w * s1 * .16, -hips.rotation.z * 1.3); chest.scale.set(1 + br * .006, 1 + br * .004, 1 + br * .014);
       // cabeça
       const drift = Math.sin(T * .53) + .5 * Math.sin(T * 1.13 + 1);

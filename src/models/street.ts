@@ -452,7 +452,7 @@ function skyDome() {
   const mg = new THREE.ExtrudeGeometry(ms, { depth: .12, bevelThickness: .1, bevelSize: .06, bevelSegments: 4, curveSegments: 26 }); weldNormals(mg); const lum = memo('rua:moon', () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff0b8').multiplyScalar(1.5) })), moon = mesh(mg, lum, [6.6, 6.6, -15], [0, 0, .5], 1); night.add(moon);
   const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const q = i % 2 ? .5 : 1, w = i / 10 * PI * 2 + PI / 2; if (i) st.lineTo(Math.cos(w) * q, Math.sin(w) * q); else st.moveTo(Math.cos(w) * q, Math.sin(w) * q); } const sg = new THREE.ExtrudeGeometry(st, { depth: .1, bevelThickness: .1, bevelSize: .12, bevelSegments: 2 });
   const stars = [[-8.4, 6.4, .22], [-5.2, 7.4, .17], [-2.2, 6.6, .21], [.8, 7.6, .16], [3.4, 6.7, .2], [9.4, 7.6, .18], [-6.9, 8.2, .14], [-.8, 8.3, .14], [4.7, 8.1, .15]].map(([x, y, s]) => mesh(sg, lum, [x, y, -14], [0, 0, x], s)); night.add(...stars); night.traverse(o => { o.castShadow = o.receiveShadow = false; }); night.visible = false;
-  const cloud = memo('rua:cloud', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: .32 })), clouds = [[-6.6, 6.5, 1.15], [-1.0, 7.3, .85], [2.7, 6.2, .75], [10.4, 7, 1]].map(([x, y, s], i) => { const k = new Build(); k.mini = true; for (const [px, py, q] of [[0, 0, .62], [-.62, -.12, .44], [.62, -.1, .48], [1.08, -.22, .3], [-1.02, -.24, .28], [.2, .28, .46]]) k.add(cloud, wobble(ball(q, 18, 12), .05, 2, i + px), [px, py, 0], [0, 0, 0], [1, .8, .7]); const o = group(); k.done(o, false); o.children.forEach(c => { (c as THREE.Mesh).receiveShadow = false; }); o.position.set(x, y, -13); o.scale.setScalar(s); return o; });
+  const cloud = memo('rua:cloud', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: .32 })), clouds = [[-6.6, 6.5, 1.15], [-1.0, 7.3, .85], [2.7, 6.2, .75], [10.4, 7, 1]].map(([x, y, s], i) => { const k = new Build(); k.mini = true; for (const [px, py, q] of [[0, 0, .62], [-.62, -.12, .44], [.62, -.1, .48], [1.08, -.22, .3], [-1.02, -.24, .28], [.2, .28, .46]]) k.add(cloud, wobble(ball(q, 18, 12), .05, 2, i + px), [px, py, 0], [0, 0, 0], [1, .8, .7]); const o = group(); k.done(o, false); o.children.forEach(c => { (c as THREE.Mesh).receiveShadow = false; }); o.position.set(x, y, -13); o.userData.y = y; o.scale.setScalar(s); return o; });
   const land = new Build(), hills = group(); ([['#8fc062', -9, -1.2, -17, 11, 5.1], ['#7db352', 8.5, -1.4, -16, 13, 5.2], ['#a9d383', 1, -1.5, -21, 15, 5.9], ['#8fc062', 28, -1.3, -17, 12, 5.2], ['#a9d383', 21, -1.5, -21, 14, 5.8], ['#7db352', -26, -1.4, -16, 12, 5]] as const).forEach(([c, x, y, z, w, h]) => land.add(mat.paint(c, .97), ball(1, 36, 14), [x, y, z], [0, 0, 0], [w, h, 5])); land.done(hills, false);
   return { obj: group(m, sun, night, hills, ...clouds), hills, clouds, stars, set(k: number) { for (let j = 0; j <= N; j++) { const v = clamp(((1 - j / N) * 16 - 3.2) / 5.4, 0, 1); at(day, v, a); const c = a.clone().lerp(at(dusk, v, new THREE.Color()), k).multiplyScalar(.95); c.toArray(col, j * 6); c.toArray(col, j * 6 + 3); } geo.attributes.color.needsUpdate = true; sun.visible = k < .5; night.visible = k >= .5; cloud.color.set('#ffffff').lerp(a.set('#f0a9b8'), k); cloud.emissiveIntensity = mix(.32, .12, k); } };
 }
@@ -465,6 +465,8 @@ export interface Street {
   setPaint(id: RoomId, k: number): void;
   /** centro da câmera ao longo da rua: esconde o que está longe e leva a luz e o céu junto */
   look(x: number, half: number): void;
+  /** câmera baixa da tela inicial: céu também em pé, e o prédio da fileira da frente que taparia `id` só cresce, como num livro que abre, quando `k` vai de 0 (perto) a 1 (rua de sempre) */
+  air(on: boolean, id: RoomId, k: number): void;
   /** de onde até onde a câmera pode deslizar, e o centro que mostra bem um prédio */
   range(half: number): [number, number]; focus(id: RoomId, half: number): number;
   /** 0 = dia, 1 = entardecer */
@@ -496,6 +498,12 @@ export function makeStreet(): Street {
     look(x, half) {
       const far = half + 3.4; for (const id of LOTS) lots[id].visible = Math.abs(lots[id].position.x - x) < far; for (const q of row[tall ? 'tall' : 'wide'].list) q.visible = Math.abs(q.position.x - x) < far + 1.5;
       sky.obj.position.x = x; sky.hills.position.x = -x * .32; const q = Math.round(x / 1.5) * 1.5; if (q !== sx) { sx = q; SC[0] = q; SC[2] = tall ? -3.5 : 0; world.setShadow(SC, Math.max(10.6, half + 3.6)); }
+    },
+    air(on, id, k) {
+      dim.color.set(on ? '#fff0de' : '#8f8cff'); dim.groundColor.set(on ? '#ffdcb8' : '#8a6bb8'); dim.intensity = on ? .75 * (1 - k) : dusk * 1.5; // sol de frente, para o rosto dela não ficar na sombra do chapéu
+      // em pé, a rua não mostra o céu: no fim do recuo as colinas descem e as nuvens sobem, para nada sumir de repente
+      const away = tall && on ? smoothstep(.6, 1, k) : 0; sky.obj.visible = on || !tall; sky.hills.position.y = tall ? -2.2 - 4 * away : 0; for (const c of sky.clouds) c.position.y = c.userData.y + away * 9; const i = LOTS.indexOf(id), f = i % 2 ? lots[LOTS[i - 1]] : null;
+      if (f) { const g = smoothstep(.45, .9, k); f.scale.set(1, on && tall ? Math.max(.001, g + .16 * Math.sin(g * PI)) : 1, 1); if (on && tall && g <= 0) f.visible = false; }
     },
     range(half) { const a = half - (tall ? 2.35 : 2.25), e = lots[LOTS[LOTS.length - 1]].position.x - a; return e < a ? [(a + e) / 2, (a + e) / 2] : [a, e]; },
     focus(id, half) { const [a, e] = s.range(half); return clamp(lots[id].position.x + (tall ? .8 : 1.9), a, e); },

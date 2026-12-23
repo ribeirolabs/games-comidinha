@@ -9,7 +9,7 @@ import { makeChocoBowl, makeCutTopping, makeDough, makeLadle, makeOven, makePizz
 import { makeMince, makeNoodles } from '../models/noodles';
 import { makeBeansRaw, makePotBeans } from '../models/meals';
 import { makeBottle, makePart, makeSquirt, type PartId } from '../models/snack';
-import { COOK, EXTRAS, FLAVORS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FoodId, type ToppingId, FRUITS, type FruitId } from '../models/types';
+import { COOK, EXTRAS, FLAVORS, NOODLES, SWEETS, TOPPINGS, VEG, type Extra, type ExtraId, type FoodId, type ToppingId, FRUITS, type FruitId } from '../models/types';
 import { ROOMS } from '../models/rooms';
 import type { RoomId } from '../models/rooms/types';
 import { BLUE, makeBell, makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makeKnifeHand, makePan, makePlate, makePot, makeRing, makeSmoke, makeSteam, makeStove } from '../models/props';
@@ -35,16 +35,16 @@ let world: World, room: THREE.Group | undefined, stage: THREE.Group | null = nul
 export function initKitchen(id: RoomId) { world = makeKitchenWorld(); dressKitchen(id); return world; }
 /** A bancada com as cores do restaurante. Devolve a antiga, para quem chamou soltar da memória. */
 export function dressKitchen(id: RoomId) { const old = room; if (old) world.scene.remove(old); world.scene.add(room = makeKitchenRoom(ROOMS[id].look)); tintWorld(world, ROOMS[id].sky, true); return old; }
-/** Tudo que ainda vai aparecer na cozinha, para preparar no carregamento. */
-export function kitchenExtras(): THREE.Object3D[] {
-  return [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#e58560'), makeBowl(.74, .4, '#70a99d'), makeBowl(.74, .4, '#edb947'), makeStove().obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj,
-    ...[...COOK, ...VEG].flatMap(i => [makeFood(i, 0).obj, served(i).obj]), makeRawEgg(), makeRiceBowlRaw(), makeEggBreak().obj, makeJug().obj, makePotWater().obj, makePotRice().obj, makeRiceDrop().obj,
-    makeRawPasta(), makePotPasta().obj, makePasta(1), makeBacon(0).obj, fullBowl(), fullPan(), makeWhisk(), makeSpoon(), makeCarbonara(1).obj,
-    makeCup(), makeScooper(), makeIceCream(FLAVORS.slice(0, 2), SWEETS).obj, ...FLAVORS.flatMap(i => [makeTub(i).obj, makeBall(i)]), ...SWEETS.flatMap(i => { const q = makeTopping(i, 1); q.setTime(1); return [makeSweet(i), q.obj]; }),
-    makeBeansRaw(), makePotBeans().obj, makeChocoBowl(), readyPizza(true), ...(['ham', 'olive', 'berry', 'banana'] as const).map(i => makeCutTopping(i).obj),
+/** Tudo que ainda vai aparecer na cozinha, para preparar no carregamento. Cada item é montado sozinho, entre um quadro e outro da tela inicial: nada de pedaço grande. */
+export function kitchenExtras(): Extra[] {
+  return [() => [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#e58560'), makeBowl(.74, .4, '#70a99d'), makeBowl(.74, .4, '#edb947')], () => [makeStove().obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj],
+    ...[...COOK, ...VEG].flatMap(i => [() => makeFood(i, 0).obj, () => served(i).obj]), () => [makeRawEgg(), makeRiceBowlRaw(), makeEggBreak().obj], () => [makeJug().obj, makePotWater().obj, makePotRice().obj, makeRiceDrop().obj],
+    () => [makeRawPasta(), makePotPasta().obj, makePasta(1)], () => [makeBacon(0).obj, fullBowl()], fullPan, () => [makeWhisk(), makeSpoon(), makeCarbonara(1).obj],
+    () => [makeCup(), makeScooper()], () => makeIceCream(FLAVORS.slice(0, 2), SWEETS).obj, ...FLAVORS.map(i => () => [makeTub(i).obj, makeBall(i)]), ...SWEETS.map(i => () => { const q = makeTopping(i, 1); q.setTime(1); return [makeSweet(i), q.obj]; }),
+    () => [makeBeansRaw(), makePotBeans().obj, makeChocoBowl()], () => readyPizza(true), ...(['ham', 'olive', 'berry', 'banana'] as const).map(i => () => makeCutTopping(i).obj),
     ...treatExtras(),
-    makeDough().obj, makeRollingPin().obj, makeSauceBowl(), makeWhiteBowl(), makeLadle('white'), makePlate(1.8, BLUE), makePlate(.8), makeMince(0).obj, ...NOODLES.map(i => { const n = makeNoodles(i); n.paint(0, 0, .1); n.complete(); return n.obj; }), ...grateExtras(), makeLadle(), makeLadle(true), makeOven().obj, readyPizza(), makeCutTopping('mushroom').obj, ...sliceExtras(), ...friesExtras(),
-    ...(['bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato', 'hotbun', 'sausage'] as PartId[]).map(i => makePart(i, 0).obj), ...EXTRAS.hotdog.flatMap(i => { const q = makeSquirt(i as 'ketchup'); q.setTime(1); return [makeBottle(i as 'ketchup'), q.obj]; })];
+    () => [makeDough().obj, makeRollingPin().obj, makeSauceBowl()], () => [makeWhiteBowl(), makeLadle('white'), makePlate(1.8, BLUE), makePlate(.8), makeMince(0).obj], ...NOODLES.map(i => () => { const n = makeNoodles(i); n.paint(0, 0, .1); n.complete(); return n.obj; }), grateExtras, () => [makeLadle(), makeLadle(true), makeOven().obj], () => readyPizza(), () => makeCutTopping('mushroom').obj, sliceExtras, friesExtras,
+    ...(['bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato', 'hotbun', 'sausage'] as PartId[]).map(i => () => makePart(i, 0).obj), ...EXTRAS.hotdog.map(i => () => { const q = makeSquirt(i as 'ketchup'); q.setTime(1); return [makeBottle(i as 'ketchup'), q.obj]; })];
 }
 const fullBowl = () => { const b = makeMixBowl(); b.setEgg(1); b.setCheese(.6); b.setMix(.5); return b.obj; }, fullPan = () => { const p = makePanMix(1, 1); p.setPasta(1); p.setCream(.6); p.setMix(.5); return p.obj; };
 const readyPizza = (sweet = false) => { const p = makePizza(sweet ? FRUITS : TOPPINGS, sweet); p.complete(1); return p.obj; };

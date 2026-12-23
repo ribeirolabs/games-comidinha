@@ -94,8 +94,12 @@ export function chooseLevel() {
   }
   keep();
 }
+/** Quanto demora, de verdade, um quadro da cena atual (ms). Espera a placa de vídeo: só no carregamento. */
+export function frameCost() { const gl = renderer.getContext(), a = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - a; }
 const keep = () => { try { localStorage.setItem('comidinha-nivel', String(level)); } catch { /* sem memória */ } };
 let avg = 1 / 60;
+/** Fim do carregamento: esquece os quadros lentos de enquanto carregava. */
+export const settle = () => { avg = 1 / 60; };
 /** Chame com a tela coberta: se o jogo estava lento, desce um nível agora. */
 export function safePoint() { if (!fixed && avg > .021 && level < LEVELS.length - 1) { setLevel(level + 1); keep(); avg = 1 / 60; } }
 const Finish = {
@@ -169,11 +173,14 @@ export function draw() {
   size(); if (!world) return; placeCamera();
   if (composer) composer.render(); else renderer.render(world.scene, camera);
 }
+let running = false, held = false;
+/** Segura os quadros por um instante, para um aparelho lento terminar um pedaço do carregamento. */
+export const hold = (on: boolean) => { held = on; };
 /** Laço principal. */
 export function run(after: () => void) {
-  let last = performance.now(), odd = false; const speed = Number(params.get('vel') ?? 1);
+  running = true; let last = performance.now(), odd = false; const speed = Number(params.get('vel') ?? 1);
   const frame = (t: number) => {
-    requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden) return;
+    requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden || held) return;
     if (raw < .2) avg += (raw - avg) * .02;
     const dt = Math.min(raw, .06) * speed; for (let left = dt; left > 0; left -= .06) step(Math.min(left, .06));
     odd = !odd; if (odd) renderer.shadowMap.needsUpdate = true; // sombra a cada dois quadros: metade do custo, ninguém nota
@@ -187,12 +194,28 @@ export function run(after: () => void) {
  * para nada travar na primeira vez que aparece. `extra` = objetos que só entram em cena depois.
  */
 export async function prewarm(w: World, s: Shot, extra: THREE.Object3D[] = []) {
-  const old = world, os: Shot = { ...shot, t: [...shot.t] }, g = new THREE.Group(); g.add(...extra); g.position.set(...s.t); w.scene.add(g); setWorld(w); setShot(s); placeCamera();
+  const g = new THREE.Group(); if (extra.length) g.add(...extra); g.position.set(...s.t); w.scene.add(g);
   const hid: THREE.Object3D[] = [], cull: THREE.Object3D[] = []; w.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
   const rt = quality > 0 ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }) : null; // o mesmo tipo de alvo do jogo: outro alvo geraria outros programas
-  renderer.setRenderTarget(rt); await renderer.compileAsync(w.scene, camera); renderer.setRenderTarget(null); rt?.dispose();
-  renderer.shadowMap.needsUpdate = true; draw();
-  hid.forEach(o => { o.visible = false; }); cull.forEach(o => { o.frustumCulled = true; }); w.scene.remove(g); if (old) setWorld(old); setShot(os);
+  renderer.setRenderTarget(rt); const c = renderer.compileAsync(w.scene, camera); renderer.setRenderTarget(null); await c; rt?.dispose();
+  // troca de cena e volta no mesmo instante: se outra já está na tela (a tela inicial, no carregamento), ela não pisca
+  const old = world as World | undefined, os: Shot = { ...shot, t: [...shot.t] }; setWorld(w); setShot(s); draw();
+  hid.forEach(o => { o.visible = false; }); cull.forEach(o => { o.frustumCulled = true; }); w.scene.remove(g); if (old) setWorld(old); setShot(os); if (old && old !== w && running) draw();
+}
+/** Como a prewarm, só para os objetos dados e sem desenhar o resto da cena, que não pode estar na tela: rápido o bastante para ir aos poucos, com o jogo já aparecendo. */
+export async function warm(w: World, extra: THREE.Object3D[]) {
+  const g = new THREE.Group(); g.add(...extra); g.traverse(o => { o.visible = true; o.frustumCulled = false; });
+  const rt = warmRT ??= warmTarget();
+  renderer.setRenderTarget(rt); const c = renderer.compileAsync(g, camera, w.scene); renderer.setRenderTarget(null); await c;
+  const hid = w.scene.children.filter(o => o.visible && !(o as THREE.Light).isLight); hid.forEach(o => { o.visible = false; }); w.scene.add(g);
+  renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt); renderer.render(w.scene, camera); renderer.setRenderTarget(null);
+  w.scene.remove(g); hid.forEach(o => { o.visible = true; }); renderer.shadowMap.needsUpdate = true;
+}
+let warmRT: THREE.WebGLRenderTarget | undefined;
+/** Alvo pequeno e fora da tela que gera os mesmos programas do jogo; as amostras também são as mesmas, para a placa não refazer nada depois. Sem pós, o jogo desenha direto na tela; o alvo marcado como XR usa a mesma cor de saída. */
+function warmTarget() {
+  if (quality > 0) return new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality > 1 ? 0 : 4 });
+  const t = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace, samples: 4 }); (t as { isXRRenderTarget?: boolean }).isXRRenderTarget = true; return t;
 }
 
 // ---- miniaturas ----

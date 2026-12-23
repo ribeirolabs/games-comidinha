@@ -12,7 +12,9 @@ O estado atual e as próximas etapas estão em `HANDOFF.md`.
 - **Só efeitos sonoros por enquanto.** Sem falas; os diálogos serão gerados depois. No protótipo, `say()` guarda o texto de cada fala no momento certo.
 
 ## Fluxo decidido
-O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza para o lado: ela toca no restaurante e a chef anda até lá. Fechado = prédio num tom claro, ainda sem pintura, com corrente e cadeado de coração. Depois ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou lanche. A casinha no canto volta para a rua sem perder nada.
+O jogo abre na **tela inicial**: a chef de perto, acenando na frente do restaurante dela, e um só botão de jogar, que é um objeto 3D. Ela toca, a câmera recua sem corte e a chef anda até o lugar dela. Só aparece uma vez, ao abrir. Tocar na chef faz ela reagir.
+
+Depois vem a **ruazinha em miniatura** (`src/models/street.ts`), que desliza para o lado: ela toca no restaurante e a chef anda até lá. Fechado = prédio num tom claro, ainda sem pintura, com corrente e cadeado de coração. Depois ela escolhe, por imagem, o que vai cozinhar: comida, pizza ou lanche. A casinha no canto volta para a rua sem perder nada.
 1. Tocar no cliente (ou arrastar a chef até ele): a chef anda até a mesa e anota o pedido.
 2. O pedido aparece em desenhos.
 3. Tocar na cozinha: a chef vai até lá.
@@ -45,7 +47,7 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 ## Técnica
 - Three.js, TypeScript e Vite, rodando no navegador do tablet. `npm run dev` para jogar, `npm run build` gera um único `dist/index.html`.
 - Tudo é gerado por código (modelos, texturas e sons). As texturas e os ícones ficam prontos em `src/assets/prontos` para o jogo abrir rápido: depois de mexer em textura ou na aparência de uma comida, rode `npm run assar` (com `npm run dev` ligado).
-- Fluidez vem antes de enfeite: nada de criar geometria ou objetos a cada quadro. Modelo novo entra em `salonExtras()` ou `kitchenExtras()`, para ser preparado no carregamento.
+- Fluidez vem antes de enfeite: nada de criar geometria ou objetos a cada quadro. Modelo novo entra em `salonExtras()` ou `kitchenExtras()`, para ser preparado no carregamento, dentro de uma função `() => modelo` e em pedaços pequenos: a chef já está na tela enquanto isso.
 - Estilo visual: miniatura realista e fofa. Materiais foscos com textura (`src/core/materials.ts`), luz de janela, sombra suave. Nada de brilho de plástico nem cor de bala.
 - A cozinha vista do salão e a bancada de preparo são a mesma: mesmos materiais e modelos (`makeKitchenMini`), com o forno no lugar do fogão no modo pizza. Mudou uma, confira a outra.
 - Medidas e API dos modelos em `src/models/LEIA.md`. Tempos e pedidos em `src/game/config.ts`.
