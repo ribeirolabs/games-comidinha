@@ -8,6 +8,7 @@
     "check": "tsc --noEmit",
     "preview": "vite preview --host",
     "foto": "node ferramentas/foto.mjs",
+    "assar": "node ferramentas/assar.mjs",
     "jogar": "node ferramentas/jogar.mjs"
   },
   "dependencies": {

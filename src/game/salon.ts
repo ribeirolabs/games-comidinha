@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import { back, moveShot, onTick, pick, project, setShot, setWorld, T, tween, VH, wait, type Shot, type World } from '../core/engine';
+import { back, moveShot, onTick, pick, project, safePoint, setShot, setWorld, T, tween, VH, wait, type Shot, type World } from '../core/engine';
 import { mat } from '../core/materials';
 import { disc, rbox } from '../core/shapes';
 import { clamp, dispose, mesh, mix } from '../core/util';
 import { makeFood } from '../models/foods';
+import { served } from './food';
 import { makePerson } from '../models/people';
 import { makeBadge, makePlate, makeRing, makeSmoke } from '../models/props';
 import { CHAIR_Z, makeSalon, makeSalonWorld, TABLE_H, TABLE_X, TABLE_Z } from '../models/salon';
-import { COOK, NAME, VEG, type FoodId, type Person, type Puff, type Salon } from '../models/types';
+import { COOK, NAME, type FoodId, type Person, type Puff, type Salon } from '../models/types';
 import { sfx } from './audio';
-import { CFG } from './config';
+import { bag, randomOrder } from './config';
 import { kitchen } from './kitchen';
 import { SLOT } from './plate';
 import { S, say, type Cooked } from './state';
@@ -23,7 +24,9 @@ const KIT = [4.4, -1.55], LANE = 1.25;
 interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'ordered' | 'out'; b?: Bubble; items?: FoodId[] }
 const cust: Customer[] = [], puffs = new Set<Puff>(), trail: THREE.Mesh[] = [];
 let world: World, room: Salon, chef: Person, ring: THREE.Object3D, ringS = [1, 1];
-let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, nLook = 0, nOrd = Number(new URLSearchParams(location.search).get('pedido') ?? 0); // ?pedido=2 começa no terceiro pedido (testes)
+let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, eat: THREE.Object3D[] = [], nOrd = 0;
+const forced = new URLSearchParams(location.search).get('pedido')?.split(',') as FoodId[] | undefined; // ?pedido=egg,rice,tomato fixa o pedido (testes)
+const nextLook = bag([1, 2, 3, 4, 5]);
 
 export function initSalon() {
   world = makeSalonWorld(); room = makeSalon(); chef = makePerson(0); chef.obj.position.set(.2, 0, 1.8); chef.pose = 'wave'; ring = makeRing(1.18); ring.visible = false;
@@ -32,8 +35,8 @@ export function initSalon() {
   onTick((dt, t) => { if (!active) return; room.update(dt, t); chef.update(dt, t); for (const c of cust) c.p.update(dt, t); for (const p of puffs) p.update(dt, t); if (ring.visible) { const k = 1 + Math.sin(t * 5) * .04; ring.scale.set(ringS[0] * k, 1, ringS[1] * k); } });
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
-/** Cria todo mundo uma vez, para ninguém engasgar ao entrar (as geometrias ficam em cache). */
-export function warmPeople() { for (let i = 1; i < 6; i++) makePerson(i); }
+/** Tudo que ainda vai entrar no salão, para preparar no carregamento. */
+export function salonExtras(): THREE.Object3D[] { const l = [1, 2, 3, 4, 5].map(i => makePerson(i).obj); return [...l, makeBadge(true), makeBadge(false), makeSmoke().obj, makePlate(1.8), confetti(0, true), ...COOK.map(i => served(i, 1).obj), ...(['tomato', 'carrot', 'broccoli'] as FoodId[]).map(i => served(i, 1).obj)]; }
 let active = true;
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
 
@@ -46,16 +49,12 @@ export async function begin() { sfx.yay(); say('Oi! Vamos cozinhar?'); chef.face
 
 async function spawn() {
   const free = [0, 1, 2].filter(i => !cust.some(c => c.i === i)); if (!free.length) return;
-  const i = S.served === 0 && !cust.length ? 1 : free[Math.floor(Math.random() * free.length)], p = makePerson(1 + nLook++ % 5), x = TABLE_X[i];
+  const i = free[Math.floor(Math.random() * free.length)], p = makePerson(nextLook()), x = TABLE_X[i];
   p.sitting = true; p.pose = 'table'; p.obj.position.set(x, 0, CHAIR_Z); p.obj.scale.setScalar(.01); world.scene.add(p.obj);
   const c: Customer = { i, x, p, st: 'in' }; cust.push(c); sfx.door(); await tween(.5, k => p.obj.scale.setScalar(Math.max(.01, k)), back);
   c.st = 'wait'; p.pose = 'wave'; c.b = bubble(() => [x + .4, 2.35, CHAIR_Z], [mark('!')]); sfx.pop();
 }
-function newItems(): FoodId[] {
-  if (nOrd < CFG.pedidos.length) return [...CFG.pedidos[nOrd++]]; nOrd++;
-  const o: FoodId[] = [Math.random() < .5 ? 'fish' : 'egg']; if (Math.random() < .65) o.push('rice');
-  return [...o, ...[...VEG].sort(() => Math.random() - .5).slice(0, o.length > 1 ? 1 : 1 + Math.floor(Math.random() * 2))];
-}
+const newItems = () => { const o = forced ? [...forced] : randomOrder(nOrd); nOrd++; return o; };
 const lista = (a: FoodId[]) => a.map(i => NAME[i]).join(', ').replace(/, ([^,]*)$/, ' e $1');
 
 // ---- andar ----
@@ -93,13 +92,13 @@ async function goKitchen() {
   if (!order) say('Primeiro, vamos pegar o pedido!');
   else if (carry) say('O prato está pronto! Leva para a mesa!');
   else {
-    await iris(true); active = false; $('bubs').style.visibility = 'hidden'; carry = await kitchen(order.items);
-    active = true; $('bubs').style.visibility = ''; setWorld(world); setShot(SHOT.salon); chef.pose = 'carry'; chef.obj.rotation.y = 0; dish = makeDish(carry); chef.carry.add(dish); await iris(false); say('Leva o prato para o cliente!');
+    await iris(true); active = false; safePoint(); $('bubs').style.visibility = 'hidden'; carry = await kitchen(order.items);
+    active = true; safePoint(); $('bubs').style.visibility = ''; setWorld(world); setShot(SHOT.salon); chef.pose = 'carry'; chef.obj.rotation.y = 0; dish = makeDish(carry); chef.carry.add(dish); await iris(false); say('Leva o prato para o cliente!');
   }
   S.mode = 'salon'; hint();
 }
 function makeDish(items: Cooked[]) {
-  const g = new THREE.Group(); g.add(makePlate(1.8)); for (const { id, v } of items) { const f = makeFood(id, v), s = SLOT[id]; f.cut?.setGaps([.05, .05, .05, .05]); f.obj.position.set(s[0], .13, s[1]); f.obj.scale.setScalar(s[2]); g.add(f.obj); if (v > 1.6) { const k = makeSmoke(); k.obj.position.set(s[0], .6, s[1]); g.add(k.obj); puffs.add(k); } }
+  const g = new THREE.Group(); eat = []; g.add(makePlate(1.8)); for (const { id, v } of items) { const f = served(id, v), s = SLOT[id]; f.obj.position.set(s[0], .13, s[1]); f.obj.scale.setScalar(s[2]); g.add(f.obj); eat.push(f.obj); if (v > 1.6) { const k = makeSmoke(); k.obj.position.set(s[0], .6, s[1]); g.add(k.obj); puffs.add(k); } }
   g.scale.setScalar(.36); return g;
 }
 /** Compara o prato com o pedido. `show` = o que mostrar no balão quando dá errado. */
@@ -113,7 +112,10 @@ export function judge(want: FoodId[], got: Cooked[]): { ok: boolean; s: string; 
 }
 async function deliver(c: Customer) {
   const d = dish!; d.removeFromParent(); d.position.set(c.x, TABLE_H, TABLE_Z + .12); d.rotation.set(0, 0, 0); world.scene.add(d); sfx.dish(); chef.pose = 'proud'; c.b?.rm(); ticket(null); c.p.pose = 'table'; say('Aqui está!');
-  await moveShot(near(c)); const j = judge(order!.items, carry!); await wait(.4); c.p.face = 'chew'; c.p.pose = 'eat'; sfx.munch(); await wait(1.6);
+  await moveShot(near(c)); const j = judge(order!.items, carry!); await wait(.4); c.p.face = 'chew'; c.p.pose = 'eat';
+  // gostou: come tudo, uma comidinha por vez, em três mordidas; não gostou: só prova
+  if (j.ok) for (const f of eat) { sfx.munch(); const s0 = f.scale.x; for (const k of [.72, .42, .01]) { await wait(.22); const a = f.scale.x; await tween(.14, u => f.scale.setScalar(mix(a, s0 * k, u))); } f.visible = false; }
+  else { sfx.munch(); await wait(1.6); }
   c.p.face = j.ok ? 'yay' : 'yuck'; c.p.pose = j.ok ? 'yay' : 'no'; chef.face = j.ok ? 'yay' : 'ok'; say(j.s);
   const b = makeBadge(j.ok); b.position.set(c.x - 1.4, 1.95, TABLE_Z - .1); world.scene.add(b); void tween(.45, k => b.scale.setScalar(Math.max(.01, k)), back); let bb: Bubble | undefined, conf: (() => void) | undefined;
   if (j.ok) { sfx.yay(); conf = confetti(c.x); S.served++; await wait(.5); $('hearts').hidden = false; $('n').textContent = String(S.served); sfx.coin(); await wait(2.3); }
@@ -124,10 +126,16 @@ async function deliver(c: Customer) {
     if (!cust.length) await spawn(); S.mode = 'salon'; hint(); if (S.served >= 2 && cust.length < 2) void wait(4).then(() => { if (cust.length < 2) return spawn(); });
   } else { c.p.face = 'ok'; c.p.pose = 'table'; await moveShot(SHOT.salon); ticket(order!.items); say('Vamos fazer de novo?'); S.mode = 'salon'; hint(); }
 }
-function confetti(x: number) {
-  const g = rbox(.1, .012, .06, .004, 1), a = Array.from({ length: 46 }, (_, i) => { const o = mesh(g, mat.paint(['#d8503f', '#e9b949', '#4f8f86', '#e79a8c', '#fff6e6'][i % 5]), [x + (Math.random() - .5) * .5, 2.1, -.7]); o.castShadow = false; world.scene.add(o); return { o, v: [(Math.random() - .5) * 4.6, 2.5 + Math.random() * 3, (Math.random() - .3) * 2] }; });
-  const stop = onTick(dt => { for (const { o, v } of a) { v[1] -= 6 * dt; v[0] *= .985; o.position.x += v[0] * dt; o.position.y += v[1] * dt * (v[1] < 0 ? .45 : 1); o.position.z += v[2] * dt; o.rotation.x += dt * 7; o.rotation.z += dt * 5; } });
-  return () => { stop(); a.forEach(k => dispose(k.o)); };
+const COLORS = ['#d8503f', '#e9b949', '#4f8f86', '#e79a8c', '#fff6e6'].map(c => new THREE.Color(c)), O = new THREE.Object3D();
+/** Confete num desenho só. Com `still`, devolve a malha parada (para o preparo). */
+function confetti(x: number): () => void;
+function confetti(x: number, still: true): THREE.Object3D;
+function confetti(x: number, still = false): THREE.Object3D | (() => void) {
+  const N = 46, m = new THREE.InstancedMesh(rbox(.1, .012, .06, .004, 1), mat.paint('#ffffff'), N); m.frustumCulled = false;
+  const a = Array.from({ length: N }, (_, i) => { m.setColorAt(i, COLORS[i % 5]); return { p: [x + (Math.random() - .5) * .5, 2.1, -.7], v: [(Math.random() - .5) * 4.6, 2.5 + Math.random() * 3, (Math.random() - .3) * 2], r: Math.random() * 6 }; });
+  if (still) return m; world.scene.add(m);
+  const stop = onTick(dt => { a.forEach((c, i) => { c.v[1] -= 6 * dt; c.v[0] *= .985; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt * (c.v[1] < 0 ? .45 : 1); c.p[2] += c.v[2] * dt; c.r += dt * 7; O.position.set(c.p[0], c.p[1], c.p[2]); O.rotation.set(c.r, 0, c.r * .7); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }); m.instanceMatrix.needsUpdate = true; });
+  return () => { stop(); dispose(m); m.dispose(); };
 }
 
 // ---- toque no salão: tocar no destino ou arrastar a chef até ele ----

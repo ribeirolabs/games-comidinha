@@ -30,12 +30,15 @@ export const sfx = {
   plim: () => { note(1318, .5, .35); note(1760, .7, .3, 'sine', .12); note(2637, .7, .12, 'sine', .12); },
   bell: () => { for (const [f, v] of [[1568, .4], [3140, .15], [4200, .08]]) note(f, 1.3, v); }, door: () => { note(880, .4, .22); note(698, .6, .22, 'sine', .18); },
   plop: () => { note(300, .14, .4, 'sine', 0, 120); noise(.1, .2, 900); }, crack: () => { noise(.05, .5, 3200, .8); noise(.07, .35, 2200, .8, .07); },
+  /** casca do ovo batendo na borda */ knock: () => { note(1250, .05, .25, 'triangle', 0, 700); noise(.04, .4, 2600, 1); },
+  nope: () => { note(330, .12, .2, 'triangle'); note(262, .18, .2, 'triangle', .13); },
+  grains: () => { for (let i = 0; i < 14; i++) noise(.04, .1 + Math.random() * .1, 2500 + Math.random() * 2500, 2, i * .045); },
   dish: () => { note(2100, .18, .14); note(3300, .12, .06); noise(.05, .15, 1800); },
   yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { note(f, .28, .25, 'triangle', i * .11); note(f * 2, .2, .08, 'sine', i * .11); }),
   sad: () => [392, 370, 349, 311].forEach((f, i) => note(f, i === 3 ? .8 : .24, .3, 'triangle', i * .24, i === 3 ? 250 : f * .97)),
   munch: () => { for (let i = 0; i < 4; i++) noise(.09, .35, 1100 + i * 90, 1.5, i * .28); }, burn: () => { note(300, .3, .15, 'sawtooth', 0, 180); noise(.8, .25, 4200, .6); },
   whoosh: () => noise(.35, .2, 500, .7, 0, 1800), coin: () => { note(988, .1, .25, 'triangle'); note(1319, .35, .25, 'triangle', .08); },
 };
-const LOOPS = { fry: [.1, 5200, .5], boil: [.16, 420, 1.5] } as const;
+const LOOPS = { fry: [.1, 5200, .5], boil: [.16, 420, 1.5], pour: [.2, 1150, 1.1] } as const;
 export function loop(k: keyof typeof LOOPS) { if (loops[k]) return; const [v, f, q] = LOOPS[k], l = noise(0, v, f, q); if (l) loops[k] = l; }
 export function stopLoop(k: keyof typeof LOOPS) { const l = loops[k]; if (!l || !ac) return; delete loops[k]; l.g.gain.cancelScheduledValues(ac.currentTime); l.g.gain.setValueAtTime(l.g.gain.value, ac.currentTime); l.g.gain.linearRampToValueAtTime(0, ac.currentTime + .15); l.s.stop(ac.currentTime + .2); }

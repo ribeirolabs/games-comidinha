@@ -1,30 +1,25 @@
 import type * as THREE from 'three';
 import { onTick, project, T, tween, wait } from '../core/engine';
-import { makeFood } from '../models/foods';
-import { makeBell, makeBowl, makePlate, makeRing, makeSmoke } from '../models/props';
-import { VEG, type FoodId, type Puff } from '../models/types';
+import { makeBell, makePlate, makeRing, makeSmoke } from '../models/props';
+import type { FoodId, Puff } from '../models/types';
 import { sfx } from './audio';
+import { isVeg, served } from './food';
 import { at, fly, local, nextStage } from './kitchen';
 import { hintNow, S, say, type Cooked } from './state';
 
 /** Lugar de cada comida no prato de raio 1.8: [x, z, escala]. */
-export const SLOT: Record<FoodId, [number, number, number]> = { fish: [-.12, .55, .85], egg: [-.1, .62, .92], rice: [.72, -.68, .85], broccoli: [-.7, -.72, .95], tomato: [1.2, .3, .75], carrot: [-1.12, -.05, .72] };
+export const SLOT: Record<FoodId, [number, number, number]> = { fish: [-.12, .55, .85], egg: [-.1, .62, .92], rice: [.72, -.68, .85], broccoli: [-.72, -.72, .95], tomato: [-.72, -.72, .95], carrot: [-.72, -.72, .95] };
 interface Src { id: FoodId; v: number; o: THREE.Object3D; home: [number, number, number]; s0: number; on: boolean }
-const BELL = [3.35, 1.75];
+const BELL = [3.35, 1.55];
 
-/** Montagem: põe no prato o que foi pedido e toca o sino. */
+/** Montagem: põe no prato o que preparou e toca o sino. */
 export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked[]> {
   let fin!: () => void; const end = new Promise<void>(r => fin = r), src: Src[] = [], puffs: Puff[] = [], bell = makeBell(), halo = makeRing(1.98);
-  await nextStage({ w: 9.4, h: 6, z: -.3 }, g => {
+  await nextStage({ w: 9.4, h: 5.9, z: -.4 }, g => {
     const p = makePlate(1.8); p.position.set(0, 0, .1); halo.position.set(0, .02, .1); halo.visible = false; g.add(p, halo);
-    VEG.forEach((id, i) => {
-      const z = -1.55 + i * 1.6, b = makeBowl(.74, .4, ['#c98a6c', '#7f9f94', '#d6b069'][i]); b.position.set(-3.4, 0, z); g.add(b);
-      if (i < 2) { const f = makeFood(id); f.obj.position.set(-3.6, .1, z - .2); f.obj.scale.setScalar(.7); f.obj.rotation.y = 2; g.add(f.obj); }
-      const f = makeFood(id); f.obj.position.set(-3.28, .2, z + .1); f.obj.scale.setScalar(.85); g.add(f.obj); src.push({ id, v: 1, o: f.obj, home: [-3.28, .2, z + .1], s0: .85, on: false });
-    });
-    done.forEach((d, i) => {
-      const z = done.length > 1 ? -1.6 + i * 1.65 : -.9, f = makeFood(d.id, d.v), q = makePlate(.95), s0 = d.id === 'fish' ? .72 : .9; f.cut?.setGaps([.05, .05, .05, .05]);
-      q.position.set(3.35, 0, z); f.obj.position.set(3.35, .08, z); f.obj.scale.setScalar(s0); g.add(q, f.obj); src.push({ ...d, o: f.obj, home: [3.35, .08, z], s0, on: false });
+    done.forEach((d, i) => { // tudo à esquerda; o sino fica sozinho à direita
+      const z = [[.1], [-.95, 1.15], [-1.6, .25, 2.1]][done.length - 1][i], f = served(d.id, d.v), q = makePlate(.95), s0 = d.id === 'fish' ? .72 : isVeg(d.id) ? .85 : .9;
+      q.position.set(-3.4, 0, z); f.obj.position.set(-3.4, .08, z); f.obj.scale.setScalar(s0); g.add(q, f.obj); src.push({ ...d, o: f.obj, home: [-3.4, .08, z], s0, on: false });
       if (d.v > 1.35) { const s = makeSmoke(); s.obj.position.y = .4; f.obj.add(s.obj); puffs.push(s); }
     });
     bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(bell.obj);

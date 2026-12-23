@@ -8,6 +8,26 @@ export function memo<T>(key: string, make: () => T): T {
   return cache.get(key) as T;
 }
 
+// ---- texturas prontas ----
+// Gerar tudo na hora custava segundos no tablet. `npm run assar` salva cada textura em src/assets/prontos
+// e aqui elas só são abertas. Sem o arquivo (modelo novo, ainda não assado), a textura é gerada na hora.
+const files = import.meta.glob<string>('../assets/prontos/*.webp', { eager: true, query: '?inline', import: 'default' });
+const ready = new Map<string, HTMLImageElement>();
+export const baking = new URLSearchParams(location.search).has('assar');
+/** Tudo que foi gerado nesta sessão, para a ferramenta de assar. */
+export const made = new Map<string, HTMLCanvasElement>();
+export const fileName = (key: string) => key.replace(/[^\w-]/g, '_');
+/** URL da imagem pronta, se existir. */
+export const readyURL = (key: string) => baking ? undefined : files[`../assets/prontos/${fileName(key)}.webp`];
+export async function loadTextures() {
+  if (baking) return;
+  await Promise.all(Object.entries(files).filter(([f]) => !f.includes('/icone_')).map(async ([f, url]) => { const i = new Image(); i.src = url; await i.decode(); ready.set(f.slice(f.lastIndexOf('/') + 1, -5), i); }));
+}
+function pre(key: string, srgb: boolean) {
+  const i = ready.get(fileName(key)); if (!i) { if (!baking) console.info('textura sem versão pronta:', key); return; }
+  const t = new THREE.Texture(i); t.needsUpdate = true; return finish(t, srgb);
+}
+
 type RGB = [number, number, number];
 export const hex = (c: string): RGB => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 export const mixRGB = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -20,8 +40,8 @@ export function tileNoise(u: number, v: number, f: number, seed = 0, oct = 4) {
 }
 
 function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-function wrap(c: HTMLCanvasElement, srgb: boolean) {
-  const t = new THREE.CanvasTexture(c);
+const wrap = (c: HTMLCanvasElement, srgb: boolean, key: string) => { if (baking) made.set(key, c); return finish(new THREE.CanvasTexture(c), srgb); };
+function finish(t: THREE.Texture, srgb: boolean) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -30,17 +50,19 @@ function wrap(c: HTMLCanvasElement, srgb: boolean) {
 /** Textura de cor a partir de uma função (u,v 0..1) => [r,g,b] 0..255. */
 export function colorTex(key: string, w: number, h: number, f: (u: number, v: number, x: number, y: number) => RGB) {
   return memo('c:' + key, () => {
+    const p0 = pre('c:' + key, true); if (p0) return p0;
     const c = canvas(w, h), x2 = c.getContext('2d')!, d = x2.createImageData(w, h);
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
       const p = f(x / w, y / h, x, y); d.data[i] = p[0]; d.data[i + 1] = p[1]; d.data[i + 2] = p[2]; d.data[i + 3] = 255;
     }
-    x2.putImageData(d, 0, 0); return wrap(c, true);
+    x2.putImageData(d, 0, 0); return wrap(c, true, 'c:' + key);
   });
 }
 
 /** Mapa de normais a partir de uma altura (u,v) => 0..1. `k` = força do relevo. */
 export function normalTex(key: string, w: number, h: number, k: number, f: (u: number, v: number) => number) {
   return memo('n:' + key, () => {
+    const p0 = pre('n:' + key, false); if (p0) return p0;
     const H = new Float32Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) H[y * w + x] = f(x / w, y / h);
     const c = canvas(w, h), x2 = c.getContext('2d')!, d = x2.createImageData(w, h);
@@ -49,24 +71,25 @@ export function normalTex(key: string, w: number, h: number, k: number, f: (u: n
       const l = 1 / Math.hypot(dx, dy, 1);
       d.data[i] = (-dx * l * .5 + .5) * 255; d.data[i + 1] = (dy * l * .5 + .5) * 255; d.data[i + 2] = (l * .5 + .5) * 255; d.data[i + 3] = 255;
     }
-    x2.putImageData(d, 0, 0); return wrap(c, false);
+    x2.putImageData(d, 0, 0); return wrap(c, false, 'n:' + key);
   });
 }
 
 /** Mapa de rugosidade (canal verde) a partir de (u,v) => 0..1. */
 export function roughTex(key: string, w: number, h: number, f: (u: number, v: number) => number) {
   return memo('r:' + key, () => {
+    const p0 = pre('r:' + key, false); if (p0) return p0;
     const c = canvas(w, h), x2 = c.getContext('2d')!, d = x2.createImageData(w, h);
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
       const v = clamp(f(x / w, y / h), 0, 1) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
     }
-    x2.putImageData(d, 0, 0); return wrap(c, false);
+    x2.putImageData(d, 0, 0); return wrap(c, false, 'r:' + key);
   });
 }
 
 /** Textura desenhada com a API 2D do canvas (padrões, rótulos, estampas). */
 export function drawTex(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, srgb = true) {
-  return memo('d:' + key, () => { const c = canvas(w, h); draw(c.getContext('2d')!, w, h); return wrap(c, srgb); });
+  return memo('d:' + key, () => { const p0 = pre('d:' + key, srgb); if (p0) return p0; const c = canvas(w, h); draw(c.getContext('2d')!, w, h); return wrap(c, srgb, 'd:' + key); });
 }
 
 /** Clona a textura com outra repetição (a imagem é compartilhada). */

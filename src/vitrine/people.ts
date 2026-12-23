@@ -31,6 +31,8 @@ const POSES: Pose[] = ['idle', 'table', 'wave', 'yay', 'carry', 'note', 'proud',
 const FACES: Face[] = ['ok', 'yay', 'yuck', 'chew'];
 
 export const views: Record<string, () => View> = {
+  /** ícone do jogo instalado: foto 512x512 -> public/icone-*.png */
+  icone: () => stage({ t: [0, 1.98, 0], w: 1.75, h: 1.75, pitch: .04 }, [who(0, 0, 0, 'idle', 'yay')]),
   todos: () => stage({ t: [0, 1.15, 0], w: 6.9, h: 3, pitch: .12 }, six.map(i => who(i, (i - 2.5) * 1.1))),
   costas: () => stage({ t: [0, 1.15, 0], w: 6.9, h: 3, pitch: .12 }, six.map(i => who(i, (i - 2.5) * 1.1, 0, 'idle', 'ok', {}, Math.PI * .85))),
   rosto: () => stage({ t: [0, 1.72, 0], w: 1.7, h: 1.6, pitch: .08 }, [who(0, 0)]),

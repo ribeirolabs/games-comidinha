@@ -283,7 +283,7 @@ function makeFish(done: number): Food {
     cutX: i => CUTS[i] + parts[i].position.x + gaps[i] / 2,
     cutSize: i => ({ top: th(CUTS[i]), half: hz(CUTS[i]) }),
   };
-  return Object.assign(food('fish', obj, [pele, carne, olho, boca], done), { fish });
+  return Object.assign(food('fish', obj, [pele, carne, olho, boca], done), { cut: fish });
 }
 
 // ---- grãos de arroz ----
@@ -300,8 +300,8 @@ function grains(n: number, size: number, m: THREE.Material, seed: number, at: (i
   o.castShadow = false; o.receiveShadow = true; o.computeBoundingSphere(); return o;
 }
 const GOLD = PI * (3 - Math.sqrt(5));
-const riceTri = (): Tri => tri({ c: ['#cfc29c', '#fffcf5', '#3a271d'], normal: rep(bumps.fine(), 2), rough: [.4, .55, .95], coat: [.3, .12, 0], bump: [.1, .15, .5], freq: 5, glow: [.03, .2, 0] });
-const riceBase = (): Tri => tri({ c: ['#c0b390', '#f6ecd9', '#1f1612'], normal: rep(bumps.fine(), 2), rough: [.7, .8, 1], coat: [0, 0, 0], freq: 5, glow: [.03, .24, 0] });
+const riceTri = (): Tri => tri({ c: ['#e6dcc3', '#fffcf5', '#3a271d'], normal: rep(bumps.fine(), 2), rough: [.4, .55, .95], coat: [.3, .12, 0], bump: [.1, .15, .5], freq: 5, glow: [.03, .2, 0] });
+const riceBase = (): Tri => tri({ c: ['#d8cdb2', '#f6ecd9', '#1f1612'], normal: rep(bumps.fine(), 2), rough: [.7, .8, 1], coat: [0, 0, 0], freq: 5, glow: [.03, .24, 0] });
 /** Tigela de cerâmica com pé, parede com espessura e beiço claro sem esmalte. */
 function bowl(r: number, h: number, color: string, rim: string) {
   const g = group();

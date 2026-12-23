@@ -18,6 +18,7 @@ export const canvas = document.getElementById('c') as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 
@@ -60,9 +61,28 @@ export function makeWorld(o: { bg?: string; sun?: string; sunPower?: number; amb
 
 // ---- pós: oclusão de ambiente, saída e acabamento ----
 let composer: EffectComposer | null = null, ao: any, rp: RenderPass, world: World;
-/** 2 = tudo; 1 = sem oclusão de ambiente; 0 = leve (sem pós). Cai sozinho se o tablet não acompanhar. */
+/**
+ * Níveis de qualidade, do mais bonito ao mais leve. q: 2 = tudo; 1 = sem oclusão de ambiente; 0 = sem pós.
+ * O nível é medido durante o carregamento. Depois só muda com a tela coberta (safePoint), porque trocar no meio do jogo dá travadinha.
+ */
+const LEVELS = [{ q: 2, dpr: 2 }, { q: 2, dpr: 1.5 }, { q: 1, dpr: 1.5 }, { q: 1, dpr: 1.2 }, { q: 0, dpr: 1.2 }, { q: 0, dpr: .9 }];
+const fixed = params.has('q'); let level = 0;
 export let quality = Number(params.get('q') ?? 2);
 let dpr = Math.min(params.has('dpr') ? Number(params.get('dpr')) : 2, window.devicePixelRatio || 1);
+function setLevel(n: number) { level = clamp(n, 0, LEVELS.length - 1); const l = LEVELS[level]; dpr = Math.min(l.dpr, window.devicePixelRatio || 1); if (l.q !== quality || !composer) setQuality(l.q); else size(true); }
+/** Desenha a cena atual em cada nível e fica no primeiro que sobra tempo. */
+export function chooseLevel() {
+  if (fixed) return; let n = 0; try { n = Math.max(0, Number(localStorage.getItem('comidinha-nivel') ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)) - 1); } catch { /* sem memória */ }
+  const gl = renderer.getContext(), px = new Uint8Array(4), once = () => { renderer.shadowMap.needsUpdate = true; draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  for (; n < LEVELS.length; n++) {
+    setLevel(n); once(); once(); const t = [0, 0, 0].map(() => { const a = performance.now(); once(); return performance.now() - a; }).sort((a, b) => a - b); if (t[1] < 12) break;
+  }
+  keep();
+}
+const keep = () => { try { localStorage.setItem('comidinha-nivel', String(level)); } catch { /* sem memória */ } };
+let avg = 1 / 60;
+/** Chame com a tela coberta: se o jogo estava lento, desce um nível agora. */
+export function safePoint() { if (!fixed && avg > .021 && level < LEVELS.length - 1) { setLevel(level + 1); keep(); avg = 1 / 60; } }
 const Finish = {
   uniforms: { tDiffuse: { value: null }, asp: { value: 1 } },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -84,7 +104,7 @@ function setup() {
   composer.addPass(new OutputPass()); if (quality > 1) composer.addPass(new FXAAPass()); composer.addPass(new ShaderPass(Finish));
   size(true);
 }
-export function setWorld(w: World) { world = w; if (!composer && quality > 0) setup(); if (ao) ao.scene = w.scene; if (rp) rp.scene = w.scene; }
+export function setWorld(w: World) { world = w; renderer.shadowMap.needsUpdate = true; if (!composer && quality > 0) setup(); if (ao) ao.scene = w.scene; if (rp) rp.scene = w.scene; }
 export function setQuality(q: number) { quality = q; ao = undefined; setup(); }
 
 let sw = 0, sh = 0;
@@ -132,15 +152,30 @@ export function draw() {
   size(); if (!world) return; placeCamera();
   if (composer) composer.render(); else renderer.render(world.scene, camera);
 }
-/** Laço principal. Se ficar lento por um tempo, baixa a resolução e depois a qualidade. */
+/** Laço principal. */
 export function run(after: () => void) {
-  let last = performance.now(), slow = 0; const auto = !params.has('q'), speed = Number(params.get('vel') ?? 1);
+  let last = performance.now(), odd = false; const speed = Number(params.get('vel') ?? 1);
   const frame = (t: number) => {
     requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden) return;
-    if (auto && raw < .4) { slow = clamp(slow + (raw > .027 ? 1 : -.7), 0, 60); if (slow >= 60) { slow = 0; if (dpr > 1.3) dpr = Math.max(1.25, dpr - .35); else if (quality > 0) setQuality(quality - 1); else if (dpr > .8) dpr = .8; } }
-    const dt = Math.min(raw, .06) * speed; for (let left = dt; left > 0; left -= .06) step(Math.min(left, .06)); draw(); after();
+    if (raw < .2) avg += (raw - avg) * .02;
+    const dt = Math.min(raw, .06) * speed; for (let left = dt; left > 0; left -= .06) step(Math.min(left, .06));
+    odd = !odd; if (odd) renderer.shadowMap.needsUpdate = true; // sombra a cada dois quadros: metade do custo, ninguém nota
+    draw(); after();
   };
   requestAnimationFrame(frame);
+}
+
+/**
+ * Compila os materiais e envia texturas e geometrias para a placa de vídeo antes de o jogo começar,
+ * para nada travar na primeira vez que aparece. `extra` = objetos que só entram em cena depois.
+ */
+export async function prewarm(w: World, s: Shot, extra: THREE.Object3D[] = []) {
+  const old = world, os: Shot = { ...shot, t: [...shot.t] }, g = new THREE.Group(); g.add(...extra); g.position.set(...s.t); w.scene.add(g); setWorld(w); setShot(s); placeCamera();
+  const hid: THREE.Object3D[] = [], cull: THREE.Object3D[] = []; w.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
+  const rt = quality > 0 ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }) : null; // o mesmo tipo de alvo do jogo: outro alvo geraria outros programas
+  renderer.setRenderTarget(rt); await renderer.compileAsync(w.scene, camera); renderer.setRenderTarget(null); rt?.dispose();
+  renderer.shadowMap.needsUpdate = true; draw();
+  hid.forEach(o => { o.visible = false; }); cull.forEach(o => { o.frustumCulled = true; }); w.scene.remove(g); if (old) setWorld(old); setShot(os);
 }
 
 // ---- miniaturas ----
@@ -148,6 +183,6 @@ export function run(after: () => void) {
 export function photo(o: THREE.Object3D, s: Shot, px = 256): string {
   const w = makeWorld({ ambient: .95, sunPower: 2.4 }); w.scene.background = null; w.scene.add(o); w.setShadow(s.t, Math.max(s.w, s.h));
   const cam = new THREE.PerspectiveCamera(); placeCamera(s, cam, 1);
-  renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); renderer.clear(); renderer.render(w.scene, cam);
+  renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); renderer.clear(); renderer.shadowMap.needsUpdate = true; renderer.render(w.scene, cam);
   const url = canvas.toDataURL('image/png'); w.scene.remove(o); w.sun.shadow.map?.dispose(); w.sun.dispose(); sw = 0; size(true); return url;
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { photo, project, T, VH, VW, wait, type Shot } from '../core/engine';
+import { readyURL } from '../core/textures';
 import { clamp, smooth } from '../core/util';
 import { makeFood } from '../models/foods';
 import { COOK, NAME, VEG, type FoodId } from '../models/types';
@@ -16,9 +17,10 @@ const FRAME: Record<FoodId, Shot & { r?: [number, number, number] }> = {
   tomato: { t: [0, .4, 0], w: 1.25, h: 1.25, pitch: .5 }, carrot: { t: [0, .15, 0], w: 1.7, h: 1.7, pitch: .7, r: [0, .6, 0] },
 };
 export function thumb(id: FoodId, v = 1) {
-  return thumbs[id + v] ??= (() => { const f = makeFood(id, v), g = new THREE.Group(), { r, ...s } = FRAME[id]; g.add(f.obj); if (r) g.rotation.set(...r); return photo(g, s, 224); })();
+  return thumbs[id + v] ??= readyURL(`icone:${id}:${v}`) ?? (() => { const f = makeFood(id, v), g = new THREE.Group(), { r, ...s } = FRAME[id]; g.add(f.obj); if (r) g.rotation.set(...r); return photo(g, s, 224); })();
 }
-export function warmThumbs() { for (const i of [...COOK, ...VEG]) thumb(i, 1); for (const i of COOK) { thumb(i, 0); thumb(i, 2); } }
+/** Todos os ícones do jogo: [comida, estado]. */
+export const ICONS: [FoodId, number][] = [...[...COOK, ...VEG].map(i => [i, 1] as [FoodId, number]), ...COOK.flatMap(i => [[i, 0], [i, 2]] as [FoodId, number][])];
 export function img(id: FoodId, v = 1) { const i = new Image(); i.src = thumb(id, v); i.alt = NAME[id]; return i; }
 export const mark = (s: string) => { const i = document.createElement('i'); i.textContent = s; return i; };
 export function ticket(items: FoodId[] | null) { $('tk').replaceChildren(...(items ?? []).map(i => img(i))); $('tk').hidden = !items; }
