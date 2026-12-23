@@ -47,7 +47,7 @@ button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 #cards img{display:block;width:100%;aspect-ratio:1;border-radius:20%;background:radial-gradient(circle at 50% 40%,#fdf2d8,#f6deb0);pointer-events:none}
 /* casinhas dos restaurantes: telhado e a foto de dentro; fechada = cinza, colorindo de baixo para cima */
 #rooms{position:absolute;z-index:1;left:max(18px,env(safe-area-inset-left,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:clamp(8px,1.4vw,18px)}
-.casinha{--w:clamp(58px,min(9.2vw,15.5vh),132px);--r:#e58560;position:relative;display:block;width:var(--w);flex:none;filter:drop-shadow(0 3px 5px #4a332845)}
+.casinha{background:none;--w:clamp(58px,min(9.2vw,15.5vh),132px);--r:#e58560;position:relative;display:block;width:var(--w);flex:none;filter:drop-shadow(0 3px 5px #4a332845)}
 .casinha[data-room=praia]{--r:#2aa7d6}.casinha[data-room=fazenda]{--r:#cf4433}.casinha[data-room=neve]{--r:#3d5f9e}
 .telhado{display:block;height:calc(var(--w)*.34);background:var(--r);clip-path:polygon(50% 0,100% 82%,100% 100%,0 100%,0 82%)}
 .sala{position:relative;display:block;width:88%;aspect-ratio:1;margin:0 auto;border:calc(var(--w)*.055) solid #fffaf1;border-top:0;border-radius:0 0 18% 18%;overflow:hidden;background:#fffaf1}
