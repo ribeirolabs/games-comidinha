@@ -48,17 +48,18 @@ export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false, c
   S.mode = 'roll'; say('Vamos abrir a massa!'); hintNow(); S.hint = () => ({ k: 'roll', a: project(at(0, .6, Z0 + .2)), b: project(at(0, .6, Z1)) });
   await rollEnd; S.hint = null; sfx.plim(); stopRoll(); await fly(pin.obj, [0, 1.6, -7], undefined, .5, .6); pin.obj.visible = false; dough.obj.visible = false; pizza.obj.visible = true;
 
-  // ---- molho: a colher acompanha o dedo ----
-  let on = false, sauced!: () => void, tick = 0; const sauceEnd = new Promise<void>(r => sauced = r), lad: Vec3 = [-3.3, .3, .1];
-  const stopLad = onTick(dt => { const e = 1 - Math.exp(-dt * 26); ladle.position.set(mix(ladle.position.x, lad[0], e), mix(ladle.position.y, lad[1], e), mix(ladle.position.z, lad[2], e)); });
+  // ---- molho: a colher acompanha o dedo e o molho fica só onde ela passou ----
+  let on = false, sauced!: () => void, tick = 0, cover = 0, still = 0, full = 0; const sauceEnd = new Promise<void>(r => sauced = r), lad: Vec3 = [-3.3, .3, .1];
+  const stopLad = onTick(dt => {
+    still = on ? 0 : still + dt; const { cheia, basta, espera } = CFG.molho; if (S.mode === 'sauce' && (cover >= .985 || cover >= cheia && (!on || (full += dt) > .7) || cover >= basta && !on && still > espera)) { S.mode = 'busy'; on = false; did('sauce'); sauced(); } // quase tudo coberto: ela ainda termina a passada
+    const e = 1 - Math.exp(-dt * (on ? 60 : 26)); ladle.position.set(mix(ladle.position.x, lad[0], e), mix(ladle.position.y, lad[1], e), mix(ladle.position.z, lad[2], e)); });
   const spread = (x: number, y: number) => {
     const q = local(x, y, .15), dx = q[0], dz = q[2] - PZ, r = Math.hypot(dx, dz), inside = r < PIZZA_R + .1; lad[0] = q[0]; lad[1] = inside ? .16 : .6; lad[2] = q[2]; if (!inside) return;
-    const done = pizza.paint(dx, dz); if (T - tick > .16) { tick = T; sfx.spread(); }
-    if (done > CFG.molho && S.mode === 'sauce') { S.mode = 'busy'; did('sauce'); sauced(); }
+    cover = pizza.paint(dx, dz); if (T - tick > .16) { tick = T; sfx.spread(); }
   };
-  S.handlers.sauce = { down(x, y) { on = true; spread(x, y); }, move(x, y) { if (on && S.mode === 'sauce') spread(x, y); }, up(x, y) { on = false; if (S.mode !== 'sauce') return; lad[1] = .55; if (tapped(x, y)) teach('sauce'); else hintNow(); } };
+  S.handlers.sauce = { down(x, y) { on = true; spread(x, y); }, move(x, y) { if (on && S.mode === 'sauce') spread(x, y); }, up(x, y) { on = false; pizza.lift(); if (S.mode !== 'sauce') return; lad[1] = .55; if (tapped(x, y)) teach('sauce'); else hintNow(); } };
   S.mode = 'sauce'; say(sweet ? 'Agora espalha o chocolate!' : 'Agora espalha o molho!'); hintNow(); S.hint = () => ({ k: 'sauce', a: project(at(-1.1, .15, -.3)), b: project(at(1.1, .15, .5)) });
-  await sauceEnd; S.hint = null; lad[0] = -3.3; lad[1] = .3; lad[2] = .1; await tween(.5, u => pizza.fillSauce(u)); sfx.plim(); stopLad();
+  await sauceEnd; S.hint = null; lad[0] = -3.3; lad[1] = .3; lad[2] = .1; sfx.plim(); await wait(.45); stopLad();
 
   if (cheese) await grate({ stage, block: cheese, home: CH, z: PZ, r: 1.05, floor: .2, y: 1.25, set: k => pizza.setCheese(k, false) });
 

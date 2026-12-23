@@ -5,7 +5,8 @@ export type Mode = 'street' | 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'sto
 export type Menu = 'meal' | 'pizza' | 'snack';
 /** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`, passando por `via`. `rot` gira a mão (graus); `turn` = raio do círculo em volta de `a` (mexer). `k` = o que está ensinando. */
 export type Hint = { a: [number, number]; b?: [number, number]; via?: [number, number]; rot?: number; turn?: number; k: string } | null;
-export interface Cooked { id: FoodId; v: number }
+/** `sauce` = por onde ela passou o molho na pizza (`PizzaObj.sauce`) */
+export interface Cooked { id: FoodId; v: number; sauce?: Uint8Array }
 export interface Handler { down?(x: number, y: number): void; move?(x: number, y: number): void; up?(x: number, y: number): void }
 
 /** Estado que o jogo todo enxerga. */

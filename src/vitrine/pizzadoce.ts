@@ -44,7 +44,7 @@ export const views: Record<string, () => View> = {
   pontoSal: row([[['ham', 'olive'], 0, false], [['ham', 'olive'], 1, false], [['ham', 'olive'], 2, false]]),
   perto: row([[['berry', 'banana'], 1, true]], { t: [0, .1, .2], w: 3.8, h: 2.7, pitch: .84 }), pertoSal: row([[['ham', 'olive'], 1, false]], { t: [0, .1, .2], w: 3.8, h: 2.7, pitch: .84 }),
   creme: () => { const w = world(), p = makePizza(['berry'], true); for (let i = 0; i < 30; i++) { const t = i / 60; p.paint(-1.1 + 2.2 * (.5 - .5 * Math.cos(t * 9)), -1 + t * 2); } put(w, p.obj, 0, 0, .1, 1.3); put(w, makeLadle(true), .7, .2, .3); put(w, makeChocoBowl(), -3.6, 0, .2, 1.2); put(w, makeSauceBowl(), 3.6, 0, .2, 1.2); return { world: w, shot: K }; },
-  caindo: () => { const w = world(), p = makePizza(['berry', 'banana'], true); p.fillSauce(1); p.setCheese(1); p.setTopping('banana', 1); p.setTopping('berry', .6); put(w, p.obj, 0, 0, .1, 1.3); return { world: w, shot: K }; },
+  caindo: () => { const w = world(), p = makePizza(['berry', 'banana'], true); p.fill(); p.setCheese(1); p.setTopping('banana', 1); p.setTopping('berry', .6); put(w, p.obj, 0, 0, .1, 1.3); return { world: w, shot: K }; },
   comida: () => { const w = world(); [.2, .5, .84].forEach((k, i) => { const p = whole(['berry', 'banana'], 1, true); p.setEaten(k); put(w, makePlate(1.8), -3.6 + i * 3.6, 0, .2); put(w, p.obj, -3.6 + i * 3.6, .14, .2); }); return { world: w, shot: { ...K, w: 12 } }; },
   forno: () => { const w = world(), o = makeOven(); put(w, o.obj, 0, 0, 0); o.setFire(true); put(w, whole(['berry', 'banana'], .95, true).obj, ...OVEN_IN, .8); return { world: w, shot: K, update: o.update }; },
   icones: icons,

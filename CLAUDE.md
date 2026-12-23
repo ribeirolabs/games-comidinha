@@ -29,10 +29,11 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 - **A ajuda some** (mãozinha, linha amarela, anel no chão): cada coisa é ensinada só nas duas primeiras vezes (`helping()` em `src/game/state.ts`). Depois, só volta se ela ficar parada muito tempo ou tentar de um jeito que não funciona.
 - **Fogão de quatro bocas**, duas em cada linha.
 - **Arroz e feijão:** primeiro a água na panela, depois o grão. Com os dois juntos, um arrasto só da jarra enche as duas panelas.
-- **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima.
+- **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima. Na bisnaga ele segue o desenho do jogo; na pizza, o dedo dela.
 - **Ralar o queijo** (pizza salgada, carbonara e macarrões) é um gesto só: ela leva o pedaço ao ralador, que fica em cima da comida, e passeia com o dedo; conta o tempo se mexendo (`CFG.ralar`), não as passadas, e o que já ralou não se perde. A fatia do hambúrguer continua fatia.
 - **Calabresa e tomate no fatiador**, em qualquer prato: meia calabresa (ou meio tomate) vai da tigela até o fatiador e, no mesmo gesto, o dedo passeia para lá e para cá. Conta o tempo se mexendo (`CFG.fatiar`), como no ralador, e as rodelas caem uma a uma. As que caem são as mesmas que vão para a pizza, o prato ou o pão. Com os dois no pedido, o fatiador fica e só troca o alimento. As outras comidas continuam na faca.
 - **Abrir a massa** pede umas três idas e voltas do rolo (`CFG.massa`), e ela cresce aos poucos. Rabisco rápido não abre tudo; levantar o dedo não perde nada.
+- **Molho da pizza fica exatamente onde ela passou** (e o creme da doce), até a mesa do cliente. Nada se completa sozinho, e faltar um cantinho não piora a avaliação (`CFG.molho` diz quando acaba).
 - **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
 - **Batata frita** (só no lanche, no lugar de um dos complementos, nunca nos primeiros pedidos): um arrasto só empurra o topo do cortador para baixo; o que já desceu não volta. Os palitos são os mesmos do cortador até o prato. Tem ponto próprio, e faltar no prato é erro.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.

@@ -45,7 +45,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeRollingPin(): { obj, roll(d) }` rolo ao longo de x, corpo ≈3.2 e raio ≈.28, origem no eixo; `roll(d)` gira como se tivesse andado d em z
 - `makeSauceBowl()`, `makeCheeseBowl(): Group` tigelas de raio ≈.7; `makeLadle(): Group` colher com molho, origem no fundo da concha, cabo para +x -z e para cima
 - `makePizza(tops: ToppingId[]): PizzaObj` massa aberta e vazia no começo:
-  - `paint(x, z): number` passa molho em volta do ponto (espaço da pizza) e devolve quanto já cobriu (0..1); `fillSauce(k)` completa o que falta
+  - `paint(x, z): number` passa molho em volta do ponto (espaço da pizza) e devolve quanto já cobriu (0..1); nada se completa sozinho. `lift()` = o dedo saiu; `sauce` = onde tem molho, para `complete(v, sauce)` montar a mesma pizza no prato; `fill()` = molho em tudo (ícone, vitrine)
   - `setCheese(k)` queijo caindo de y≈1.5 e cobrindo; `setTopping(id, k)` pedaços caindo e pousando espalhados, sem esconder os outros recheios
   - `setDone(v)` 0 cru, 1 assado e derretido, 2 queimado; `setEaten(k)` fatias somem uma a uma
   - `complete(v, sauce?)` pronta de uma vez (para o prato, o ícone e o salão)
@@ -119,7 +119,7 @@ Mesmas medidas e origem do peixe, do arroz e da cenoura de foods.ts/prep.ts, par
 - `makeCorn(): Food` espiga inteira; `makeCutCorn(): Food` espiga na tábua, em 3 cortes, com `cut` completo e `serve`
 
 ## pizza.ts (novos)
-- `makeCutTopping` aceita também 'ham', 'olive', 'berry', 'banana'; `makePizza(tops, sweet = false)` aceita ToppingId e FruitId. Com `sweet`, `paint/fillSauce` espalham creme de chocolate e não há queijo
+- `makeCutTopping` aceita também 'ham', 'olive', 'berry', 'banana'; `makePizza(tops, sweet = false)` aceita ToppingId e FruitId. Com `sweet`, `paint` espalha creme de chocolate e não há queijo
 - `makeChocoBowl(): Group` tigela do creme de chocolate (par da makeSauceBowl)
 
 ## sweets.ts (bolo e milk-shake)

@@ -22,8 +22,8 @@ export const CFG = {
   corte: .7, corteMeio: .35,
   /** massa da pizza: quantas idas e voltas do rolo até abrir, e o mínimo de segundos se mexendo, para um rabisco rápido não abrir tudo */
   massa: { voltas: 3, min: 2.8 },
-  /** quanto da pizza precisa de molho; o resto se completa sozinho */
-  molho: .75,
+  /** molho e creme da pizza ficam só onde ela passou. Acaba com `cheia` coberta, ou com `basta` e `espera` segundos sem o dedo */
+  molho: { cheia: .88, basta: .7, espera: 1 },
   /** quanto do risco (ketchup, mostarda) ou da cobertura do sorvete ela precisa passar; o resto se completa sozinho */
   risco: .7,
   /** cobertura e enfeites: segundos passando por cima que já valem como pronto, mesmo sem cobrir tudo */

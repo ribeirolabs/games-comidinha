@@ -114,9 +114,9 @@ const flourTex = () => drawTex('pizza:farinha', 512, 512, (g, w, h) => {
 
 // ---- material em camadas ----
 const blank = () => memo('pizza:semMolho', () => { const t = new THREE.DataTexture(new Uint8Array(4), 2, 2, THREE.RedFormat); t.needsUpdate = true; return t; });
-interface Layers { uMask: { value: THREE.Texture }; uFill: { value: number }; uRaw: { value: number }; uMelt: { value: number }; uDone: { value: number }; uCut: { value: number }; uSweet: { value: number } }
+interface Layers { uMask: { value: THREE.Texture }; uRaw: { value: number }; uMelt: { value: number }; uDone: { value: number }; uCut: { value: number }; uSweet: { value: number } }
 function layered(mask: THREE.Texture, sweet = false): { m: THREE.MeshStandardMaterial; u: Layers } {
-  const u: Layers = { uMask: { value: mask }, uFill: { value: 0 }, uRaw: { value: 0 }, uMelt: { value: 0 }, uDone: { value: 0 }, uCut: { value: 0 }, uSweet: { value: sweet ? 1 : 0 } };
+  const u: Layers = { uMask: { value: mask }, uRaw: { value: 0 }, uMelt: { value: 0 }, uDone: { value: 0 }, uCut: { value: 0 }, uSweet: { value: sweet ? 1 : 0 } };
   const m = new THREE.MeshStandardMaterial({ roughness: .8 }); m.customProgramCacheKey = () => 'pizza';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { tD: { value: dataTex() }, tS: { value: sweet ? chocoTex() : sauceTex() }, tC: { value: cheeseTex() }, tN: { value: cheeseN() }, tG: { value: gratedTex() }, tB: { value: bumps.soft() } });
@@ -125,7 +125,7 @@ function layered(mask: THREE.Texture, sweet = false): { m: THREE.MeshStandardMat
         vP = position; vCap = aCap; { float r = length(position.xz); transformed.y += min(uDone, 1.) * smoothstep(.02, .2, position.y) * (.012 + .05 * smoothstep(1.2, 1.4, r)); }
         if (aCap > .5 && uCut < .5) transformed = vec3(0., .01, 0.); // lado das fatias: escondido enquanto está inteira`); // a borda cresce no forno
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying float vCap; varying vec3 vP; uniform mat3 normalMatrix; uniform sampler2D uMask, tD, tS, tC, tN, tG, tB; uniform float uFill, uRaw, uMelt, uDone, uCut, uSweet;
+        varying float vCap; varying vec3 vP; uniform mat3 normalMatrix; uniform sampler2D uMask, tD, tS, tC, tN, tG, tB; uniform float uRaw, uMelt, uDone, uCut, uSweet;
         const float PX = 1. / 64.; float pzR; vec2 pzT;`)
       .replace('#include <map_fragment>', `
         vec2 q = vP.xz, uvI = vec2(q.x, -q.y) / 3.1 + .5, uvM = q / 3.1 + .5; float r = length(q); vec3 D = texture2D(tD, uvI).rgb;
@@ -137,20 +137,20 @@ function layered(mask: THREE.Texture, sweet = false): { m: THREE.MeshStandardMat
         raw = mix(raw, vec3(.93, .80, .60), uSweet * .4); gold = mix(gold, mix(vec3(.80, .50, .20), vec3(.62, .30, .085), smoothstep(.4, .85, D.r)), uSweet * .65); // doce: borda clara
         vec3 c = mix(raw, gold, A); pzR = .82;
         // molho
-        float m0 = texture2D(uMask, uvM).r, m = max(m0, uFill), lim = r + (D.r - .5) * .13;
+        float m0 = texture2D(uMask, uvM).r, m = m0, lim = r + (D.r - .5) * .13;
         float s = smoothstep(.36, .52, m + (D.g - .5) * .3) * smoothstep(1.27, 1.21, lim), edge = s * (1. - s) * 4.;
-        vec2 gm = vec2(texture2D(uMask, uvM + vec2(PX, 0.)).r - texture2D(uMask, uvM - vec2(PX, 0.)).r, texture2D(uMask, uvM + vec2(0., PX)).r - texture2D(uMask, uvM - vec2(0., PX)).r) * (1. - uFill);
+        vec2 gm = vec2(texture2D(uMask, uvM + vec2(PX, 0.)).r - texture2D(uMask, uvM - vec2(PX, 0.)).r, texture2D(uMask, uvM + vec2(0., PX)).r - texture2D(uMask, uvM - vec2(0., PX)).r);
         vec3 sc = texture2D(tS, uvI).rgb; sc = mix(sc, sc * mix(vec3(.72, .55, .5), vec3(.78, .68, .62), uSweet), A * .6); c = mix(c * (1. - edge * .25), sc, s); pzR = mix(pzR, mix(.36, mix(.42, .2, A), uSweet), s); pzT = mix(pzT, pzT * 1.9 - gm * 1.6, s);
         { float w = r * 17. - atan(q.y, q.x) + D.r * 4.; pzT += q / max(r, .05) * cos(w) * .22 * s * uSweet; // marca da colher no creme, com um fio de luz que cresce ao assar
           c = mix(c, vec3(.36, .16, .075), smoothstep(.7, 1., sin(w)) * smoothstep(.36, .62, D.r) * (.35 + .4 * A) * s * uSweet); }
         // queijo ralado, ainda cru
         vec4 g = texture2D(tG, uvI); float gk = g.a * smoothstep(0., .25, uRaw * 1.3 - D.g * .5 - .25) * smoothstep(1.25, 1.2, lim); c = mix(c, g.rgb, gk); pzR = mix(pzR, .62, gk);
         // queijo derretido
-        float th = mix(1.1, .2, uMelt), k = smoothstep(th - .06, th + .07, D.b) * smoothstep(1.265, 1.225, lim + (D.b - .5) * .04);
+        float th = mix(1.1, .2 + .2 * (1. - s), uMelt), k = smoothstep(th - .06, th + .07, D.b) * smoothstep(1.265, 1.225, lim + (D.b - .5) * .04);
         vec3 cc = mix(vec3(.95, .78, .42), texture2D(tC, uvI).rgb, A); vec2 cn = texture2D(tN, uvI).rg * 2. - 1.;
         c = mix(c * (1. - k * (1. - k) * 1.2), cc, k); pzR = mix(pzR, .34, k); pzT = mix(pzT, vec2(cn.x, -cn.y) * .8, k);
         // corte lateral da fatia: miolo claro, base dourada
-        float y = vP.y; vec3 in_ = mix(vec3(.90, .74, .50), vec3(.62, .33, .12), smoothstep(.035, .01, y)); in_ = mix(in_, sc, smoothstep(.07, .078, y) * step(r, 1.24)); in_ = mix(in_, cc, smoothstep(.088, .094, y) * step(r, 1.24) * uMelt);
+        float y = vP.y; vec3 in_ = mix(vec3(.90, .74, .50), vec3(.62, .33, .12), smoothstep(.035, .01, y)); in_ = mix(in_, sc, smoothstep(.07, .078, y) * step(r, 1.24) * s); in_ = mix(in_, cc, smoothstep(.088, .094, y) * step(r, 1.24) * uMelt);
         c = mix(c, in_, vCap); pzT *= 1. - vCap; pzR = mix(pzR, .8, vCap);
         // riscos do cortador
         float an = atan(q.y, q.x) / 1.0471976, dl = abs(fract(an + .5) - .5) * 1.0471976 * r; c = mix(c, c * vec3(.42, .26, .18), uCut * (1. - vCap) * smoothstep(.022, .008, dl) * step(.02, y));
@@ -461,15 +461,21 @@ export interface PizzaObj {
   obj: THREE.Group;
   /** passa molho em volta do ponto e devolve quanto da pizza já cobriu (0..1) */
   paint(x: number, z: number): number;
-  fillSauce(k: number): void;
+  /** o dedo saiu: o próximo ponto não se liga a este */
+  lift(): void;
+  /** molho em toda parte, para ícone e vitrine; no jogo, só onde ela passou */
+  fill(): void;
+  /** onde tem molho: a mesma pizza no prato do cliente recebe isto em `complete` */
+  sauce: Uint8Array;
   /** `fall` = false: os fiapos só aparecem já pousados (quem cai é o que sai do ralador) */
   setCheese(k: number, fall?: boolean): void;
   setTopping(id: TopId, k: number): void;
   setDone(v: number): void;
   setEaten(k: number): void;
-  complete(v: number): void;
+  /** pronta de uma vez; sem `sauce`, com molho em toda parte (ícone, vitrine) */
+  complete(v: number, sauce?: Uint8Array): void;
 }
-const MN = 64, CELL = PIZZA_R * 2 / MN, BRUSH = .54, SAUCE_R = 1.2;
+const MN = 96, CELL = PIZZA_R * 2 / MN, BRUSH = .54, SAUCE_R = 1.2;
 const cell = (v: number) => clamp(Math.floor((v + PIZZA_R) / CELL), 0, MN - 1);
 const inside = () => memo('pizza:dentro', () => { let n = 0; for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) if (Math.hypot((i + .5) * CELL - PIZZA_R, (j + .5) * CELL - PIZZA_R) < SAUCE_R) n++; return n; });
 export function makePizza(tops: TopId[], sweet = false): PizzaObj {
@@ -501,9 +507,9 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
         const X = (i + .5) * CELL - PIZZA_R, Z = (j + .5) * CELL - PIZZA_R, t = clamp(((X - px) * dx + (Z - pz) * dz) / L, 0, 1), d = Math.hypot(X - px - dx * t, Z - pz - dz * t); if (d > BRUSH) continue;
         const v = 255 * smoothstep(BRUSH, BRUSH * .62, d), n = j * MN + i, o = mask[n]; if (v <= o) continue; mask[n] = v; ch = true; if (o < 115 && v >= 115 && X * X + Z * Z < SAUCE_R * SAUCE_R) cov++;
       }
-      if (ch) tex.needsUpdate = true; return Math.min(1, Math.max(cov / inside(), u.uFill.value));
+      if (ch) tex.needsUpdate = true; return cov / inside();
     },
-    fillSauce(k) { u.uFill.value = clamp(k, 0, 1); },
+    sauce: mask, lift() { lx = lz = 9; }, fill() { mask.fill(255); tex.needsUpdate = true; },
     setCheese(k, fallen = true) {
       if (sweet) return;
       k = clamp(k, 0, 1); if (k === cheese) return; cheese = k; const d = seeds.d;
@@ -521,7 +527,7 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
       for (const t of rec) { const c = (t.o.material as THREE.MeshStandardMaterial).color, q = BAKED[t.id]; c.setRGB(mix(mix(1, q[0], a), .06, b), mix(mix(1, q[1], a), .045, b), mix(mix(1, q[2], a), .04, b)); t.o.position.y = -.03 * a - low; }
     },
     setEaten(k) { const n = SLICES - Math.floor(clamp(k, 0, 1) * SLICES + 1e-4); u.uCut.value = k > 0 ? 1 : 0; if (n === left) return; left = n; obj.children[0].visible = n > 3; show(); },
-    complete(v) { self.fillSauce(1); self.setCheese(1); for (const id of tops) self.setTopping(id, 1); self.setDone(v); },
+    complete(v, sauce) { if (sauce) { mask.set(sauce); tex.needsUpdate = true; } else self.fill(); self.setCheese(1); for (const id of tops) self.setTopping(id, 1); self.setDone(v); },
   };
   obj.userData.free = () => tex.dispose(); // chamado por dispose()
   return self;
