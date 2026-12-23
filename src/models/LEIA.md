@@ -91,7 +91,10 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeCheeseBlock(): { obj, setLeft(k) }` pedaço de queijo com furinhos, 1 x .68 x .72, apoiado em y=0; `setLeft` gasta por baixo
 - `makeShreds(): { obj, emit(x, y, z, tx, tz, floor), update(dt) }` fiapos no ar, do ralador até (tx, tz)
 
-## slicer.ts (calabresa e tomate no fatiador)
+## onion.ts (cebola roxa)
+Só cor de vértice, sem textura. Meia cebola do fatiador, rodela da pizza, `makeBurgerOnion(r)` (três rodelas no hambúrguer) e `makeHotOnion()` com `fit(k)`: monte na louça (0) até o fio de rodelas atrás da salsicha (1). `HOT_N` = quantas rodelas vão no cachorro-quente.
+
+## slicer.ts (calabresa, tomate e cebola no fatiador)
 - `makeSlicer(): Group` rampa com uma lâmina; medidas em `SLICER` (inclinação, altura da lâmina)
 - `makeHalf(id, burger?): { obj, setLeft(k), setGrip(k) }` meia calabresa ou meio tomate com pegador; `setLeft` gasta pela ponta que encosta na lâmina
 - `makePile(id, n, burger?, a?, b?)` as rodelas (`burger` = as grossas, do pão): `drop()` solta mais uma, que cai de `a` até a tigela; `update(dt)`; `show(k)` mostra só as que sobraram. `n` = `topCount(tops, 'pepperoni')`, quantas a pizza leva
@@ -150,6 +153,8 @@ Bolo:
 - `makeCakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` enfeite sobre o bolo coberto, no espaço dele; mesmas regras do makeTopping do sorvete (granulado; fio de calda em vai e volta; oito cerejas, uma por fatia, que caem em sequência com setTime)
 - `makeCakeDone(frost: FrostId, sweets: SweetId[], v = 1): { obj, setEaten(k) }` igual ao que ela montou; some em 8 fatias, a primeira de frente para a câmera, mostrando o miolo. Para ícone, `setEaten(.13)` tira uma fatia
 Milk-shake:
+- `makeGlass()`: `fill`, `setWhip(k)` e `setStraw(k)` são separados; `strawAt` e `tilt` dizem de onde o canudo desce. `makeSiphon()` (bico em `SIPHON_LIP`), `makeStrawJar()`, `straw()`, `whipTop(k)` = altura do chantilly.
+- `makeShakeTop(id, whip)` e `makeShake(sabor, enfeites, got, whip)`: com `whip = false` o enfeite fica na bebida (superfície `flatS`).
 - `makeBlender(): { obj, jug, setBall(flavor, k), setMilk(k), setMix(k), setLevel(k), setPour(k), setPress(k), lid, button }` liquidificador ≈2.3 de altura
   - bola caindo; leite entrando de `MILK_FROM` (com o fio); batendo (redemoinho, e no fim a cor do sabor); `setLevel` 1 = cheio, 0 = vazio (já começa em 1, e `setMilk` volta a 1)
   - `jug: Group` o copo com tampa e conteúdo, filho de obj, origem na base do copo; o jogo levanta e inclina com rotation.z positivo (bico para -x). `setPour(k)`: o líquido fica na horizontal e acaba, com o fio caindo na vertical do bico até perto da altura de `obj`. `BLENDER_LIP: [x, y, z]` = ponta do bico no espaço do jug
@@ -157,7 +162,7 @@ Milk-shake:
 - `makeMilkJug(): Group` leiteira de raio ≈.45, `MILK_LIP: [x, y, z]` bico, para -x
 - `makeGlass(): { obj, setFill(flavor, k), setWhip(k) }` copo alto ≈1.7, enchendo (o fio é do liquidificador); chantilly subindo em espiral e, no fim (k > .68), o canudo entrando; `GLASS_TOP` = altura do chantilly pronto
 - `makeShakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` enfeite sobre o chantilly, no espaço do copo
-- `makeShake(flavor: FlavorId, sweets: SweetId[]): { obj, setEaten(k) }` pronto, com canudo, igual ao que ela montou; primeiro some o chantilly (até k ≈ .42), depois o nível desce
+- `makeShake(flavor, sweets, got?, whip = true): { obj, setEaten(k) }` pronto, com canudo e, com `whip`, chantilly, igual ao que ela montou; primeiro some o chantilly (até k ≈ .42), depois o nível desce
 
 ## Restaurantes (`src/models/rooms`)
 - Um arquivo por restaurante, cada um exporta um `Room` (`types.ts`): céu, cores da cozinha (`Look`) e `build()`, que monta tudo que não é cozinha. `index.ts` lista todos.

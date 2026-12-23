@@ -81,7 +81,7 @@ export async function shakeStage(want: FoodId[]): Promise<Cooked[]> {
 
   const cup = makeGlass(), plate = makePlate(1.4); cup.setFill(flavor, 1); cup.setWhip(0);
   await nextStage({ w: 9.6, h: 6, z: -.85 }, g => { stage = g; plate.position.set(0, 0, PZ); cup.obj.position.set(0, Y0, PZ); cup.obj.scale.setScalar(GLASS); g.add(plate, cup.obj); });
-  const cream = want.includes('whipped'), can = makeSiphon(), canHome = side3(-3.35, 0, 1.15), jar = makeStrawJar(), one = straw(), strawHome = side3(-3.35, .1, -.95); let w = 0; can.position.set(...canHome); jar.position.set(strawHome[0], 0, strawHome[2]); one.position.set(...strawHome); one.scale.setScalar(GLASS * .95); stage.add(can, jar, one);
+  const cream = want.includes('whipped'), can = makeSiphon(), canHome = side3(-3.35, 0, 1.75), jar = makeStrawJar(), one = straw(), strawHome = side3(-3.35, .1, -.1); let w = 0; can.position.set(...canHome); jar.position.set(strawHome[0], 0, strawHome[2]); one.position.set(...strawHome); one.scale.setScalar(GLASS * .95); stage.add(can, jar, one);
   const tops = sweetTools(stage, sweets, GLASS, id => makeShakeTop(id, cream));
   await bench({ stage, bell: BELL(), z: PZ, r: 1.2, top: Y0 + (cream ? GLASS_TOP : 1.6) * GLASS }, [
     // o chantilly sobe só enquanto ela segura a garrafa em cima do copo; soltou antes, ele espera do jeito que está
