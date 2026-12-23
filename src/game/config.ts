@@ -20,6 +20,8 @@ export const CFG = {
   okMinBatata: 6.5,
   /** quanto da linha a faca precisa percorrer para o corte acontecer; soltando antes, vale a partir de corteMeio */
   corte: .7, corteMeio: .35,
+  /** massa da pizza: quantas idas e voltas do rolo até abrir, e o mínimo de segundos se mexendo, para um rabisco rápido não abrir tudo */
+  massa: { voltas: 3, min: 2.8 },
   /** quanto da pizza precisa de molho; o resto se completa sozinho */
   molho: .75,
   /** quanto do risco (ketchup, mostarda) ou da cobertura do sorvete ela precisa passar; o resto se completa sozinho */

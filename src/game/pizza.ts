@@ -33,15 +33,17 @@ export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false, c
     });
   });
 
-  // ---- massa: o rolo segue o dedo; o que já passou não se perde ----
-  const Z0 = -1.5, Z1 = 1.55; let k = 0, pz = Z0, drag = false, rolled!: () => void;
+  // ---- massa: o rolo segue o dedo; abre aos poucos, pela distância e pelo tempo se mexendo, e o que já abriu não se perde ----
+  const Z0 = -1.5, Z1 = 1.55; const LEN = (Z1 - Z0) * 2 * CFG.massa.voltas; let k = 0, went = 0, pz = Z0, drag = false, rolled!: () => void;
   const rollEnd = new Promise<void>(r => rolled = r); let step = 0;
-  const stopRoll = onTick(dt => { const top = mix(.72, .2, k), h = drag ? top + .24 : top + .5 + Math.sin(T * 3) * .05; pin.obj.position.z = mix(pin.obj.position.z, pz, 1 - Math.exp(-dt * 28)); pin.obj.position.y = mix(pin.obj.position.y, h, 1 - Math.exp(-dt * 14)); });
-  const roll = (z: number) => { const d = z - pz; pz = z; pin.roll(d); k = Math.min(1, k + Math.abs(d) / (Z1 - Z0) * 1.15); dough.setOpen(k); step += Math.abs(d); if (step > .35) { step = 0; sfx.roll(); } if (k >= 1 && S.mode === 'roll') { S.mode = 'busy'; drag = false; did('roll'); rolled(); } };
+  const stopRoll = onTick(dt => {
+    if (went > 0 && k < 1) { const u = Math.min(went, LEN * dt / CFG.massa.min); went = Math.min(went - u, .5); k = Math.min(1, k + u / LEN); if (k > .999) k = 1; dough.setOpen(k); if (k >= 1 && S.mode === 'roll') { S.mode = 'busy'; drag = false; did('roll'); rolled(); } }
+    const top = mix(.72, .2, k), h = drag ? top + .24 : top + .5 + Math.sin(T * 3) * .05; pin.obj.position.z = mix(pin.obj.position.z, pz, 1 - Math.exp(-dt * 28)); pin.obj.position.y = mix(pin.obj.position.y, h, 1 - Math.exp(-dt * 14)); });
+  const roll = (z: number) => { const d = z - pz; pz = z; pin.roll(d); went += Math.abs(d); step += Math.abs(d); if (step > .35) { step = 0; sfx.roll(); } };
   S.handlers.roll = {
     down(x, y) { drag = true; pz = clamp(local(x, y, .5)[2], Z0, Z1); },
     move(x, y) { if (drag && S.mode === 'roll') roll(clamp(local(x, y, .5)[2], Z0, Z1)); },
-    up(x, y) { drag = false; if (S.mode !== 'roll') return; if (tapped(x, y)) teach('roll'); else hintNow(); },
+    up(x, y) { drag = false; went = 0; if (S.mode !== 'roll') return; if (tapped(x, y)) teach('roll'); else hintNow(); },
   };
   S.mode = 'roll'; say('Vamos abrir a massa!'); hintNow(); S.hint = () => ({ k: 'roll', a: project(at(0, .6, Z0 + .2)), b: project(at(0, .6, Z1)) });
   await rollEnd; S.hint = null; sfx.plim(); stopRoll(); await fly(pin.obj, [0, 1.6, -7], undefined, .5, .6); pin.obj.visible = false; dough.obj.visible = false; pizza.obj.visible = true;
