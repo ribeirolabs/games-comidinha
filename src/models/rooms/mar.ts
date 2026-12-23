@@ -240,7 +240,7 @@ function ripples(obj: THREE.Group) {
     return k;
   });
   const o = new THREE.Mesh(floorSheet(L, KX - .06, WALL + .1, 12, 3.3).translate(0, .008, 0), m); o.renderOrder = 2; o.userData.noShadow = true;
-  o.onBeforeRender = r => { m.color.copy(m.userData.c).multiplyScalar(r.getRenderTarget() ? 1 : .16); }; obj.add(o); // na qualidade leve a mistura já é na cor da tela
+  o.onBeforeRender = r => { m.color.copy(m.userData.c).multiplyScalar(r.getRenderTarget() ? 1 : .03); }; obj.add(o); // na qualidade leve a mistura já é na cor da tela
 }
 
 export const mar: Room = {
