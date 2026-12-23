@@ -24,7 +24,8 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 
 ### O que dá para cozinhar hoje
 - **Comida:** peixe, ovo frito, bife, arroz, feijão, tomate, cenoura, brócolis e milho. Arroz e feijão podem vir juntos (`CFG.arrozFeijao`): o fogão tem quatro bocas, frigideira na frente à esquerda e até duas panelas à direita, e a jarra enche as duas num arrasto só. Para testar: `?admin-pedido=egg,rice,beans`.
-- **Macarrão à carbonara** (dentro de comida): o primeiro vem no quarto pedido, depois aparece de vez em quando (`CFG.chanceMacarrao`). Para testar direto: `?admin-pedido=carbonara`.
+- **Macarrões** (dentro de comida): molho vermelho, vermelho com carne moída, branco, branco com brócolis e carbonara. O primeiro, no quarto pedido, é sempre o vermelho; depois aparece um de vez em quando (`CFG.chanceMacarrao`), sem repetir até passar por todos. Para testar: `?admin-pedido=redpasta`, `meatpasta`, `whitepasta`, `brocpasta` ou `carbonara`.
+- **Queijo ralado na hora** na pizza salgada, na carbonara e nos macarrões (`src/game/grate.ts`, `CFG.ralar`): o ralador fica em cima da comida e os fiapos já caem nela.
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido.
 - **Pizza doce** (dentro de pizza): creme de chocolate, morango e banana. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceDoce`). Para testar: `?admin-pedido=sweetpizza,berry`.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
@@ -37,6 +38,7 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 ### Rua, expediente e progresso
 - A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) é a tela inicial e o fim do expediente. O Igor adorou os prédios.
 - Metas somadas em `CFG.metas`; um expediente dá 4 corações, mais um por sobremesa. O progresso fica no aparelho (`src/game/progress.ts`): corações, restaurantes abertos e o ponto do dia.
+- Cada prédio lembra o salão dele (nave de aço rebitado e laranja, trem azul-marinho e dourado). A rua usa `light` e `ao` como a praia, para ter contraste. As texturas `rua-…` entram no `npm run assar`.
 - Testes, sem gravar nada: `?admin-coracoes=14` (o último restaurante alcançado espera o toque para abrir), `?admin-restaurante=praia` (tudo aberto), `?admin-expediente=1` (o dia acaba depois de um cliente).
 
 ### Próximas receitas (ideias do Igor)
@@ -52,7 +54,7 @@ https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório públ
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador e leite.
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador, leite e queijo no ralador.
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.

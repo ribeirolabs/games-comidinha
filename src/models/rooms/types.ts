@@ -5,13 +5,15 @@ import type { Build } from './kit';
 export type RoomId = 'casa' | 'praia' | 'fazenda' | 'neve' | 'arvore' | 'trem' | 'castelo' | 'mar' | 'espaco';
 
 /** Céu e sol, valem para o salão e para a bancada de preparo. `ambient` = força da luz de preenchimento. */
-export interface Sky { bg: string; sun: string; sunPower: number; ambient: number; /** cor do sol na bancada: quase branca, para a comida não mudar de cor */ bench: string }
+export interface Sky { bg: string; sun: string; sunPower: number; ambient: number; /** cor do sol na bancada: quase branca, para a comida não mudar de cor */ bench: string; /** claridade geral do salão, de paisagem e tudo; sem nada = 1. Baixe nos salões muito claros */ light?: number; /** sombra de contato (cantos, embaixo das mesas); sem nada = 1. Só na qualidade mais alta; `ambient` baixo dá contraste em todas */ ao?: number }
 
 /** Cores da cozinha. A miniatura do salão e a bancada de preparo usam as mesmas. */
 export interface Look {
   id: RoomId;
   /** armários, coifa e moldura, geladeira */
   cabinet: string; trim: string; fridge: string;
+  /** coluna que separa a cozinha, soleira e viga da coifa em metal desta cor; sem nada = madeira */
+  beam?: string;
   /** azulejo da parede: cor do meio, a clara, a escura e o rejunte */
   tile: [string, string, string, string];
   /** ladrilho do chão: as duas cores e o rejunte */

@@ -19,9 +19,9 @@ type Geo = THREE.BufferGeometry;
 type U<V> = { value: V };
 export type Vec = [number, number, number];
 const TAU = PI * 2;
-const share = (key: string, make: () => Geo) => memo('carb:g:' + key, () => { const g = make(); g.userData.shared = true; return g; });
-const quiet = <M extends THREE.Mesh>(o: M, order = 0): M => { o.castShadow = false; o.receiveShadow = false; o.userData.noShadow = true; o.renderOrder = order; o.frustumCulled = false; return o; };
-const lin = (c: string, k = 1) => new THREE.Color(c).multiplyScalar(k);
+export const share = (key: string, make: () => Geo) => memo('carb:g:' + key, () => { const g = make(); g.userData.shared = true; return g; });
+export const quiet = <M extends THREE.Mesh>(o: M, order = 0): M => { o.castShadow = false; o.receiveShadow = false; o.userData.noShadow = true; o.renderOrder = order; o.frustumCulled = false; return o; };
+export const lin = (c: string, k = 1) => new THREE.Color(c).multiplyScalar(k);
 
 // ---- medidas que o jogo pode usar ----
 /** De onde sai o fio de creme de makePanMix: ponha aqui a borda da tigela (relativo à origem do makePanMix). */
@@ -35,11 +35,11 @@ export const NEST_IN_PAN: Vec = [.77, .72, .77];
 
 // ---- caminhos dos fios ----
 const N = 132, S = 30, NEST_R = 1.15, RAW_L = 1.5;
-const POSE = { raw: 0, fan: 1, half: 2, loose: 3, nest: 4, hard: 5 } as const, POSES = 6;
+export const POSE = { raw: 0, fan: 1, half: 2, loose: 3, nest: 4, hard: 5 } as const, POSES = 6;
 /** superfície do ninho: monte baixo com um redemoinho alto no meio */
-const domeY = (r: number) => .56 * (1 - Math.min(1, r / NEST_R) ** 2.5) + .46 * Math.exp(-((r / .44) ** 2));
+export const domeY = (r: number) => .56 * (1 - Math.min(1, r / NEST_R) ** 2.5) + .46 * Math.exp(-((r / .44) ** 2));
 interface Paths { tex: THREE.DataTexture; top(x: number, z: number): number }
-const paths = (): Paths => memo('carb:caminhos', () => {
+export const paths = (): Paths => memo('carb:caminhos', () => {
   const W = S + 1, d = new Float32Array(W * N * POSES * 4), r = rng(12), put = (p: number, s: number, i: number, a: number, R: number, y: number) => { const o = ((p * N + s) * W + i) * 4; d[o] = a; d[o + 1] = R; d[o + 2] = y; d[o + 3] = 1; };
   // --- ninho: feixes de fios paralelos, todos girando para o mesmo lado, uns por cima dos outros
   const strands: { c: number; az: number; rho: number; a0: number; sw: number; lift: number; b: number; e: number }[] = [];
@@ -92,28 +92,34 @@ const paths = (): Paths => memo('carb:caminhos', () => {
 
 // ---- mordida ----
 /** Frente da mordida, em dentadas, avançando da frente para trás. 0 = inteiro, 1 = comido. Igual em JS e no shader. */
-const BITE = `float bite(vec2 p, float k) { if (k <= 0.) return 0.; float a = dot(p, vec2(.5, .866)), b = dot(p, vec2(.866, -.5)); float d = a + .2 * abs(sin(b * 2.6 + .5)) - .1; float th = mix(1.5, -1.62, k); return smoothstep(th, th + .34, d); }`;
-const bite = (x: number, z: number, k: number) => { if (k <= 0) return 0; const a = x * .5 + z * .866, b = x * .866 - z * .5, th = mix(1.5, -1.62, k); return smoothstep(th, th + .34, a + .2 * Math.abs(Math.sin(b * 2.6 + .5)) - .1); };
-const NOISE = `float th(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+export const BITE = `float bite(vec2 p, float k) { if (k <= 0.) return 0.; float a = dot(p, vec2(.5, .866)), b = dot(p, vec2(.866, -.5)); float d = a + .2 * abs(sin(b * 2.6 + .5)) - .1; float th = mix(1.5, -1.62, k); return smoothstep(th, th + .34, d); }`;
+export const bite = (x: number, z: number, k: number) => { if (k <= 0) return 0; const a = x * .5 + z * .866, b = x * .866 - z * .5, th = mix(1.5, -1.62, k); return smoothstep(th, th + .34, a + .2 * Math.abs(Math.sin(b * 2.6 + .5)) - .1); };
+export const NOISE = `float th(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float tn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(th(i), th(i + vec3(1,0,0)), f.x), mix(th(i + vec3(0,1,0)), th(i + vec3(1,1,0)), f.x), f.y), mix(mix(th(i + vec3(0,0,1)), th(i + vec3(1,0,1)), f.x), mix(th(i + vec3(0,1,1)), th(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 
 // ---- material dos fios ----
 const CREAM = '#ffd97c';
+/** Molho posto por cima, num pedaço de cada vez: onde o dedo passou (uMa, máscara de 2.4 de lado) e o que o jogo completa (uFi). 0..1. */
+export const SAUCE = `uniform sampler2D uMa; uniform float uFi;
+  float sauce(vec2 p) { float a = atan(p.y, p.x), g = 1.02 + .03 * sin(a * 3. + 1.) + .05 * sin(a * 7. + 2.2) + .03 * sin(a * 12. + .5); return max(texture2D(uMa, p / 2.4 + .5).r, uFi * smoothstep(g, g - .16, length(p))); }`;
+const none = () => memo('carb:semMolho', () => { const t = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat); t.needsUpdate = true; return t; });
 function uniforms() {
   return {
     /** pose e escala (raio, altura, subida) de onde sai e para onde vai */
     uA: { value: new THREE.Vector4(4, 1, 1, 0) }, uB: { value: new THREE.Vector4(4, 1, 1, 0) }, uK: { value: 1 }, uH: { value: 0 },
     uFk: { value: 1 }, uSway: { value: 0 }, uPh: { value: 0 }, uWid: { value: .024 }, uEat: { value: 0 }, uTurn: { value: new THREE.Vector3() },
     uD: { value: 1 }, uCr: { value: 0 }, uPo: { value: new THREE.Vector2(0, 0) }, uWy: { value: -9 },
+    /** molho: máscara e quanto completar; cor, sombra entre os fios e na beirada deles */
+    uMa: { value: none() as THREE.Texture }, uFi: { value: 0 }, uCream: { value: lin(CREAM) }, uDp: { value: new THREE.Vector3(.74, .5, .22) }, uDe: { value: new THREE.Vector3(.72, .52, .26) },
   };
 }
 type PU = ReturnType<typeof uniforms>;
 function pastaMat(u: PU, base: boolean) {
   const m = new THREE.MeshStandardMaterial({ roughness: .5, side: base ? THREE.FrontSide : THREE.DoubleSide }); m.forceSinglePass = true; m.customProgramCacheKey = () => 'carb:massa' + base;
-  const c = [lin('#e2ac45'), lin('#efbd55'), lin('#7a3c14'), lin('#24160f')], cr = lin(CREAM), blue = lin('#4fa8cf');
+  const c = [lin('#e2ac45'), lin('#efbd55'), lin('#7a3c14'), lin('#24160f')], blue = lin('#4fa8cf');
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { tP: { value: paths().tex }, uC: { value: c }, uCream: { value: cr }, uBlue: { value: blue } });
+    Object.assign(s.uniforms, u, { tP: { value: paths().tex }, uC: { value: c }, uBlue: { value: blue } });
     const vary = 'varying vec4 vQ; varying vec4 vR; varying float vX;'; // vQ: ponto, luz; vR: ruído largo, ruído fino, tom do fio, mordida
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         ${vary} varying vec3 vSd, vNz; uniform highp sampler2D tP; uniform vec4 uA, uB; uniform float uK, uH, uFk, uSway, uPh, uWid, uEat; uniform vec3 uTurn; ${BITE} ${NOISE}
@@ -135,15 +141,15 @@ function pastaMat(u: PU, base: boolean) {
         vR.x = tn(vQ.xyz * vec3(3.1, 2., 3.1) + 7.); vR.y = tn(vQ.xyz * 9. + 3.); vR.z = fract(e * 7.31); gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * wP;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        ${vary} varying vec3 vSd, vNz; uniform float uD, uCr, uWy; uniform vec2 uPo; uniform vec3 uC[4], uCream, uBlue; uniform mat3 normalMatrix; float cv, tk, bn;`)
+        ${vary} varying vec3 vSd, vNz; uniform float uD, uCr, uWy; uniform vec2 uPo; uniform vec3 uC[4], uCream, uBlue, uDp, uDe; uniform mat3 normalMatrix; float cv, tk, bn; ${SAUCE}`)
       .replace('#include <color_fragment>', `if (vR.w > .965) discard;
         float n = vR.x * .7 + vR.y * .3; bn = smoothstep(1., 1.12, uD) * clamp((uD - 1.) * 2.1 - n * .95 + .22 * smoothstep(.4, .9, length(vQ.xz)), 0., 1.);
         vec3 c = mix(uC[0], uC[1], smoothstep(.15, .9, uD)) * (.93 + .14 * vR.z);
         // creme: poça derramada por cima e, depois de misturar, um banho em todos os fios
-        float po = uPo.y * smoothstep(.09, -.09, length(vQ.xz) + (vR.x - .5) * .5 - uPo.x), th = uCr * smoothstep(.5, .8, vR.x * .6 + vR.y * .4 + .1 * vQ.w); cv = max(po, uCr * (.55 + .3 * vR.y)); tk = max(po, th * .8);
+        float po = uPo.y * smoothstep(.09, -.09, length(vQ.xz) + (vR.x - .5) * .5 - uPo.x), th = uCr * smoothstep(.5, .8, vR.x * .6 + vR.y * .4 + .1 * vQ.w); po = max(po, smoothstep(.2, .6, sauce(vQ.xz))); cv = max(po, uCr * (.55 + .3 * vR.y)); tk = max(po, th * .8);
         c = mix(c, uCream, max(cv * .72, tk * .95)); c = mix(c, uC[2], smoothstep(0., .5, bn)); c = mix(c, uC[3], smoothstep(.35, .9, bn));
         // entre os fios: sombra quente; com creme, mais clara e amarela
-        vec3 deep = mix(vec3(.5, .29, .12), vec3(.74, .5, .22), cv); c *= mix(deep, vec3(1.), vQ.w); float x2 = vX * vX; c *= mix(vec3(1.), mix(vec3(.62, .42, .22), vec3(.72, .52, .26), cv), x2 * x2 * (1. - tk * .8));
+        vec3 deep = mix(vec3(.5, .29, .12), uDp, cv); c *= mix(deep, vec3(1.), vQ.w); float x2 = vX * vX; c *= mix(vec3(1.), mix(vec3(.62, .42, .22), uDe, cv), x2 * x2 * (1. - tk * .8));
         float wet = smoothstep(0., .5, uWy - vQ.y); c = mix(c, uBlue * (.35 + .65 * c.g), wet * .03) * mix(vec3(1.), vec3(1.02, 1., .5), wet); diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(mix(.6, .4, smoothstep(.2, .8, uD)), .27, cv), .85, bn);')
       .replace('#include <normal_fragment_maps>', base ? '' : `normal = normalize(vSd * vX + vNz * sqrt(max(0., 1. - vX * vX))); normal = normalize(mix(normal, normalize(normalMatrix * vec3(vQ.x * .5, 1., vQ.z * .5)), tk * .6));`)
@@ -158,7 +164,7 @@ const strandGeo = () => share('fios', () => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .5, 0), 2.2); return g;
 });
 /** disco em anéis de raio R */
-const round = (rings: number, seg: number, R: number, y: (x: number, z: number, k: number) => number, edge: (a: number) => number = () => 1) => {
+export const round = (rings: number, seg: number, R: number, y: (x: number, z: number, k: number) => number, edge: (a: number) => number = () => 1) => {
   const p: number[] = [], ix: number[] = [], uv: number[] = []; for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const a = j / seg * TAU, k = i / rings, q = k * R * mix(1, edge(a), k), x = Math.cos(a) * q, z = -Math.sin(a) * q; p.push(x, y(x, z, k), z); uv.push(x, z); }
   for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; if (i) ix.push(a, b, a + 1); ix.push(b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); weldNormals(g); return g;
@@ -166,9 +172,9 @@ const round = (rings: number, seg: number, R: number, y: (x: number, z: number, 
 /** recheio escuro por baixo dos fios: fecha as frestas e faz a sombra */
 const coreGeo = () => share('miolo', () => round(8, 32, 1.05, (x, z, k) => mix(domeY(Math.hypot(x, z)) - .15, -.02, smoothstep(.85, 1, k))));
 type Pose3 = [number, number, number];
-const SC: Record<'mound' | 'pot' | 'pan0' | 'pan1' | 'nest', Pose3> = { mound: [.54, .6, 0], pot: [.7, .6, .03], pan0: [.77, .34, 0], pan1: [NEST_IN_PAN[0], NEST_IN_PAN[1], 0], nest: [1, 1, 0] };
+export const SC: Record<'mound' | 'pot' | 'pan0' | 'pan1' | 'nest', Pose3> = { mound: [.54, .6, 0], pot: [.7, .6, .03], pan0: [.77, .34, 0], pan1: [NEST_IN_PAN[0], NEST_IN_PAN[1], 0], nest: [1, 1, 0] };
 /** O punhado de fios. */
-function pasta() {
+export function pasta() {
   const u = uniforms(), fios = quiet(new THREE.Mesh(strandGeo(), pastaMat(u, false))), core = new THREE.Mesh(coreGeo(), pastaMat(u, true)); fios.receiveShadow = true; core.receiveShadow = true; core.castShadow = true;
   const place = (q: Pose3) => { const h = u.uH.value, a = q[0] * (1 - .4 * h); core.scale.set(a, q[1] * (1 - .55 * h), a); core.position.y = q[2]; if (h > .6) core.visible = false; };
   return {
@@ -274,7 +280,7 @@ function baconSet(v: number) {
   return { o, uD, uCr, place };
 }
 /** gordura derretida brilhando no fundo da frigideira */
-function grease() {
+export function grease() {
   const a = drawTex('carb:gordura', 256, 256, (g, w) => { const d = g.createImageData(w, w); for (let y = 0, i = 0; y < w; y++) for (let x = 0; x < w; x++, i += 4) { const u = x / w * 2 - 1, v = y / w * 2 - 1, q = Math.hypot(u, v), n = fbm(u * 3.2 + 9, v * 3.2 + 9, 2, 3), k = smoothstep(.44, .5, n + .32 * (1 - q) - .08) * smoothstep(.98, .86, q), e = k * (1 - k) * 4; d.data.set([255, 236 + e * 19, 190 + e * 60, k * 150 + e * 90], i); } g.putImageData(d, 0, 0); });
   const m = new THREE.MeshStandardMaterial({ map: a, color: '#f0c070', transparent: true, opacity: 0, roughness: .08, depthWrite: false, envMapIntensity: 1.6, polygonOffset: true, polygonOffsetFactor: -2 }), o = quiet(new THREE.Mesh(share('gordura', () => new THREE.PlaneGeometry(1.8, 1.8).rotateX(-PI / 2)), m), 1); o.position.y = .012; o.visible = false; o.receiveShadow = true;
   return { o, set(v: number) { const k = smoothstep(.15, .9, v); m.opacity = k * .55; o.visible = k > .01; o.scale.setScalar(mix(.7, 1, k)); m.color.set(v > 1 ? '#a0642c' : '#f0c070'); } };
@@ -286,17 +292,17 @@ export function makeBacon(v: number): { obj: THREE.Group; setDone(v: number): vo
 
 // ---- queijo e pimenta por cima ----
 /** lasca fina e curva de queijo ralado: chata, para não parecer bichinho */
-const flake = (l: number, w: number, c: number) => { const p: number[] = [], ix: number[] = []; for (let i = 0; i <= 3; i++) { const t = i / 3 * 2 - 1, k = w * (1 - .55 * t * t); p.push(t * l, c * t * t, -k, t * l, c * t * t + .006, k); if (i) { const a = i * 2; ix.push(a - 2, a - 1, a, a, a - 1, a + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+export const flake = (l: number, w: number, c: number) => { const p: number[] = [], ix: number[] = []; for (let i = 0; i <= 3; i++) { const t = i / 3 * 2 - 1, k = w * (1 - .55 * t * t); p.push(t * l, c * t * t, -k, t * l, c * t * t + .006, k); if (i) { const a = i * 2; ix.push(a - 2, a - 1, a, a, a - 1, a + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
 const garnishGeo = () => share('tempero', () => {
   const r = rng(27), l: Geo[] = [], f = paths(), c = new THREE.Color(), add = (g: Geo, x: number, y: number, z: number, k: THREE.Color, rx: number, ry: number, rz: number) => { const q = k.clone(); g.rotateY(ry).rotateX(rx).rotateZ(rz).translate(x, y, z); paint(g, (_x, _y, _z, _n, o) => { o.copy(q); }); const n = g.attributes.position.count, a = new Float32Array(n * 4), e = r(); for (let i = 0; i < n; i++) a.set([x, y, z, e], i * 4); g.setAttribute('aO', new THREE.BufferAttribute(a, 4)); l.push(g); };
   for (let i = 0; i < 84; i++) { const a = i * 2.39996 + r() * .5, d = Math.sqrt((i + .5) / 84) * (i % 7 ? .8 : 1.1), x = Math.cos(a) * d, z = Math.sin(a) * d; c.set('#ffedb8').lerp(new THREE.Color('#ffe39a'), r() * .7); add(flake(.05 + r() * .045, .016 + r() * .012, .02 + r() * .03), x, f.top(x, z) + .032 + r() * .012, z, c, (r() - .5) * .9, r() * TAU, (r() - .5) * .9); }
   for (let i = 0; i < 64; i++) { const a = i * 2.39996 + 1 + r(), d = Math.sqrt((i + .5) / 64) * 1.08, x = Math.cos(a) * d, z = Math.sin(a) * d, s = .011 + r() * .011, g = new THREE.OctahedronGeometry(s); g.deleteAttribute('uv'); c.set(r() > .3 ? '#2a1d17' : '#5a4030'); const n = g.attributes.position.count; g.setIndex(Array.from({ length: n }, (_, k) => k)); add(g, x, f.top(x, z) + .028, z, c, r() * 3, r() * 3, 0); }
   return mergeGeometries(l)!;
 });
-function garnish() {
+export function garnish(geo = garnishGeo()) {
   const u = { uShow: { value: 1 }, uEat: { value: 0 } }, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'carb:tempero';
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO; uniform float uShow, uEat; ${BITE}`).replace('#include <begin_vertex>', 'float gb = bite(aO.xz, uEat); vec3 transformed = aO.xyz + (position - aO.xyz) * smoothstep(0., .25, uShow * 1.25 - aO.w) * step(gb, .6); transformed.y = mix(transformed.y, .03, gb);').replace('#include <common>', '#include <common>'); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .16;'); };
-  const o = quiet(new THREE.Mesh(garnishGeo(), m)); o.receiveShadow = true; return { o, u, m };
+  const o = quiet(new THREE.Mesh(geo, m)); o.receiveShadow = true; return { o, u, m };
 }
 
 // ---- creme ----
@@ -364,15 +370,15 @@ function pool(yolks: THREE.Vector2[]) {
 const CN = 150;
 const cheeseSeeds = () => memo('carb:queijoLugares', () => { const r = rng(61), a = new Float32Array(CN * 6); for (let i = 0; i < CN; i++) { const f = i * 2.39996, d = Math.sqrt((i + .5) / CN) * .72; a.set([Math.cos(f) * d + (r() - .5) * .08, Math.sin(f) * d + (r() - .5) * .08, r() * TAU, (r() - .5) * .7, r(), .8 + r() * .5], i * 6); } return a; });
 /** Tigela de bater: ovo, queijo ralado e o creme. */
-export function makeMixBowl(): { obj: THREE.Group; setEgg(k: number, i?: number): void; setCheese(k: number): void; setMix(k: number): void; setPour(k: number): void } {
+export function makeMixBowl(): { obj: THREE.Group; setEgg(k: number, i?: number): void; setCheese(k: number, fall?: boolean): void; setMix(k: number): void; setPour(k: number): void } {
   const bowl = makeBowl(BR, BH, '#78aea3'), eggs = EGG_AT.map(() => makeEggBreak()), fried = eggs.map(e => e.obj.children[1]), EG = .72, FY = .085, yolks = eggs.map((_, i) => { const y = fried[i].children[1].position; return new THREE.Vector2(EGG_AT[i][0] + y.x * EG, EGG_AT[i][1] + y.z * EG); }), s = pool(yolks), obj = new THREE.Group();
   const col = memo('carb:lascaM', () => new THREE.MeshStandardMaterial({ color: '#ffd978', roughness: .6, side: THREE.DoubleSide, emissive: '#ffd978', emissiveIntensity: .1 })), ch = new THREE.InstancedMesh(share('lasca', () => flake(.092, .0145, .024)), col, CN), D = cheeseSeeds(); ch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); quiet(ch, 0); ch.receiveShadow = true; ch.visible = false; for (const e of eggs) e.obj.visible = false;
-  obj.add(bowl, ...eggs.map(e => e.obj), s.o, ch); const kEgg = [0, 0, 0]; let kCh = 0, kMix = 0, kPour = 0, level = .17; const K2 = EGG_CUES.knock[1], OP = EGG_CUES.open;
+  obj.add(bowl, ...eggs.map(e => e.obj), s.o, ch); const kEgg = [0, 0, 0]; let kCh = 0, falls = true, kMix = 0, kPour = 0, level = .17; const K2 = EGG_CUES.knock[1], OP = EGG_CUES.open;
   const flakes = () => {
     ch.visible = kCh > 0 && kMix < .85 && kPour <= 0; if (!ch.visible) return;
     for (let i = 0; i < CN; i++) {
-      const o = i * 6, e = D[o + 4], t = clamp((kCh - e * .55) / .45, 0, 1), f = 1 - t * t, gone = 1 - smoothstep(.12 + e * .4, .32 + e * .5, kMix), r = Math.hypot(D[o], D[o + 1]), an = -kMix * 9 * (1.25 - r), c = Math.cos(an), n = Math.sin(an), near = Math.max(0, 1 - Math.min(Math.hypot(D[o] - yolks[0].x, D[o + 1] - yolks[0].y), Math.hypot(D[o] - yolks[1].x, D[o + 1] - yolks[1].y), Math.hypot(D[o] - yolks[2].x, D[o + 1] - yolks[2].y)) / .27), y = Math.max(FY + .085 + near ** .5 * .12 * (1 - smoothstep(0, .15, kMix)), kMix > 0 ? mix(FY + .085, level + .012, smoothstep(0, .12, kMix)) : 0), g = 1 - .45 * f;
-      M4.compose(P.set((D[o] * c - D[o + 1] * n) * g, y + 1.55 * f, (D[o] * n + D[o + 1] * c) * g), Q.setFromEuler(E.set(D[o + 3] + f * 5 * (e - .5), D[o + 2] + f * 3 - an, D[o + 3] * .6)), SZ.setScalar(t > 0 ? D[o + 5] * gone : 0)); ch.setMatrixAt(i, M4);
+      const o = i * 6, e = D[o + 4], t = falls ? clamp((kCh - e * .55) / .45, 0, 1) : smoothstep(e * .85, e * .85 + .15, kCh), f = falls ? 1 - t * t : 0, gone = 1 - smoothstep(.12 + e * .4, .32 + e * .5, kMix), r = Math.hypot(D[o], D[o + 1]), an = -kMix * 9 * (1.25 - r), c = Math.cos(an), n = Math.sin(an), near = Math.max(0, 1 - Math.min(Math.hypot(D[o] - yolks[0].x, D[o + 1] - yolks[0].y), Math.hypot(D[o] - yolks[1].x, D[o + 1] - yolks[1].y), Math.hypot(D[o] - yolks[2].x, D[o + 1] - yolks[2].y)) / .27), y = Math.max(FY + .085 + near ** .5 * .12 * (1 - smoothstep(0, .15, kMix)), kMix > 0 ? mix(FY + .085, level + .012, smoothstep(0, .12, kMix)) : 0), g = 1 - .45 * f;
+      M4.compose(P.set((D[o] * c - D[o + 1] * n) * g, y + 1.55 * f, (D[o] * n + D[o + 1] * c) * g), Q.setFromEuler(E.set(D[o + 3] + f * 5 * (e - .5), D[o + 2] + f * 3 - an, D[o + 3] * .6)), SZ.setScalar(t > 0 ? D[o + 5] * gone * (falls ? 1 : t) : 0)); ch.setMatrixAt(i, M4);
     } ch.instanceMatrix.needsUpdate = true;
   };
   const look = () => {
@@ -389,7 +395,8 @@ export function makeMixBowl(): { obj: THREE.Group; setEgg(k: number, i?: number)
       const go = smoothstep(0, .15, k), back = smoothstep(K2 + .035, OP - .06, k), a = go * (1 - back), t = smoothstep(OP - .12, OP, k); // e cada um cai no seu canto
       e.obj.position.set(-.23 * a + EGG_AT[i][0] * t, mix(mix(.3, .45, go), FY + i * .014, back), EGG_AT[i][1] * t); e.obj.scale.setScalar(k > OP ? mix(1, EG, smoothstep(OP, OP + .1, k)) : 1);
     },
-    setCheese(k) { kCh = clamp(k, 0, 1); flakes(); },
+    /** `fall` = false: os fiapos só aparecem já pousados (quem cai é o que sai do ralador) */
+    setCheese(k, fall = true) { kCh = clamp(k, 0, 1); falls = fall; flakes(); },
     setMix(k) { kMix = clamp(k, 0, 1); look(); flakes(); },
     setPour(k) { kPour = clamp(k, 0, 1); if (kPour > 0 && !kMix) kMix = 1; look(); flakes(); },
   };

@@ -42,7 +42,7 @@ export function initSalon() {
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
 /** Tudo que ainda vai entrar no salão, para preparar no carregamento. */
-const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
+const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
 export function salonExtras(): THREE.Object3D[] { const l = [1, 2, 3, 4, 5].map(i => makePerson(i).obj); return [...l, makeBadge(true), makeBadge(false), makeSmoke().obj, confetti([0, 0, 0]).obj, ...MEALS.map(m => plated(m.map(id => ({ id, v: 1 }))).obj)]; }
 let active = false; // só depois que ela entra
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
@@ -136,7 +136,7 @@ export function judge(want: FoodId[], got: Cooked[]): { ok: boolean; s: string; 
   const b = got.find(g => g.v > 1.35); if (b) return { ok: false, s: `Eca! ${art(b.id)} queimou!`, show: [b.id, 2] };
   const r = got.find(g => g.v < .8); if (r) return { ok: false, s: `Eca! ${art(r.id)} está cru!`, show: [r.id, 0] };
   const m = want.find(w => !got.some(g => g.id === w)); if (m) return { ok: false, s: `Ué, faltou ${NAME[m]}!`, show: [m, 1], q: true };
-  const x = got.find(g => !want.includes(g.id) && g.id !== 'bacon'); if (x) return { ok: false, s: `Ué, eu não pedi ${NAME[x.id]}!`, show: [x.id, 1] };
+  const x = got.find(g => !want.includes(g.id) && g.id !== 'bacon' && g.id !== 'mince'); if (x) return { ok: false, s: `Ué, eu não pedi ${NAME[x.id]}!`, show: [x.id, 1] };
   return { ok: true, s: ['Hummm! Que delícia!', 'Nossa, que gostoso!', 'Uau! Adorei!'][S.served % 3] };
 }
 async function deliver(c: Customer) {

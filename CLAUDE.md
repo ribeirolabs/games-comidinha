@@ -16,7 +16,7 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 1. Tocar no cliente (ou arrastar a chef até ele): a chef anda até a mesa e anota o pedido.
 2. O pedido aparece em desenhos.
 3. Tocar na cozinha: a chef vai até lá.
-4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão à carbonara: quebrar os três ovos na tigela (um arrasto só; quebram sozinhos em sequência), pôr queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza (a doce leva creme de chocolate e fruta, sem queijo): cortar o recheio, abrir a massa com o rolo, espalhar o molho, pôr queijo e recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
+4. Preparo em primeira pessoa. Comida: cortar o peixe e os legumes, fritar ou cozinhar, montar o prato. Macarrão com molho (vermelho, vermelho com carne moída, branco, branco com brócolis): cozinhar o macarrão, passar a concha de molho por cima, pôr a carne ou o brócolis e ralar o queijo no prato. Macarrão à carbonara: quebrar os três ovos na tigela (um arrasto só; quebram sozinhos em sequência), ralar queijo e bater; cozinhar macarrão e bacon; juntar tudo na frigideira, mexer e servir. Pizza (a doce leva creme de chocolate e fruta, sem queijo): cortar o recheio, abrir a massa com o rolo, espalhar o molho, ralar o queijo, pôr o recheio, assar. Lanche: fritar a carne ou a salsicha e montar.
 5. Entregar ao cliente e esperar a reação: certinho ou X.
 6. Às vezes, depois do prato certo, o mesmo cliente fica e pede sobremesa: sorvete, bolo ou milk-shake, com o sabor e o enfeite do pedido. A primeira é sempre sorvete, a mais curta. Vale para os três modos.
 7. **Expediente:** acaba depois de 4 clientes (`CFG.expediente`). No canto, o sol anda um passo por cliente, deixa um coração e vira lua. Nunca se interrompe um pedido.
@@ -30,9 +30,10 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 - **Fogão de quatro bocas**, duas em cada linha.
 - **Arroz e feijão:** primeiro a água na panela, depois o grão. Com os dois juntos, um arrasto só da jarra enche as duas panelas.
 - **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima.
+- **Ralar o queijo** (pizza salgada, carbonara e macarrões) é um gesto só: ela leva o pedaço ao ralador, que fica em cima da comida, e passeia com o dedo; conta o tempo se mexendo (`CFG.ralar`), não as passadas, e o que já ralou não se perde. A fatia do hambúrguer continua fatia.
 - **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
-- **Receitas longas** (carbonara) só depois dos primeiros pedidos, e vêm sozinhas, sem acompanhamento.
+- **Macarrões** só depois dos primeiros pedidos, e vêm sozinhos, sem acompanhamento. O primeiro é o de molho vermelho, o mais simples. Molho branco vai sempre em louça azul.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.
 - **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe, ovo ou bife) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. Os primeiros pedidos de cada modo têm só 2 coisas.
 

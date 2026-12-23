@@ -23,7 +23,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. O fogão (ou o forno de pizza) é posto por `makeCookerMini` em salon.ts e trocado por `setKitchen`. Objeto novo na bancada do preparo deve aparecer aqui também
 - `makeKitchenRoom(): Group` bancada (y=0, x de -100 a 100 com textura contínua), parede de azulejo em z=-3.3, prateleira/objetos de fundo desfocáveis e discretos
 - `makeBoard()` tábua 5.4 x 3.1, tampo em y=.26; `makeKnifeHand()` origem no centro do fio da lâmina, lâmina ao longo de z, mão e braço saindo para +z
-- `makePlate(r)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove()` fogão de quatro bocas (`BURNER` = centro de cada uma, `STOVE_Z` = onde ele fica na bancada, igual no salão), y do topo = .2, boca `i` acesa com `setFlame(i, true)`
+- `makePlate(r, color?)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove()` fogão de quatro bocas (`BURNER` = centro de cada uma, `STOVE_Z` = onde ele fica na bancada, igual no salão), y do topo = .2, boca `i` acesa com `setFlame(i, true)`
 - `makePan()` raio 1.12, fundo interno em y=.12 (base em 0), cabo saindo para trás à direita (-z,+x); `makePot()` raio .95, altura .87, duas alças
 - `makeBell()` sino de balcão, raio .62; `makeSteam(): Puff`, `makeSmoke(): Puff`; `makeBadge(ok)` selo de certinho/X 3D, raio .62, de frente para +z; `makeRing(r)` anel de destino no chão
 
@@ -67,6 +67,21 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeWhisk()`, `makeSpoon(): Group` batedor de arame e colher de pau, origem na ponta que mexe, cabo para +x -z e para cima
 - `makePanMix(vPasta, vBacon): { obj, setPasta(k), setCream(k), setMix(k) }` dentro da frigideira (raio útil ≈1, origem no fundo interno): começa só com o bacon; o macarrão cai; o creme é derramado por cima; misturando, tudo fica envolvido e brilhante
 - `makeCarbonara(v, vBacon?): { obj, setEaten(k) }` pronto no prato de raio 1.8, sem o prato: ninho alto de raio ≈1.15 com bacon, queijo e pimenta. v 0 = duro e pálido, 1 = no ponto, 2 = queimado. `setEaten` some aos poucos, parecendo mordido, sem encolher igual a um balão
+
+- `setCheese(k, fall?)` da tigela e da pizza: com `fall` = false os fiapos só aparecem já pousados, porque quem cai são os de `makeShreds`
+- O ninho de fios (`pasta`, `domeY`, `SAUCE`) é usado também por noodles.ts
+
+## noodles.ts (macarrão com molho por cima)
+- `makeNoodles(id: NoodleId, v, vMeat): Noodles` ninho no prato de raio 1.8, sem o prato, começando sem molho. `isWhite(id)` = molho branco, que vai em louça azul (`makePlate(1.8, BLUE)`)
+  - `paint(x, z, dt)` molho caindo de `SAUCE_Y` (com o fio) e ficando onde a concha passou; devolve quanto já cobriu, 0..1. `fill(k)` completa o que falta
+  - `setMeat(k)`, `setBroccoli(k)` pedaços caindo; `setCheese(k)` fiapos já pousados; `setHerb(k)` manjericão ou salsinha no fim; `complete()` pronto de uma vez; `setEaten(k)` some em dentadas
+- `makeMince(v): { obj, setDone(v) }` carne moída na frigideira, raio ≈.8: montinho rosado cru, que se solta e doura; 2 = queimada
+- Tigela e concha do molho branco: `makeWhiteBowl()` e `makeLadle('white')`, em pizza.ts
+
+## grater.ts (ralar o queijo)
+- `makeGrater(): Group` ralador de mão ao longo de x, cabo para +x, origem no centro da chapa, inclinado para a câmera; medidas em `GRATER`
+- `makeCheeseBlock(): { obj, setLeft(k) }` pedaço de queijo com furinhos, 1 x .68 x .72, apoiado em y=0; `setLeft` gasta por baixo
+- `makeShreds(): { obj, emit(x, y, z, tx, tz, floor), update(dt) }` fiapos no ar, do ralador até (tx, tz)
 
 ## icecream.ts (sobremesa)
 Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na bancada (escala ≈1.5)

@@ -18,8 +18,8 @@ import type { RoomId, Sky } from './rooms/types';
 export const LOTS: RoomId[] = ROOM_IDS;
 /** Altura que cobre qualquer prédio, com coqueiro e chaminé. */
 const TOP = 4.1;
-export const DAY: Sky = { bg: '#bfe6f2', sun: '#ffe8c8', sunPower: 3, ambient: .64, bench: '#fff' };
-export const DUSK: Sky = { bg: '#6a5f9c', sun: '#ff9270', sunPower: 1.7, ambient: .34, bench: '#fff' };
+export const DAY: Sky = { bg: '#bfe6f2', sun: '#ffe8c8', sunPower: 3.1, ambient: .46, bench: '#fff', light: .9, ao: 1.6 };
+export const DUSK: Sky = { bg: '#6a5f9c', sun: '#ff9270', sunPower: 1.7, ambient: .34, bench: '#fff', ao: 1.4 };
 /** Deitado: uma fileira. Em pé: duas, uma atrás da outra. Nos dois, um pedaço do próximo aparece na borda e a rua desliza com o dedo. */
 export const STREET_SHOT = { wide: { t: [0, 2.0, .5], w: 14.2, h: 7.6, pitch: .19 } as Shot, tall: { t: [0, .55, -3.05], w: 9.3, h: 11.6, pitch: .56 } as Shot };
 /** Distância entre os prédios, e a fileira de trás com o tablet em pé. */
@@ -272,7 +272,7 @@ function arvore(b: Build, soft: Build, flat: Build) {
 // ---- vagão-restaurante ----
 function wheel(b: Build, x: number, z: number, R: number, c: string) { b.add(mat.paint('#4b4650', .6), coin(R, .1, .025, 26, true), [x, R + .13, z], [PI / 2, 0, 0]); b.add(mat.paint(c, .7), coin(R * .74, .05, .02, 22, true), [x, R + .13, z + .08], [PI / 2, 0, 0]); b.add(mat.paint(C.sun, .6), ball(R * .24, 10, 7), [x, R + .13, z + .13]); for (let i = 0; i < 4; i++) b.add(mat.paint('#fff1da', .8), box(R * 1.3, R * .13, .03, .01), [x, R + .13, z + .125], [0, 0, i * PI / 4]); }
 function trem(b: Build, soft: Build, flat: Build) {
-  const blue = mat.paint('#2f86bd', .68), cream = mat.paint('#fff0d2', .78), red = mat.paint('#dd4f3e', .68), gold = mat.paint('#f5bd3d', .5), iron = mat.paint('#4b4650', .6), zc = .05, D = 1.25, zf = zc + D / 2;
+  const blue = mat.paint('#2b4f8c', .7), cream = mat.paint('#fff0d2', .78), red = mat.paint('#c23b36', .7), gold = mat.paint('#e6ab3a', .5), iron = mat.paint('#4b4650', .6), zc = .05, D = 1.25, zf = zc + D / 2;
   flat.add(mat.clay('#cdbfae'), patch(1.86, 1.12, .07, 6, .03), [0, 0, .05]);
   for (let i = 0; i < 11; i++) b.add(wood('mel'), box(.17, .07, 1.72, .02, 2), [(i - 5) * .345, .09, zc]); for (const s of [-1, 1]) { b.add(mat.steel('#c8ccd2', .4), box(3.72, .06, .07, .015), [0, .15, zc + s * .56]); }
   // vagão: azul embaixo, creme em cima, filete dourado
@@ -280,17 +280,17 @@ function trem(b: Build, soft: Build, flat: Build) {
   b.add(red, prism(Array.from({ length: 21 }, (_, i) => [Math.cos(i / 20 * PI) * (D / 2 + .12), Math.sin(i / 20 * PI) * .36]), W + .22, true), [X, y0 + 1.34, zc]); b.add(red, box(W + .22, .07, D + .24, .03), [X, y0 + 1.33, zc]); b.add(gold, box(W + .26, .05, .05, .02), [X, y0 + 1.33, zf + .1]);
   for (const x of [-.62, .1, .72]) b.add(cream, rbox(.34, .18, .34, .05, 2), [X + x, y0 + 1.72, zc]);
   // janelas com cortina e porta no meio
-  for (const x of [-.72, .72]) { windowAt(b, X + x, y0 + .98, zf - .02, .54, .44); for (const s of [-1, 1]) b.add(mat.paint('#ee7c66', .9), new THREE.ConeGeometry(.12, .36, 10, 1), [X + x + s * .19, y0 + 1.03, zf + .02], [0, 0, s * -.12], [1, 1, .22]); b.add(gold, new THREE.CircleGeometry(.12, 20), [X + x, y0 + .36, zf + .008]); }
+  for (const x of [-.72, .72]) { windowAt(b, X + x, y0 + .98, zf - .02, .54, .44); for (const s of [-1, 1]) b.add(mat.paint('#c23b36', .9), new THREE.ConeGeometry(.12, .36, 10, 1), [X + x + s * .19, y0 + 1.03, zf + .02], [0, 0, s * -.12], [1, 1, .22]); b.add(gold, new THREE.CircleGeometry(.12, 20), [X + x, y0 + .36, zf + .008]); }
   b.add(red, rbox(.5, 1.12, .07, .03, 2), [X, y0 + .68, zf + .02]); b.add(M.glass(), new THREE.CircleGeometry(.15, 22), [X, y0 + .96, zf + .062]); b.add(gold, new THREE.TorusGeometry(.165, .03, 7, 24), [X, y0 + .96, zf + .062]); b.add(gold, ball(.035, 8, 6), [X + .17, y0 + .55, zf + .09]);
   for (let i = 0; i < 2; i++) b.add(wood('claro'), box(.66, .09, .24, .02), [X, .34 - i * .2, zf + .16 + i * .2]);
-  for (const x of [-.75, .75]) wheel(b, X + x, zf - .03, .22, '#dd4f3e');
+  for (const x of [-.75, .75]) wheel(b, X + x, zf - .03, .22, '#c23b36');
   // toldinho listrado sobre a porta
   for (let i = 0; i < 5; i++) b.add(i % 2 ? cream : red, cbox(.15, .03, .3, .01), [X + (i - 2) * .148, y0 + 1.33, zf + .2], [.45, 0, 0]);
   // locomotiva: cabine, caldeira, chaminé, farol e limpa-trilhos
   const lx = 1.2; b.add(gold, box(.1, .08, .3, .02), [.47, .46, zc]); b.add(iron, box(1.12, .16, .9, .03), [lx - .03, .5, zc]); b.add(blue, rbox(.52, 1.12, 1.0, .06, 3), [lx - .32, 1.12, zc]); b.add(red, rbox(.68, .1, 1.16, .04, 2), [lx - .32, 1.72, zc]); b.add(M.glass(), new THREE.PlaneGeometry(.28, .3), [lx - .32, 1.36, zc + .51]); for (const s of [-1, 1]) { b.add(cream, box(.04, .36, .04, .01), [lx - .32 + s * .16, 1.36, zc + .51]); b.add(cream, box(.36, .04, .04, .01), [lx - .32, 1.36 + s * .17, zc + .51]); }
   b.add(red, new THREE.CylinderGeometry(.36, .36, .74, 28).rotateZ(PI / 2), [lx + .27, .96, zc]); b.add(gold, new THREE.TorusGeometry(.365, .03, 7, 28), [lx + .1, .96, zc], [0, PI / 2, 0]); b.add(gold, new THREE.TorusGeometry(.355, .035, 7, 28), [lx + .6, .96, zc], [0, PI / 2, 0]); b.add(iron, new THREE.SphereGeometry(.34, 22, 12), [lx + .62, .96, zc], [0, 0, 0], [.28, 1, 1]);
   b.add(iron, lathe([[0, 0], [.1, 0], [.085, .3], [.16, .44], [.17, .52], [.12, .53], [0, .5]], 18), [lx + .38, 1.28, zc]); b.add(gold, lathe([[0, .1], [.1, 0], [.11, .08], [.06, .17], [0, .18]], 14), [lx + .08, 1.3, zc]); b.add(gold, new THREE.CylinderGeometry(.11, .11, .13, 16).rotateZ(PI / 2), [lx + .62, 1.42, zc]); b.add(M.glass(), ball(.095, 12, 9), [lx + .68, 1.42, zc], [0, 0, 0], [.5, 1, 1]);
-  for (let i = 0; i < 5; i++) b.add(red, box(.05, .34, .07, .015), [lx + .66, .28, zc + (i - 2) * .2], [0, 0, .5]); wheel(b, lx - .3, zc + .5, .27, '#2f86bd'); wheel(b, lx + .32, zc + .5, .19, '#2f86bd'); b.add(mat.steel('#c8ccd2', .4), box(.68, .06, .05, .02), [lx, .36, zc + .68]);
+  for (let i = 0; i < 5; i++) b.add(red, box(.05, .34, .07, .015), [lx + .66, .28, zc + (i - 2) * .2], [0, 0, .5]); wheel(b, lx - .3, zc + .5, .27, '#2b4f8c'); wheel(b, lx + .32, zc + .5, .19, '#2b4f8c'); b.add(mat.steel('#c8ccd2', .4), box(.68, .06, .05, .02), [lx, .36, zc + .68]);
   // plaquinha com sino e canteiro
   b.add(iron, capsule(.03, 1.0, 7), [-1.78, .58, 1.05]); b.add(red, coin(.17, .05, .02, 24, true), [-1.78, 1.2, 1.03], [PI / 2, 0, 0]); b.add(cream, coin(.115, .02, .008, 22, true), [-1.78, 1.2, 1.08], [PI / 2, 0, 0]);
   for (let i = 0; i < 4; i++) flower(b, .35 + i * .3, .2 + (i % 2) * .05, 1.1, .085, ['#ffd45e', '#fff4e2', '#ef8fa0'][i % 3]); b.add(mat.leaf('#6aa84b'), wobble(ball(1, 14, 8), .1, 4), [.8, .1, 1.06], [0, 0, 0], [.62, .13, .13]); void soft;
@@ -298,10 +298,10 @@ function trem(b: Build, soft: Build, flat: Build) {
 
 // ---- castelinho ----
 function castelo(b: Build, soft: Build, flat: Build) {
-  const st = mat.paint('#f3e6dc', .92), st2 = mat.paint('#e3d0cb', .92), lil = ['#b77bd0', '#c58adb', '#a96cc4'].map(c => mat.paint(c, .85)), pink = ['#ee86ae', '#f59abd', '#e0739f'].map(c => mat.paint(c, .85)), gold = mat.paint('#f5bd3d', .5), r = rng(17);
+  const st = mat.paint('#f0dcc2', .92), st2 = mat.paint('#dcc1a4', .92), lil = ['#9460c4', '#a471d2', '#8653b5'].map(c => mat.paint(c, .85)), pink = ['#ee86ae', '#f59abd', '#e0739f'].map(c => mat.paint(c, .85)), gold = mat.paint('#f5bd3d', .5), r = rng(17);
   flat.add(M.sea(), patch(1.95, 1.5, .06, 9), [0, 0, .1]); flat.add(mat.paint('#a7cf74', .95), patch(1.72, 1.12, .15, 4), [0, 0, -.12]);
   // pedras em relevo espalhadas
-  const bricks = (R: number, x: number, z: number, y0: number, y1: number, n: number, clear: number) => { b.mini = true; for (let i = 0; i < n; i++) { const a = -.5 + r() * 2.2 - .6, y = mix(y0, y1, r()); if (Math.abs(a) < .5 && y > clear - .16 && y < clear + .5) continue; b.add(r() < .5 ? st2 : mat.paint('#fbf2ea', .92), cbox(.17 + r() * .07, .09, .05, .02), [x + Math.sin(a) * R, y, z + Math.cos(a) * R], [0, a, 0]); } b.mini = false; };
+  const bricks = (R: number, x: number, z: number, y0: number, y1: number, n: number, clear: number) => { b.mini = true; for (let i = 0; i < n; i++) { const a = -.5 + r() * 2.2 - .6, y = mix(y0, y1, r()); if (Math.abs(a) < .5 && y > clear - .16 && y < clear + .5) continue; b.add(r() < .5 ? st2 : mat.paint('#fbeedb', .92), cbox(.17 + r() * .07, .09, .05, .02), [x + Math.sin(a) * R, y, z + Math.cos(a) * R], [0, a, 0]); } b.mini = false; };
   const crown = (R: number, x: number, y: number, z: number, n: number) => { b.add(st2, lathe([[0, 0], [R - .05, 0], [R + .06, .1], [R + .06, .2], [0, .2]], 26), [x, y, z]); for (let i = 0; i < n; i++) { const a = i / n * PI * 2; b.add(st, cbox(.15, .16, .1, .025), [x + Math.sin(a) * R, y + .27, z + Math.cos(a) * R], [0, a, 0]); } };
   const roof = (R: number, H: number, x: number, y: number, z: number, m: THREE.Material[], flag: string) => {
     for (let i = 0; i < 4; i++) { const k = i / 4, q = (i + 1.28) / 4, r0 = R * (1 - k), r1 = R * Math.max(0, 1 - q); b.add(m[i % 3], lathe([[r1, H * Math.min(1, q)], [r0 + .035, H * k + .015], [r0, H * k - .03], [0, H * k - .03]].reverse(), 22), [x, y, z]); }
@@ -317,12 +317,13 @@ function castelo(b: Build, soft: Build, flat: Build) {
   b.add(st2, arch(.12, .06), [0, .15, zf - .02]); b.add(wood('mel'), arch(.0, .09), [0, .15, zf]); b.mini = true; for (let i = 0; i < 4; i++) b.add(mat.paint('#7b5236', .85), box(.022, .86, .02, .005, 1), [(i - 1.5) * .18, .55, zf + .115]); for (const y of [.36, .76]) b.add(gold, box(.68, .06, .03, .012), [0, y, zf + .115]); b.mini = false; for (const s of [-1, 1]) b.add(gold, new THREE.TorusGeometry(.05, .015, 6, 14), [s * .1, .54, zf + .135]);
   const h = heartGeo().clone(); h.userData = {}; b.add(pink[0], h, [0, 1.3, zf + .06], [0, 0, 0], [.36, .36, .36]);
   for (let i = 0; i < 6; i++) b.add(wood('claro'), box(.86, .07, .17, .02), [0, .17 - i * .012, .86 + i * .18]); for (const s of [-1, 1]) b.add(gold, tube([[s * .4, .95, zf + .02], [s * .42, .6, 1.2], [s * .42, .2, 1.72]], .018, 12, 5));
+  for (const s of [-1, 1]) { const f = new THREE.Shape(); f.moveTo(-.12, 0); f.lineTo(.12, 0); f.lineTo(.12, -.42); f.lineTo(0, -.54); f.lineTo(-.12, -.42); const g = (k: number, d: number) => new THREE.ExtrudeGeometry(f, { depth: d, bevelThickness: .008, bevelSize: k, bevelSegments: 1 }); b.add(gold, g(.022, .012), [s * .57, 1.36, zf - .005]); b.add(s < 0 ? lil[2] : pink[2], g(0, .03), [s * .57, 1.35, zf]); b.add(gold, new THREE.CircleGeometry(.055, 5), [s * .57, 1.13, zf + .042]); }
   // arbustos em bola e nenúfares
   for (const s of [-1, 1]) { b.add(mat.clay('#c4684a'), lathe([[0, 0], [.12, 0], [.16, .2], [0, .2]], 14), [s * .68, .12, 1.0]); b.add(mat.paint('#6fae47', .95), wobble(ball(.2, 14, 10), .02, 5), [s * .68, .46, 1.0]); b.add(mat.paint('#7dbb50', .95), wobble(ball(.13, 12, 9), .015, 5), [s * .68, .7, 1.0]); b.add(mat.leaf('#6fb65a'), coin(.15, .015, .005, 16, true), [s * 1.45, .08, 1.18]); flower(b, s * 1.45, .13, 1.18, .07, '#ffd0de'); } void soft;
 }
 
 // ---- cúpula do fundo do mar ----
-const domeGlass = () => memo('rua:dome', () => new THREE.MeshPhysicalMaterial({ color: '#d5f5ff', transparent: true, opacity: .24, roughness: .08, clearcoat: 1, clearcoatRoughness: .1, depthWrite: false }));
+const domeGlass = () => memo('rua:dome', () => new THREE.MeshPhysicalMaterial({ color: '#d5f5ff', transparent: true, opacity: .13, roughness: .08, clearcoat: 1, clearcoatRoughness: .1, depthWrite: false }));
 function fish(b: Build, x: number, y: number, z: number, s: number, c: string, d: string, yaw: number) {
   const k = Math.cos(yaw), q = Math.sin(yaw), P = (u: number, v: number, w: number): R3 => [x + (u * k + w * q) * s, y + v * s, z + (-u * q + w * k) * s]; b.add(mat.paint(c, .6), ball(1, 16, 11), P(0, 0, 0), [0, yaw, 0], [.24 * s, .17 * s, .1 * s]); b.add(mat.paint(d, .6), ball(1, 12, 9), P(.03, 0, 0), [0, yaw, 0], [.06 * s, .172 * s, .103 * s]);
   for (const v of [-1, 1]) b.add(mat.paint(d, .6), ball(1, 9, 7), P(-.27, v * .07, 0), [0, yaw, v * -.7], [.11 * s, .055 * s, .03 * s]); b.add(mat.paint(d, .6), ball(1, 9, 7), P(-.02, .16, 0), [0, yaw, .3], [.1 * s, .05 * s, .025 * s]); for (const w of [-1, 1]) { b.add(mat.paint('#ffffff', .4), ball(.036 * s, 9, 7), P(.13, .04, w * .075)); b.add(mat.paint('#2b2320', .3), ball(.021 * s, 8, 6), P(.147, .042, w * .096)); }
@@ -353,29 +354,35 @@ function mar(b: Build, soft: Build, flat: Build) {
 
 // ---- foguete ----
 function espaco(b: Build, soft: Build, flat: Build) {
-  const w = mat.paint('#fdf3e6', .55), red = mat.paint('#e8533f', .6), blue = mat.paint('#4a6fc4', .6), gold = mat.paint('#f6bf40', .5), moon = mat.clay('#c9c2e6'), met = mat.paint('#9fa6bd', .5), r = rng(5), X = .28, zc = -.1;
-  flat.add(moon, patch(1.95, 1.72, .1, 14, .08), [0, 0, 0]); for (const [x, z, q] of [[-1.5, 1.2, .24], [-.75, 1.45, .13], [1.6, 1.2, .2], [1.65, -.6, .26], [-1.55, -1.1, .22]]) b.add(mat.clay('#b3abd8'), new THREE.TorusGeometry(q, .06, 7, 22), [x, .13, z], [PI / 2, 0, 0], [1, 1, .8]);
+  const w = mat.steel('#c3cad2', .5), red = mat.paint('#e07b36', .6), blue = mat.paint('#3a8592', .6), gold = mat.paint('#e07b36', .55), moon = mat.clay('#b9b4d2'), met = mat.steel('#8d99a7', .5), dark = mat.steel('#5f6b7a', .55), bolt = mat.steel('#e6eaee', .4), r = rng(5), X = .28, zc = -.1;
+  flat.add(moon, patch(1.95, 1.72, .1, 14, .08), [0, 0, 0]); for (const [x, z, q] of [[-1.5, 1.2, .24], [-.75, 1.45, .13], [1.6, 1.2, .2], [1.65, -.6, .26], [-1.55, -1.1, .22]]) b.add(mat.clay('#a29cc4'), new THREE.TorusGeometry(q, .06, 7, 22), [x, .13, z], [PI / 2, 0, 0], [1, 1, .8]);
   // plataforma com luzinhas
-  b.add(met, lathe([[0, 0], [1.22, 0], [1.2, .14], [1.1, .2], [0, .2]], 40), [X, .1, zc]); b.add(mat.paint('#5d6690', .7), coin(.92, .02, .008, 36, true), [X, .295, zc]); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; b.add(M.glass(), ball(.06, 9, 7), [X + Math.sin(a) * 1.14, .3, zc + Math.cos(a) * 1.14]); }
+  b.add(met, lathe([[0, 0], [1.22, 0], [1.2, .14], [1.1, .2], [0, .2]], 40), [X, .1, zc]); b.add(dark, coin(.92, .02, .008, 36, true), [X, .295, zc]); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; b.add(M.glass(), ball(.06, 9, 7), [X + Math.sin(a) * 1.14, .3, zc + Math.cos(a) * 1.14]); }
   // corpo
   const body = [[0, .62], [.42, .62], [.56, .95], [.64, 1.5], [.62, 2.05], [.5, 2.6], [.42, 2.84]]; b.add(w, lathe([...body, [0, 2.84]], 40), [X, 0, zc]); b.add(red, lathe([[.44, 2.8], [.445, 2.86], [.34, 3.15], [.2, 3.42], [.07, 3.6], [0, 3.62]], 36), [X, 0, zc]); b.add(gold, ball(.085, 12, 9), [X, 3.66, zc]); b.add(gold, capsule(.02, .2, 6), [X, 3.8, zc]);
   b.add(blue, lathe([[.555, .92], [.585, .93], [.62, 1.16], [.6, 1.17]], 40), [X, 0, zc]); b.add(red, lathe([[.625, 2.02], [.64, 2.03], [.6, 2.25], [.58, 2.25]], 40), [X, 0, zc]); b.add(gold, new THREE.TorusGeometry(.445, .03, 7, 36), [X, 2.82, zc], [PI / 2, 0, 0]);
   b.add(met, lathe([[0, .3], [.4, .3], [.3, .5], [.36, .64], [0, .64]], 26), [X, 0, zc]);
+  b.mini = true; const rad = (y: number) => { for (let i = 1; i < body.length; i++) if (y <= body[i][1]) return mix(body[i - 1][0], body[i][0], (y - body[i - 1][1]) / Math.max(.01, body[i][1] - body[i - 1][1])); return .42; };
+  for (const y of [1.36, 1.98, 2.58]) { b.add(dark, new THREE.TorusGeometry(rad(y) + .002, .011, 5, 44), [X, y, zc], [PI / 2, 0, 0]); for (const v of [-.07, .07]) for (let i = 0; i < 17; i++) { const a = (i - 8) * .19, R = rad(y + v) + .004; b.add(bolt, ball(.02, 6, 5), [X + Math.sin(a) * R, y + v, zc + Math.cos(a) * R]); } }
+  for (const a of [-1.15, -.45, .45, 1.15]) b.add(dark, tube([1.36, 1.6, 1.8, 1.98].map(y => [X + Math.sin(a) * (rad(y) + .002), y, zc + Math.cos(a) * (rad(y) + .002)] as R3), .01, 8, 5)); b.mini = false;
+  // canos do lado do casco
+  for (const s of [-1, 1]) b.add(met, tube([[X + s * .5, .75, zc + .42], [X + s * .6, 1.05, zc + .42], [X + s * .62, 1.5, zc + .32], [X + s * .55, 1.6, zc + .2]], .035, 14, 7));
   // aletas
   const f = new THREE.Shape(); f.moveTo(0, 1.35); f.bezierCurveTo(.42, 1.2, .62, .8, .62, .22); f.bezierCurveTo(.5, .4, .3, .5, 0, .56); const fin = () => new THREE.ExtrudeGeometry(f, { depth: .08, bevelThickness: .035, bevelSize: .035, bevelSegments: 3, curveSegments: 12 }).translate(0, 0, -.04);
   for (const a of [.32, PI - .32, -PI / 2, -PI / 2 + 2.3]) { if (a > 0 && a < PI) b.add(red, fin(), [X + Math.cos(a) * .48, .08, zc + Math.sin(a) * -.48 * (a > 1.5 ? -1 : -1)], [0, -a, 0]); else b.add(red, fin(), [X + Math.cos(a) * .48, .08, zc + Math.sin(a) * .48], [0, -a, 0]); }
   // escotilhas acesas
-  const zAt = (y: number) => { for (let i = 1; i < body.length; i++) if (y <= body[i][1]) return mix(body[i - 1][0], body[i][0], (y - body[i - 1][1]) / Math.max(.01, body[i][1] - body[i - 1][1])); return .4; };
+  const mx0 = -1.12, zAt = (y: number) => { for (let i = 1; i < body.length; i++) if (y <= body[i][1]) return mix(body[i - 1][0], body[i][0], (y - body[i - 1][1]) / Math.max(.01, body[i][1] - body[i - 1][1])); return .4; };
   for (const [y, q, a] of [[2.42, .15, 0], [1.72, .2, 0], [1.75, .12, .85], [1.75, .12, -.85]]) { const R = zAt(y) + .02; b.add(gold, new THREE.TorusGeometry(q + .02, .042, 8, 26), [X + Math.sin(a) * R, y, zc + Math.cos(a) * R], [0, a, 0]); b.add(M.glass(), ball(1, 18, 10), [X + Math.sin(a) * (R - .02), y, zc + Math.cos(a) * (R - .02)], [0, a, 0], [q, q, .06]); }
   // porta e rampa
   b.add(blue, rbox(.5, .62, .12, .12, 3), [X, 1.0, zc + .57]); b.add(gold, rbox(.6, .72, .08, .14, 3), [X, 1.0, zc + .54]); b.add(gold, ball(.04, 8, 6), [X + .15, .98, zc + .65]); b.add(met, box(.62, .06, 1.02, .02, 2), [X, .42, zc + 1.06], [.52, 0, 0]); b.mini = true; for (let i = 0; i < 5; i++) b.add(gold, box(.52, .03, .05, .01), [X, .62 - i * .095, zc + .8 + i * .165], [.52, 0, 0]); b.mini = false;
+  for (let i = 0; i < 7; i++) b.add(bolt, ball(.024, 6, 5), [mx0 + Math.sin((i - 3) * .42) * .6, .2, -.05 + Math.cos((i - 3) * .42) * .6]);
   // módulo redondo ao lado, com antena
   const mx = -1.12, mz = -.05; b.add(w, new THREE.CylinderGeometry(.17, .17, .7, 18).rotateZ(PI / 2), [-.5, .5, mz]); for (const x of [-.62, -.42]) b.add(blue, new THREE.TorusGeometry(.175, .03, 7, 20), [x, .5, mz], [0, PI / 2, 0]); b.add(w, new THREE.SphereGeometry(.56, 30, 14, 0, PI * 2, 0, PI / 2), [mx, .3, mz]); b.add(blue, lathe([[0, 0], [.6, 0], [.6, .2], [.56, .24], [0, .24]], 32), [mx, .1, mz]);
   b.add(gold, new THREE.TorusGeometry(.17, .04, 8, 24), [mx, .58, mz + .49], [-.42, 0, 0]); b.add(M.glass(), ball(1, 16, 9), [mx, .58, mz + .475], [-.42, 0, 0], [.155, .155, .05]);
   b.add(met, capsule(.022, .4, 6), [mx, 1.02, mz]); b.add(w, lathe([[0, 0], [.14, .03], [.25, .12], [.24, .13], [.13, .05], [0, .02]], 22), [mx, 1.2, mz], [.6, 0, .35]); b.add(red, ball(.045, 9, 7), [mx - .07, 1.38, mz + .11]);
   // planetinha e robozinho
   const p: R3 = [-1.35, 2.35, -.7]; b.add(met, capsule(.022, 1.9, 6), [p[0], 1.2, p[2]]); b.add(mat.paint('#f3a74c', .8), ball(.3, 22, 15), p); b.add(mat.paint('#f7c987', .8), new THREE.TorusGeometry(.45, .05, 6, 34), p, [1.25, .3, 0], [1, 1, .4]);
-  const q: R3 = [1.42, .14, 1.05]; b.add(mat.paint('#7fc8c0', .6), rbox(.32, .32, .26, .08, 2), [q[0], q[1] + .26, q[2]]); b.add(mat.paint('#fdf3e6', .6), rbox(.38, .28, .3, .1, 3), [q[0], q[1] + .58, q[2]]); b.add(mat.paint('#38406a', .4), rbox(.29, .16, .04, .06, 2), [q[0], q[1] + .58, q[2] + .145]); for (const s of [-1, 1]) { b.add(mat.paint('#8ff0d8', .3), ball(.03, 8, 6), [q[0] + s * .07, q[1] + .59, q[2] + .17]); b.add(met, capsule(.035, .06, 6), [q[0] + s * .09, q[1] + .05, q[2]]); b.add(met, capsule(.028, .16, 6), [q[0] + s * .21, q[1] + .27, q[2] + .02], [0, 0, s * .5]); } b.add(met, capsule(.012, .1, 5), [q[0], q[1] + .78, q[2]]); b.add(red, ball(.035, 8, 6), [q[0], q[1] + .87, q[2]]); void r; void soft;
+  const q: R3 = [1.42, .14, 1.05]; b.add(mat.paint('#7fc8c0', .6), rbox(.32, .32, .26, .08, 2), [q[0], q[1] + .26, q[2]]); b.add(mat.steel('#d5dbe1', .5), rbox(.38, .28, .3, .1, 3), [q[0], q[1] + .58, q[2]]); b.add(mat.paint('#38406a', .4), rbox(.29, .16, .04, .06, 2), [q[0], q[1] + .58, q[2] + .145]); for (const s of [-1, 1]) { b.add(mat.paint('#8ff0d8', .3), ball(.03, 8, 6), [q[0] + s * .07, q[1] + .59, q[2] + .17]); b.add(met, capsule(.035, .06, 6), [q[0] + s * .09, q[1] + .05, q[2]]); b.add(met, capsule(.028, .16, 6), [q[0] + s * .21, q[1] + .27, q[2] + .02], [0, 0, s * .5]); } b.add(met, capsule(.012, .1, 5), [q[0], q[1] + .78, q[2]]); b.add(red, ball(.035, 8, 6), [q[0], q[1] + .87, q[2]]); void r; void soft;
 }
 const BUILD: Record<string, (b: Build, soft: Build, flat: Build) => void> = { casa, praia, fazenda, neve, arvore, trem, castelo, mar, espaco };
 
