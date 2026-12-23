@@ -12,6 +12,8 @@ export interface Look {
   id: RoomId;
   /** armários, coifa e moldura, geladeira */
   cabinet: string; trim: string; fridge: string;
+  /** coluna que separa a cozinha, soleira e viga da coifa em metal desta cor; sem nada = madeira */
+  beam?: string;
   /** azulejo da parede: cor do meio, a clara, a escura e o rejunte */
   tile: [string, string, string, string];
   /** ladrilho do chão: as duas cores e o rejunte */

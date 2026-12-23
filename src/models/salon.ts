@@ -24,10 +24,10 @@ const floorTile = (look: Look) => memo('salon:tile' + look.id, () => {
   })
 /** Cozinha: igual em todos os restaurantes, só mudam as cores. */
 function kitchen(b: Build, soft: Build, flat: Build, look: Look) {
-  const Z = -2.85, D = 1.24, F = Z + D / 2, cab = mat.paint(look.cabinet, .62), brass = mat.brass(), cream = mat.enamel('#eee3cd'), trim = mat.paint(look.trim, .7);
+  const Z = -2.85, D = 1.24, F = Z + D / 2, cab = mat.paint(look.cabinet, .62), brass = mat.brass(), cream = mat.enamel('#eee3cd'), trim = mat.paint(look.trim, .7), beam = look.beam ? mat.steel(look.beam, .5) : wood('mel');
   const az = tileWall(KX, SPAN, 0, 2.62, KS, look); flat.add(az.m, az.g, [0, 0, WALL + .03]); b.add(trim, box(SPAN - KX, .06, .09, .02), [(SPAN + KX) / 2, 2.64, WALL + .05]);
-  // coluna de madeira que separa a cozinha, a soleira e o ladrilho
-  b.add(wood('mel'), box(.2, HIGH, .18, .025), [KX, HIGH / 2, WALL + .09]); b.add(wood('mel'), box(.12, .03, 34, .012), [KX, .003, 13.4]);
+  // coluna que separa a cozinha, a soleira e o ladrilho
+  b.add(beam, box(.2, HIGH, .18, .025), [KX, HIGH / 2, WALL + .09]); b.add(beam, box(.12, .03, 34, .012), [KX, .003, 13.4]);
   flat.add(floorTile(look), floorSheet(KX, SPAN, WALL, 34, 2.5));
   const KW = 3.99, RX = 2.76 + KW / 2, RW = 1.62, K = KS;
   // armários dos dois lados do fogão
@@ -58,10 +58,10 @@ function kitchen(b: Build, soft: Build, flat: Build, look: Look) {
   flat.add(memo('salon:oven', () => new THREE.MeshBasicMaterial({ map: drawTex('forno', 128, 64, (g, w, h) => { const q = g.createRadialGradient(w / 2, h, 4, w / 2, h * .9, w * .55); q.addColorStop(0, '#e79a4e'); q.addColorStop(.5, '#a65a2c'); q.addColorStop(1, '#4a2a1c'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) })), new THREE.PlaneGeometry(.9, .22), [RX, .46, fz + .0365]);
   // pano de prato pendurado
   soft.add(memo('salon:towel', () => { const m = mat.cloth('#ffffff', 2).clone(); m.side = THREE.DoubleSide; m.map = drawTex('pano', 128, 128, (g, w, h) => { g.fillStyle = '#efe6d5'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(212,84,60,.6)'; for (let i = 0; i < 4; i++) { g.fillRect(i * 32 + 8, 0, 14, h); g.fillRect(0, i * 32 + 8, w, 14); } }); return m; }), drape(.34, .42, 2), [RX + .36, .735, fz + .135]);
-  // coifa rebocada com viga de madeira
+  // coifa rebocada com viga
   const hood = new THREE.CylinderGeometry(.62, 1.24, 1.0, 4, 1).rotateY(PI / 4).toNonIndexed(); hood.computeVertexNormals();
   b.add(trim, grain(hood, 1, 1), [RX, 3.02, -3.05], [0, 0, 0], [1.02, 1, .66]); b.add(trim, box(.9, HIGH, .58, .02), [RX, 3.4 + HIGH / 2, -3.05]);
-  b.add(wood('mel'), box(1.88, .15, 1.24, .025), [RX, 2.49, -2.97]);
+  b.add(beam, box(1.88, .15, 1.24, .025), [RX, 2.49, -2.97]);
   // geladeira arredondada
   const gx = 7.62, gc = mat.enamel(look.fridge); b.add(gc, rbox(1.3, 1.55, 1.05, .11, 2), [gx, .9, -2.95]); b.add(gc, rbox(1.3, .85, 1.05, .11, 2), [gx, 2.11, -2.95]); b.add(mat.paint('#4c4f48'), cbox(1.18, 2.3, .9, .03), [gx, 1.25, -2.98]);
   for (const [y, h] of [[1.3, .4], [1.95, .28]]) b.add(brass, tube([[0, -h / 2, 0], [0, -h / 2 + .03, .07], [0, h / 2 - .03, .07], [0, h / 2, 0]], .02, 10, 6), [gx - .48, y, -2.43]);
