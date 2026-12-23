@@ -58,6 +58,17 @@ export interface CutParts {
 
 export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat';
 export type Face = 'ok' | 'yay' | 'yuck' | 'chew';
+/** Garfo guiado, no espaço do mundo. A mão, o braço e o tronco acompanham a ponta. */
+export interface Dine {
+  /** ponta do garfo longe da boca, e para onde ele aponta */
+  at: THREE.Vector3; dir: THREE.Vector3;
+  /** 0 = em `at`, 1 = na boca; quanto a ponta entra na boca; giro do garfo */
+  mouth: number; deep: number; spin: number;
+  /** boca aberta (altura e largura), mastigada e tronco para a frente */
+  gape: number; wide: number; chew: number; lean: number;
+  /** respostas de Person.update: ponta e direção de verdade, e a boca */
+  tip: THREE.Vector3; aim: THREE.Vector3; lips: THREE.Vector3;
+}
 export interface Person {
   obj: THREE.Group;
   pose: Pose;
@@ -66,6 +77,8 @@ export interface Person {
   face: Face;
   /** ponto entre as mãos na pose 'carry', onde o prato é pendurado */
   carry: THREE.Object3D;
+  /** pose 'eat' guiada de fora, para o garfo ir ao ninho de macarrão e à boca (src/game/garfada.ts) */
+  dine?: Dine;
   update(dt: number, t: number): void;
 }
 

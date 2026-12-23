@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { makeCarbonara } from '../models/carbonara';
 import { makeNoodles, isWhite } from '../models/noodles';
+import { FORKS } from '../models/comido';
+import type { Forkful } from '../models/garfada';
 import { makeIceCream } from '../models/icecream';
 import { makeFood } from '../models/foods';
 import { makeCutTopping, makePizza } from '../models/pizza';
@@ -35,15 +37,18 @@ export const slotOf = (id: FoodId, all: FoodId[]) => id === 'beans' && all.inclu
 export const SLOT: Partial<Record<FoodId, [number, number, number]>> = { fish: [-.12, .55, .85], egg: [-.1, .62, .92], rice: [.72, -.68, .85], broccoli: [-.72, -.72, .95], tomato: [-.72, -.72, .95], carrot: [-.72, -.72, .95], corn: [-.72, -.72, .95], steak: [-.12, .55, .85], beans: [.72, -.68, .85] };
 
 /** Comida que o cliente come: `bite(k)` = quanto já comeu (0..1); `at` = onde sai a fumaça, se queimou. */
-export interface Bite { bite(k: number): void; v: number; at: [number, number] }
+/** `fork` = macarrão, que se come em garfadas (garfada.ts), no lugar de `bite`. */
+export interface Bite { bite(k: number): void; v: number; at: [number, number]; fork?: Forkful }
+/** Só o prato, sem ninguém comendo: garfadas de 0 a 1 (vitrine). */
+const byFork = (f: Forkful) => (k: number) => { const n = k * FORKS.length + 1e-4, i = Math.floor(n); f.eat(i, n - i, 1); };
 /** Prato pronto, como sai da cozinha. */
 export function plated(items: { id: FoodId; v: number }[]): { obj: THREE.Group; bites: Bite[] } {
   const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id); obj.add(makePlate(1.8, isNoodle(id) && isWhite(id) ? BLUE : undefined));
   if (id === 'icecream') { const c = makeIceCream(rest.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .14; c.obj.scale.setScalar(1.5); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'cake') { const c = makeCakeDone(rest.find((i): i is FrostId => (FROSTS as FoodId[]).includes(i)) ?? 'whitefrost', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), v); c.obj.position.y = .13; c.obj.scale.setScalar(CAKE); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'shake') { const c = makeShake(rest.find((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)) ?? 'vanilla', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .13; c.obj.scale.setScalar(GLASS); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
-  else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
-  else if (isNoodle(id)) { const b = items[1]?.v ?? 1, c = makeNoodles(id, v, b); c.complete(); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
+  else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
+  else if (isNoodle(id)) { const b = items[1]?.v ?? 1, c = makeNoodles(id, v, b); c.complete(); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
   else if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza(rest as ToppingId[], id === 'sweetpizza'); p.complete(v); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }
   else if (id === 'burger' || id === 'hotdog') { const o = makeSnack(id, rest as ExtraId[], v); o.position.y = .13; o.scale.setScalar(1.2); obj.add(o); bites.push({ bite: biter(o, 6), v, at: [0, 0] }); }
   else for (const i of items) { const f = served(i.id, i.v).obj, s = slotOf(i.id, items.map(q => q.id)); f.position.set(s[0], .13, s[1]); f.scale.setScalar(s[2]); obj.add(f); bites.push({ bite: biter(f, items.length > 1 ? 3 : 6, i.id === 'fish' ? -1 : 1, i.id === 'rice' || i.id === 'beans' ? f.children.slice(0, 2) : []), v: i.v, at: [s[0], s[1]] }); }

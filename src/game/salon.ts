@@ -13,6 +13,7 @@ import type { RoomId } from '../models/rooms/types';
 import { NAME, type FoodId, type Person, type Puff, type Salon } from '../models/types';
 import { sfx } from './audio';
 import { confetti } from './confetti';
+import { eatPasta } from './garfada';
 import { bag, CFG, randomDessert, randomOrder, wantsDessert } from './config';
 import { dressKitchen, kitchen, KITCHEN_SHOT, kitchenWorld } from './kitchen';
 import { addHeart, cheerDay, dayOver, enterRoom, newDay, P, paintDay } from './progress';
@@ -24,6 +25,8 @@ import { stroll } from './walk';
 const PI = Math.PI;
 export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.35, 1.45, -.8], w: 12.7, h: 6.6, pitch: .5 }, title: { t: [.2, .95, 1.7], w: 5.4, h: 4.5, pitch: .14 } };
 const near = (c: Customer): Shot => ({ t: [c.x + .35, 1.45, -.6], w: 4.7, h: 3.3, pitch: .2 });
+/** de cima e mais perto, para ver o garfo no macarrão */
+const plateShot = (c: Customer): Shot => ({ t: [c.x + .05, 1.28, -1.1], w: 2.7, h: 2.05, pitch: .36 });
 const KIT = [4.75, -1.55], LANE = 1.25;
 
 interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'ordered' | 'out'; b?: Bubble; items?: FoodId[]; sweet?: boolean }
@@ -142,9 +145,10 @@ export function judge(want: FoodId[], got: Cooked[]): { ok: boolean; s: string; 
 }
 async function deliver(c: Customer) {
   const d = dish!; d.removeFromParent(); d.position.set(c.x, TABLE_H, TABLE_Z + .12); d.rotation.set(0, 0, 0); world.scene.add(d); sfx.dish(); chef.pose = 'proud'; c.b?.rm(); ticket(null); c.p.pose = 'table'; say('Aqui está!');
-  await moveShot(near(c)); const j = judge(order!.items, carry!); await wait(.4); c.p.face = 'chew'; c.p.pose = 'eat';
+  const fork = eat[0].fork; await moveShot(fork ? plateShot(c) : near(c)); const j = judge(order!.items, carry!); await wait(fork ? .1 : .4); c.p.face = 'chew'; c.p.pose = 'eat';
   // gostou: come tudo, uma comidinha por vez, em três mordidas; não gostou: só prova
-  if (j.ok) for (const f of eat) for (let n = 0, N = eat.length > 1 ? 1 : 2; n < N; n++) { sfx.munch(); for (let i = 0; i < 3; i++) { const a = (n * 3 + i) / (N * 3); await wait(.22); await tween(.14, u => f.bite(a + u / (N * 3))); } }
+  if (fork) await eatPasta(c.p, d, fork, j.ok, () => void moveShot(near(c), .5)); // macarrão: garfadas de verdade
+  else if (j.ok) for (const f of eat) for (let n = 0, N = eat.length > 1 ? 1 : 2; n < N; n++) { sfx.munch(); for (let i = 0; i < 3; i++) { const a = (n * 3 + i) / (N * 3); await wait(.22); await tween(.14, u => f.bite(a + u / (N * 3))); } }
   else { sfx.munch(); await wait(1.6); }
   c.p.face = j.ok ? 'yay' : 'yuck'; c.p.pose = j.ok ? 'yay' : 'no'; chef.face = j.ok ? 'yay' : 'ok'; say(j.s);
   const b = makeBadge(j.ok); b.position.set(c.x - 1.4, 1.95, TABLE_Z - .1); world.scene.add(b); void tween(.45, k => b.scale.setScalar(Math.max(.01, k)), back); let bb: Bubble | undefined, conf: { stop(): void } | undefined;

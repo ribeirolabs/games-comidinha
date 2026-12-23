@@ -32,6 +32,7 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 - **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima.
 - **Ralar o queijo** (pizza salgada, carbonara e macarrões) é um gesto só: ela leva o pedaço ao ralador, que fica em cima da comida, e passeia com o dedo; conta o tempo se mexendo (`CFG.ralar`), não as passadas, e o que já ralou não se perde. A fatia do hambúrguer continua fatia.
 - **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
+- **Macarrão se come em garfadas:** ele puxa o prato, o garfo enrola os fios num novelinho, vai à boca, o último fio é sugado e ele mastiga. São quatro garfadas (`src/game/garfada.ts`); o buraco cresce no ninho e sobram molho borrado e uns fiozinhos. Prato errado: só uma provinha.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
 - **Macarrões** só depois dos primeiros pedidos, e vêm sozinhos, sem acompanhamento. O primeiro é o de molho vermelho, o mais simples. Molho branco vai sempre em louça azul.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.

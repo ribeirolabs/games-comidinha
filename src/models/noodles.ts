@@ -4,7 +4,9 @@ import { T } from '../core/engine';
 import { bumps, memo } from '../core/textures';
 import { ball, paint, tube } from '../core/shapes';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smooth, smoothstep } from '../core/util';
-import { BITE, bite, domeY, flake, garnish, grease, lin, NOISE, pasta, POSE, quiet, round, SAUCE, SC, share } from './carbonara';
+import { domeY, few, flake, garnish, grease, lin, NOISE, pasta, POSE, quiet, round, SAUCE, SC, share } from './carbonara';
+import { EAT, FORKS, goTo, pullOf, type EatU } from './comido';
+import { makeForkful, type Forkful } from './garfada';
 import { weldNormals } from './leve';
 import type { NoodleId } from './types';
 
@@ -24,12 +26,12 @@ const HEIGHT = `float dome(float r) { return .56 * (1. - pow(min(1., r / 1.15), 
 function sauceMat(white: boolean, u: Record<string, { value: unknown }>) {
   const m = new THREE.MeshStandardMaterial({ roughness: white ? .34 : .3 }); m.customProgramCacheKey = () => 'macarrao:molho'; const c = white ? [lin('#ffeecd'), lin('#fbdfae'), lin('#8d7a4c')] : [lin('#b3240f'), lin('#dd4d24'), lin('#5c170a')];
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { uC: { value: c }, uLump: { value: white ? .06 : .11 } }); const head = `varying vec3 vP; uniform float uEat, uLump; ${SAUCE} ${NOISE} ${BITE}`;
+    Object.assign(s.uniforms, u, { uC: { value: c }, uLump: { value: white ? .06 : .11 } }); const head = `varying vec3 vP; uniform float uLump; ${SAUCE} ${NOISE} ${EAT}`;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head} ${HEIGHT}`)
       .replace('#include <beginnormal_vertex>', 'vec2 p0 = position.xz; float h0 = high(p0); vec3 objectNormal = normalize(vec3(h0 - high(p0 + vec2(.03, 0.)), .03, h0 - high(p0 + vec2(0., .03))));')
-      .replace('#include <begin_vertex>', 'float eb = bite(p0, uEat); vec3 transformed = vec3(p0.x, mix(h0, -.05, eb), p0.y); vP = vec3(p0.x, eb, p0.y);');
+      .replace('#include <begin_vertex>', 'float eb = eHole(p0); vec3 transformed = vec3(p0.x, mix(h0, -.05, eb), p0.y); vP = vec3(p0.x, eb, p0.y);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${head} uniform vec3 uC[3]; uniform float uD;`)
-      .replace('#include <map_fragment>', `if (vP.y > .75 || sauce(vP.xz) < .12) discard; float n = tn(vec3(vP.xz * 4. + 3., 1.)) * .6 + tn(vec3(vP.xz * 12., 4.)) * .4, f = tn(vec3(vP.xz * 34. + 7., 8.));
+      .replace('#include <map_fragment>', `if (vP.y > .4 || sauce(vP.xz) < .12) discard; float n = tn(vec3(vP.xz * 4. + 3., 1.)) * .6 + tn(vec3(vP.xz * 12., 4.)) * .4, f = tn(vec3(vP.xz * 34. + 7., 8.));
         vec3 c = mix(uC[0], uC[1], smoothstep(.45, .85, n) * .75); c = mix(c, uC[2], smoothstep(.8, .9, f) * .55); c *= mix(1., .3, smoothstep(1.1, 2., uD) * smoothstep(.2, .7, n + .15)); diffuseColor.rgb = c;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .14;');
   };
@@ -38,12 +40,12 @@ function sauceMat(white: boolean, u: Record<string, { value: unknown }>) {
 const inside = () => memo('macarrao:dentro', () => { let n = 0; for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) if (Math.hypot((i + .5) / MN - .5, (j + .5) / MN - .5) * SIDE < GOAL) n++; return n; });
 
 // ---- pedaços que caem por cima ----
-/** Peças espalhadas: caem (k) nos seus lugares e somem na mordida. Lugar: [x, y, z, giro x, giro y, giro z, tamanho]. */
-function bits(geo: Geo, m: THREE.Material, spots: Float32Array) {
+/** Peças espalhadas: caem (k) nos seus lugares e vão para o garfo com os fios dali. Lugar: [x, y, z, giro x, giro y, giro z, tamanho]. */
+function bits(geo: Geo, m: THREE.Material, spots: Float32Array, shrink = 0) {
   const n = spots.length / 7, o = new THREE.InstancedMesh(geo, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.userData.noShadow = o.castShadow = o.receiveShadow = true; // noShadow: a caixa da foto do ícone não conta estas peças
-  return { o, place(k: number, eat = 0) {
-    o.visible = k > 0 && eat < 1; if (!o.visible) return;
-    for (let i = 0; i < n; i++) { const j = i * 7, e = (i * .618034) % 1, t = clamp((k - e * .55) / .45, 0, 1), f = 1 - t * t, gone = t <= 0 || (eat > 0 && bite(spots[j], spots[j + 2], eat) > .5); M4.compose(P.set(spots[j] * (1 - .4 * f), spots[j + 1] + 1.1 * f, spots[j + 2] * (1 - .4 * f)), Q.setFromEuler(E.set(spots[j + 3] + f * 3, spots[j + 4] + f * 2, spots[j + 5])), Z.setScalar(gone ? 0 : spots[j + 6])); o.setMatrixAt(i, M4); }
+  return { o, place(k: number, eu?: EatU) {
+    o.visible = k > 0 && !(eu && eu.uEa.value.x >= FORKS.length); if (!o.visible) return;
+    for (let i = 0; i < n; i++) { const j = i * 7, e = (i * .618034) % 1, t = clamp((k - e * .55) / .45, 0, 1), f = 1 - t * t, g = eu ? pullOf(eu, spots[j], spots[j + 2]) : 0, gone = t <= 0 || g < 0 || g > .97; P.set(spots[j] * (1 - .4 * f), spots[j + 1] + 1.1 * f, spots[j + 2] * (1 - .4 * f)); if (g > 0) goTo(eu!, P, g); M4.compose(P, Q.setFromEuler(E.set(spots[j + 3] + f * 3, spots[j + 4] + f * 2, spots[j + 5])), Z.setScalar(gone ? 0 : spots[j + 6] * (1 - shrink * Math.max(0, g)))); o.setMatrixAt(i, M4); }
     o.instanceMatrix.needsUpdate = true;
   } };
 }
@@ -122,7 +124,9 @@ export interface Noodles {
   setMeat(k: number): void; setBroccoli(k: number): void;
   /** fiapos já pousados, conforme ela rala */
   setCheese(k: number): void; setHerb(k: number): void;
-  setEaten(k: number): void; complete(): void;
+  complete(): void;
+  /** comer: garfadas, novelo e fios pendurados (garfada.ts) */
+  fork: Forkful;
 }
 /** de onde cai o fio de molho, no espaço do prato */
 export const SAUCE_Y = 1.75;
@@ -130,16 +134,17 @@ export const SAUCE_Y = 1.75;
 export function makeNoodles(id: NoodleId, v = 1, vMeat = 1): Noodles {
   v = clamp(v, 0, 2); const white = isWhite(id), meat = id === 'meatpasta', broc = id === 'brocpasta', p = pasta(), mask = new Uint8Array(MN * MN), sum = new Float32Array(MN * MN), tex = new THREE.DataTexture(mask, MN, MN, THREE.RedFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   p.done(v); p.from(POSE.nest); p.to(POSE.nest); p.place(SC.nest); p.u.uMa.value = tex; p.u.uCream.value = lin(white ? '#ffe9c4' : '#bf3015'); p.u.uDp.value.set(...(white ? [.8, .66, .46] : [.6, .24, .12]) as [number, number, number]); p.u.uDe.value.set(...(white ? [.84, .7, .48] : [.62, .26, .14]) as [number, number, number]);
-  const m = sauceMat(white, { uMa: p.u.uMa, uFi: p.u.uFi, uEat: p.u.uEat, uD: p.u.uD }), top = quiet(new THREE.Mesh(share('molhoG', () => round(26, 64, R, () => 0)), m)); top.receiveShadow = true;
+  const m = sauceMat(white, { uMa: p.u.uMa, uFi: p.u.uFi, uEa: p.u.uEa, uTip: p.u.uTip, uD: p.u.uD }), top = quiet(new THREE.Mesh(share('molhoG', () => round(26, 64, R, () => 0)), m)); top.receiveShadow = true;
   const fio = quiet(new THREE.Mesh(share('fioMolho', () => { const g = new THREE.CylinderGeometry(.075, .05, 1, 10, 6, true).translate(0, .5, 0), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const k = 1 + .5 * smoothstep(.8, 1, a.getY(i)) + .12 * Math.sin(a.getY(i) * 13); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } weldNormals(g); return g; }), memo('macarrao:fio' + white, () => new THREE.MeshStandardMaterial({ color: white ? '#ffeecd' : '#c02c12', roughness: .3, emissive: white ? '#ffeecd' : '#c02c12', emissiveIntensity: .14 }))));
-  const uD = { value: clamp(vMeat, 0, 2) }, crumbs = meat ? bits(crumbGeo(), crumbMat(uD), meatSpots()) : null, trees = broc ? bits(floretGeo(), memo('macarrao:brocM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: THREE.DoubleSide })), memo('macarrao:brocLugares', brocSpots)) : null, rest = [crumbs, trees].filter(b => !!b);
-  const cheese = garnish(cheeseGeo(meat ? .1 : .03, white)), herb = garnish(herbGeo(white)), obj = group(p.obj, top, fio, cheese.o, herb.o, ...rest.map(b => b.o)); let cov = 0, lx = 9, lz = 9, last = -9, sauced = false, kMeat = 0, kBroc = 0;
+  const uD = { value: clamp(vMeat, 0, 2) }, crumbs = meat ? bits(crumbGeo(), crumbMat(uD), meatSpots()) : null, trees = broc ? bits(floretGeo(), memo('macarrao:brocM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: THREE.DoubleSide })), memo('macarrao:brocLugares', brocSpots), .5) : null, rest = [crumbs, trees].filter(b => !!b);
+  const cheese = garnish(cheeseGeo(meat ? .1 : .03, white), p.u), herb = garnish(herbGeo(white), p.u), load = [...crumbs ? [few(crumbs.o, Array.from({ length: 9 }, (_, i) => { const a = i * GOLD, y = .13 - i * .032; return [Math.cos(a) * .19, y, Math.sin(a) * .19, i, i * 2, 0, .06 + (i % 3) * .012]; }))] : [], ...trees ? [few(trees.o, [[0, -.08, 0, PI - .2, .4, .2, .5]])] : []];
+  const fork = makeForkful(white ? 'white' : 'red', v, p.u, load, n => { if (kMeat) crumbs?.place(1, p.u); if (kBroc) trees?.place(1, p.u); p.obj.visible = top.visible = cheese.o.visible = herb.o.visible = n < FORKS.length; p.core.castShadow = n < 1; }), obj = group(p.obj, top, fio, cheese.o, herb.o, ...rest.map(b => b.o), fork.obj); let cov = 0, lx = 9, lz = 9, last = -9, sauced = false, kMeat = 0, kBroc = 0;
   top.visible = fio.visible = cheese.o.visible = herb.o.visible = false; crumbs?.place(0); trees?.place(0);
   // o fio some sozinho logo depois que ela para de passar
   p.fios.onBeforeRender = () => { if (fio.visible && T - last > .12) fio.scale.setScalar(.0001); };
   const show = () => { if (sauced) return; sauced = top.visible = true; };
   const self: Noodles = {
-    obj,
+    obj, fork,
     paint(x, z, dt) {
       const r = Math.hypot(x, z), q = r > .98 ? .98 / r : 1; x *= q; z *= q; const px = Math.hypot(x - lx, z - lz) < 1.2 && T - last < .3 ? lx : x, pz = px === x ? z : lz, dx = x - px, dz = z - pz, L = dx * dx + dz * dz || 1, add = Math.min(1, dt * 7); lx = x; lz = z; last = T; show();
       fio.visible = true; const y = domeY(Math.hypot(x, z)) + .02; fio.position.set(x, y, z); fio.scale.set(1, SAUCE_Y - y, 1); fio.rotation.y = T * 5;
@@ -152,7 +157,6 @@ export function makeNoodles(id: NoodleId, v = 1, vMeat = 1): Noodles {
     fill(k) { show(); fio.visible = false; p.u.uFi.value = clamp(k, 0, 1); },
     setMeat(k) { kMeat = k; crumbs?.place(k); }, setBroccoli(k) { kBroc = k; trees?.place(k); },
     setCheese(k) { cheese.o.visible = k > 0; cheese.u.uShow.value = k; }, setHerb(k) { herb.o.visible = k > 0; herb.u.uShow.value = smooth(clamp(k, 0, 1)); },
-    setEaten(k) { k = clamp(k, 0, 1); p.u.uEat.value = cheese.u.uEat.value = herb.u.uEat.value = k; if (kMeat) crumbs?.place(1, k); if (kBroc) trees?.place(1, k); p.obj.visible = top.visible = cheese.o.visible = herb.o.visible = k < 1; p.core.castShadow = k < .45; },
     complete() { self.fill(1); self.setMeat(1); self.setBroccoli(1); self.setCheese(1); self.setHerb(1); },
   };
   if (v > 1) for (const g of [cheese, herb]) g.m.color.setScalar(1 - .55 * (v - 1));
