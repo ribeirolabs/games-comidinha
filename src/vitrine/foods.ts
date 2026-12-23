@@ -30,11 +30,11 @@ export const views: Record<string, () => View> = {
   meio: () => { const w = bench(3.5); [.35, .7, 1.4, 1.7].forEach((v, i) => put(w, makeFood('fish', v).obj, (i % 2 - .5) * 2.6 - .15, i < 2 ? -.8 : .8, 0, 1, 0, 0)); return { world: w, shot: { t: [0, .2, 0], w: 5.4, h: 3.6, pitch: .82 } }; },
   perto: () => { const w = bench(2); put(w, makeFood('fish', 0).obj, -.15, 0, 0, 1, 0, 0); return { world: w, shot: { t: [0, .2, 0], w: 2.7, h: 1.6, pitch: .75 } }; },
   pertoPonto: () => { const w = bench(2); put(w, makeFood('fish', 1).obj, -.15, 0, 0, 1, 0, 0); return { world: w, shot: { t: [0, .2, 0], w: 2.7, h: 1.6, pitch: .75 } }; },
-  zoom: () => { const w = bench(2); const f = makeFood('fish', 1); f.fish!.setGaps([.13, .13, .13, .13]); put(w, f.obj, -.15, 0, 0, 1, 0, 0); return { world: w, shot: { t: [.35, .2, 0], w: 1.8, h: 1.2, pitch: .6, yaw: .35 } }; },
-  aberto: () => { const w = bench(3); [0, 1].forEach(i => { const f = makeFood('fish', i); f.fish!.setGaps([.13, .13, .13, .13]); put(w, f.obj, -.15, i ? .8 : -.7, 0, 1, 0, 0); }); return { world: w, shot: { t: [0, .2, 0], w: 3.4, h: 3, pitch: .6, yaw: .35 } }; },
+  zoom: () => { const w = bench(2); const f = makeFood('fish', 1); f.cut!.setGaps([.13, .13, .13, .13]); put(w, f.obj, -.15, 0, 0, 1, 0, 0); return { world: w, shot: { t: [.35, .2, 0], w: 1.8, h: 1.2, pitch: .6, yaw: .35 } }; },
+  aberto: () => { const w = bench(3); [0, 1].forEach(i => { const f = makeFood('fish', i); f.cut!.setGaps([.13, .13, .13, .13]); put(w, f.obj, -.15, i ? .8 : -.7, 0, 1, 0, 0); }); return { world: w, shot: { t: [0, .2, 0], w: 3.4, h: 3, pitch: .6, yaw: .35 } }; },
   cozinha: () => {
     const w = bench(5); w.scene.add(mesh(rbox(5.4, .26, 3.1, .08), mat.wood('claro'), [0, .13, 0]));
-    const f = makeFood('fish', 0); f.fish!.setGaps([.13, .13, 0, 0]); put(w, f.obj, -.25, 0, .26, 1.75, 0, 0);
+    const f = makeFood('fish', 0); f.cut!.setGaps([.13, .13, 0, 0]); put(w, f.obj, -.25, 0, .26, 1.75, 0, 0);
     put(w, makeFood('rice').obj, 4, -.6); put(w, makeFood('broccoli').obj, -4.1, -.8, 0, 1, 0, .25); put(w, makeFood('tomato').obj, -4.3, .4, 0, 1, 0, .4); put(w, makeFood('carrot').obj, 4.1, .9, 0, 1, .4, 0);
     return { world: w, shot: { t: [0, .3, -.05], w: 11.1, h: 5.9, pitch: .82 } };
   },

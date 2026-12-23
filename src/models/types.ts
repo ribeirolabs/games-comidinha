@@ -13,18 +13,20 @@ export interface Food {
   /** 0 = cru, 1 = no ponto, 2 = queimado; valores no meio misturam */
   done: number;
   setDone(v: number): void;
-  /** só no peixe */
-  fish?: FishParts;
+  /** comidas que passam pela tábua: peixe e legumes */
+  cut?: CutParts;
 }
-export interface FishParts {
-  /** x de cada um dos 4 cortes, no espaço do peixe inteiro (cabeça em -x) */
+export interface CutParts {
+  /** x de cada corte, da esquerda para a direita, no espaço da comida inteira */
   cuts: number[];
   /** abre os cortes: gaps[i] = espaço no corte i */
   setGaps(gaps: number[]): void;
   /** x do corte i agora, com os espaços já abertos */
   cutX(i: number): number;
-  /** altura do dorso (y) e meia largura (z) no corte i, para a faca e o pontilhado */
+  /** altura do topo (y) e meia largura (z) no corte i, para a faca e o pontilhado */
   cutSize(i: number): { top: number; half: number };
+  /** 0 = pedaços em pé, encostados; 1 = servido, com os pedaços deitados mostrando o miolo (só legumes) */
+  serve?(k: number): void;
 }
 
 export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat';

@@ -9,7 +9,6 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - arroz: em tigela própria, raio ≈.66, altura ≈.85. ovo frito: raio ≈.8. brócolis: ≈.95 de altura, raio ≈.48. tomate: raio ≈.42. cenoura: deitada, ≈1.3 de comprimento
 - `makeRawEgg(): Group` ovo com casca, ≈.7 de altura, apoiado
 - `makeRiceBowlRaw(): Group` tigela (raio .55) com arroz cru
-- `makePotRice(): { obj, setDone(v) }` superfície de arroz em água dentro da panela: disco de raio .84; y=0 é o fundo, superfície em y≈.6
 
 ## people.ts
 - `makePerson(i: number): Person`, i=0 é a chef; 1..5 são clientes. `PEOPLE = 6`
@@ -26,3 +25,14 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makePlate(r)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove(w)` fogão w x 3.5, y do topo = .2, bocas acesas com `setFlame`
 - `makePan()` raio 1.12, fundo interno em y=.12 (base em 0), cabo saindo para trás à direita (-z,+x); `makePot()` raio .95, altura .87, duas alças
 - `makeBell()` sino de balcão, raio .62; `makeSteam(): Puff`, `makeSmoke(): Puff`; `makeBadge(ok)` selo de certinho/X 3D, raio .62, de frente para +z; `makeRing(r)` anel de destino no chão
+
+## prep.ts (preparo: cortar legume e quebrar ovo)
+- `makeCutVeg(id: 'tomato' | 'carrot' | 'broccoli'): Food` mesmo tamanho e aparência da versão inteira de foods.ts, mas em pedaços com miolo, com `cut` preenchido. 3 cortes cada. Com gaps 0 e serve(0) parece inteiro. Cenoura ao longo de x; brócolis deitado, cabo em +x
+- `makeEggBreak(): { obj, setTime(k) }`, animação inteira com k 0..1 (o jogo leva ~2,2 s). Origem = centro do fundo interno da frigideira (borda da frigideira: raio 1.12, .3 acima do fundo). Começa com o ovo inteiro em (0, 1.4, 0); termina igual a `makeFood('egg', 0)`, para a troca não aparecer
+- `EGG_CUES: { knock: number[], open: number, plop: number }` valores de k para os sons
+
+## water.ts (arroz com água). Origem de tudo que vai na panela = centro do fundo interno (raio interno ≈.88, borda em y≈.8)
+- `makeJug(): { obj, setPour(k) }` jarra de vidro com água, ≈1.15 de altura, raio ≈.42, apoiada em y=0. setPour(k 0..1): inclina, sai o fio de água, volta em pé, vazia. O jogo põe `obj` em POUR_JUG (exportado, relativo à origem da panela) antes de chamar
+- `makePotWater(): { obj, setLevel(k) }` água na panela; k=1 fica em y≈.5, com transparência e reflexo; ondula enquanto enche
+- `makeRiceDrop(): { obj, setTime(k) }` grãos caindo de y≈1.7 e entrando na água; o jogo leva ~.8 s e vira a tigela ao mesmo tempo
+- `makePotRice(): { obj, setDone(v), update(dt, t) }` arroz cozinhando na água: 0 = água clara com grãos no fundo, bolhas e fervura no meio, 1 = arroz fofo e branco sem água, 2 = queimado; mesma superfície de makePotWater no começo

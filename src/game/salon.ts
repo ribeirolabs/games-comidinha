@@ -99,7 +99,7 @@ async function goKitchen() {
   S.mode = 'salon'; hint();
 }
 function makeDish(items: Cooked[]) {
-  const g = new THREE.Group(); g.add(makePlate(1.8)); for (const { id, v } of items) { const f = makeFood(id, v), s = SLOT[id]; f.fish?.setGaps([.05, .05, .05, .05]); f.obj.position.set(s[0], .13, s[1]); f.obj.scale.setScalar(s[2]); g.add(f.obj); if (v > 1.6) { const k = makeSmoke(); k.obj.position.set(s[0], .6, s[1]); g.add(k.obj); puffs.add(k); } }
+  const g = new THREE.Group(); g.add(makePlate(1.8)); for (const { id, v } of items) { const f = makeFood(id, v), s = SLOT[id]; f.cut?.setGaps([.05, .05, .05, .05]); f.obj.position.set(s[0], .13, s[1]); f.obj.scale.setScalar(s[2]); g.add(f.obj); if (v > 1.6) { const k = makeSmoke(); k.obj.position.set(s[0], .6, s[1]); g.add(k.obj); puffs.add(k); } }
   g.scale.setScalar(.36); return g;
 }
 /** Compara o prato com o pedido. `show` = o que mostrar no balão quando dá errado. */

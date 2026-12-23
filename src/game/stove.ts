@@ -24,7 +24,7 @@ export async function stoveStage(ids: FoodId[]): Promise<Cooked[]> {
     if (rice) { const p = makePot(); p.position.set(potX, STOVE_Y, PZ); g.add(p); }
     ids.forEach((id, i) => {
       const z = ids.length > 1 ? -.95 + i * 1.9 : .3; g.add(plateAt(IN_X, z), plateAt(OUT_X, z)); let o: THREE.Object3D, set: Item['set'];
-      if (id === 'rice') o = makeRiceBowlRaw(); else if (id === 'egg') o = makeRawEgg(); else { const f = makeFood('fish', 0); f.fish!.setGaps([.05, .05, .05, .05]); f.obj.scale.setScalar(.78); o = f.obj; set = v => f.setDone(v); }
+      if (id === 'rice') o = makeRiceBowlRaw(); else if (id === 'egg') o = makeRawEgg(); else { const f = makeFood('fish', 0); f.cut!.setGaps([.05, .05, .05, .05]); f.obj.scale.setScalar(.78); o = f.obj; set = v => f.setDone(v); }
       o.position.set(IN_X, .08, z); g.add(o); const c = CFG.ponto[id];
       its.push({ id, o, home: [IN_X, .08, z], x: id === 'rice' ? potX : panX, z, st: 'raw', t: 0, raw: c.raw, ok: Math.max(CFG.okMin, c.ok - S.served * CFG.aperto), s0: o.scale.x, set });
     });

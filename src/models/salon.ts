@@ -91,8 +91,8 @@ const M = {
   splash: () => memo('salon:splash', () => {
     const NX = 4, NY = 8, A = hex('#ece4d3'), G = hex('#cbbda5');
     const cell = (u: number, v: number) => { const j = Math.floor(v * NY), a = u * NX + (j % 2) * .5, b = v * NY % 1, x = a % 1; return { id: (Math.floor(a) % NX) * 5 + j * 11, e: Math.min(Math.min(x, 1 - x) * 2, b, 1 - b), x, b }; };
-    const map = colorTex('azulejo', 512, 512, (u, v) => { const c = cell(u, v), k = .93 + (c.id * 29 % 11) * .011; return mixRGB(G, [A[0] * k, A[1] * k, A[2] * k * (.97 + (c.id % 3) * .015)], smoothstep(.02, .07, c.e)); });
-    const nm = normalTex('azulejo', 512, 512, 2.4, (u, v) => { const c = cell(u, v); return smoothstep(.01, .12, c.e) + ((c.id * 7 % 5) - 2) * .06 * c.x + ((c.id * 3 % 5) - 2) * .05 * c.b; });
+    const map = colorTex('azulejoSalao', 512, 512, (u, v) => { const c = cell(u, v), k = .93 + (c.id * 29 % 11) * .011; return mixRGB(G, [A[0] * k, A[1] * k, A[2] * k * (.97 + (c.id % 3) * .015)], smoothstep(.02, .07, c.e)); });
+    const nm = normalTex('azulejoSalao', 512, 512, 2.4, (u, v) => { const c = cell(u, v); return smoothstep(.01, .12, c.e) + ((c.id * 7 % 5) - 2) * .06 * c.x + ((c.id * 3 % 5) - 2) * .05 * c.b; });
     return new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.5, .5), roughness: .38 });
   }),
   trim: () => mat.paint(C.trim, .7),

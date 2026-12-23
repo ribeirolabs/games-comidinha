@@ -23,7 +23,7 @@ export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked
       const f = makeFood(id); f.obj.position.set(-3.28, .2, z + .1); f.obj.scale.setScalar(.85); g.add(f.obj); src.push({ id, v: 1, o: f.obj, home: [-3.28, .2, z + .1], s0: .85, on: false });
     });
     done.forEach((d, i) => {
-      const z = done.length > 1 ? -1.6 + i * 1.65 : -.9, f = makeFood(d.id, d.v), q = makePlate(.95), s0 = d.id === 'fish' ? .72 : .9; f.fish?.setGaps([.05, .05, .05, .05]);
+      const z = done.length > 1 ? -1.6 + i * 1.65 : -.9, f = makeFood(d.id, d.v), q = makePlate(.95), s0 = d.id === 'fish' ? .72 : .9; f.cut?.setGaps([.05, .05, .05, .05]);
       q.position.set(3.35, 0, z); f.obj.position.set(3.35, .08, z); f.obj.scale.setScalar(s0); g.add(q, f.obj); src.push({ ...d, o: f.obj, home: [3.35, .08, z], s0, on: false });
       if (d.v > 1.35) { const s = makeSmoke(); s.obj.position.y = .4; f.obj.add(s.obj); puffs.push(s); }
     });

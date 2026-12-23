@@ -17,7 +17,7 @@ import { hintNow, S } from './state';
  */
 export async function cutStage() {
   const Q = 1.75, FY = .26, FZ = .1, N = 4;
-  const fish = makeFood('fish', 0), f = fish.fish!, knife = makeKnifeHand(), dots: THREE.Mesh[] = [];
+  const fish = makeFood('fish', 0), f = fish.cut!, knife = makeKnifeHand(), dots: THREE.Mesh[] = [];
   await nextStage({ w: 8.2, h: 5, x: -.35, z: .15 }, g => {
     const board = makeBoard(); board.position.set(0, 0, .05);
     fish.obj.scale.setScalar(Q); fish.obj.position.set(-.2, FY, FZ); g.add(board, fish.obj);

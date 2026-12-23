@@ -4,7 +4,7 @@ import { mat } from '../core/materials';
 import { ball, lathe, paint, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, hex, memo, mixRGB, normalTex, rep, tileNoise } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
-import type { FishParts, Food, FoodId } from './types';
+import type { CutParts, Food, FoodId } from './types';
 
 /**
  * Comidas. Cru, no ponto e queimado saem de um material só, com três cores (ou três texturas)
@@ -277,7 +277,7 @@ function makeFish(done: number): Food {
   const parts = [0, 1, 2, 3, 4].map(i => { const g = group(mesh(share('pele' + i, () => fishSkin(i)), pele.m), mesh(share('carne' + i, () => fishMeat(i)), carne.m)); obj.add(g); return g; });
   parts[0].add(mesh(share('olho', fishEye), olho.m), mesh(share('boca', fishMouth), boca.m));
   let gaps = [0, 0, 0, 0];
-  const fish: FishParts = {
+  const fish: CutParts = {
     cuts: [...CUTS],
     setGaps(g) { gaps = CUTS.map((_, i) => g[i] ?? 0); let x = -gaps.reduce((a, b) => a + b, 0) / 2; parts.forEach((p, i) => { p.position.x = x; x += gaps[i] ?? 0; }); },
     cutX: i => CUTS[i] + parts[i].position.x + gaps[i] / 2,
