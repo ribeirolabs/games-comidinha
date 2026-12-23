@@ -1,0 +1,41 @@
+/** Efeitos sonoros feitos na hora com Web Audio, sem arquivos. */
+let ac: AudioContext | undefined, master: GainNode, muted = false, nb: AudioBuffer;
+const VOL = .55;
+type Loop = { s: AudioBufferSourceNode; g: GainNode }; const loops: Record<string, Loop> = {};
+
+export function startAudio() {
+  if (!ac) try {
+    ac = new AudioContext(); master = ac.createGain(); master.gain.value = muted ? 0 : VOL;
+    const c = ac.createDynamicsCompressor(); master.connect(c); c.connect(ac.destination);
+    nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+  } catch { /* sem som */ }
+  void ac?.resume();
+}
+export function toggleMute() { muted = !muted; if (ac) master.gain.value = muted ? 0 : VOL; return muted; }
+document.addEventListener('visibilitychange', () => { if (document.hidden) void ac?.suspend(); else void ac?.resume(); });
+
+function note(f: number, d = .15, v = .3, type: OscillatorType = 'sine', at = 0, f2?: number) {
+  if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .02);
+}
+function noise(d: number, v: number, f: number, q = 1, at = 0, f2?: number): Loop | undefined {
+  if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; b.type = 'bandpass'; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + d); b.Q.value = q; s.connect(b); b.connect(g); g.connect(master);
+  if (d) { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.start(t, Math.random()); s.stop(t + d); } else { g.gain.value = 0; g.gain.linearRampToValueAtTime(v, t + .2); s.start(); }
+  return { s, g };
+}
+export const sfx = {
+  pop: () => note(420, .12, .3, 'sine', 0, 900), tap: () => note(700, .07, .2, 'triangle'), step: () => { noise(.06, .16, 420, 2); note(130, .05, .1, 'sine', 0, 80); },
+  /** faca atravessando o peixe */ slice: () => noise(.12, .22, 2600, .9, 0, 1500),
+  /** faca batendo na tábua */ cut: () => { noise(.09, .5, 1500, .8); note(210, .09, .4, 'triangle', 0, 90); },
+  plim: () => { note(1318, .5, .35); note(1760, .7, .3, 'sine', .12); note(2637, .7, .12, 'sine', .12); },
+  bell: () => { for (const [f, v] of [[1568, .4], [3140, .15], [4200, .08]]) note(f, 1.3, v); }, door: () => { note(880, .4, .22); note(698, .6, .22, 'sine', .18); },
+  plop: () => { note(300, .14, .4, 'sine', 0, 120); noise(.1, .2, 900); }, crack: () => { noise(.05, .5, 3200, .8); noise(.07, .35, 2200, .8, .07); },
+  dish: () => { note(2100, .18, .14); note(3300, .12, .06); noise(.05, .15, 1800); },
+  yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { note(f, .28, .25, 'triangle', i * .11); note(f * 2, .2, .08, 'sine', i * .11); }),
+  sad: () => [392, 370, 349, 311].forEach((f, i) => note(f, i === 3 ? .8 : .24, .3, 'triangle', i * .24, i === 3 ? 250 : f * .97)),
+  munch: () => { for (let i = 0; i < 4; i++) noise(.09, .35, 1100 + i * 90, 1.5, i * .28); }, burn: () => { note(300, .3, .15, 'sawtooth', 0, 180); noise(.8, .25, 4200, .6); },
+  whoosh: () => noise(.35, .2, 500, .7, 0, 1800), coin: () => { note(988, .1, .25, 'triangle'); note(1319, .35, .25, 'triangle', .08); },
+};
+const LOOPS = { fry: [.1, 5200, .5], boil: [.16, 420, 1.5] } as const;
+export function loop(k: keyof typeof LOOPS) { if (loops[k]) return; const [v, f, q] = LOOPS[k], l = noise(0, v, f, q); if (l) loops[k] = l; }
+export function stopLoop(k: keyof typeof LOOPS) { const l = loops[k]; if (!l || !ac) return; delete loops[k]; l.g.gain.cancelScheduledValues(ac.currentTime); l.g.gain.setValueAtTime(l.g.gain.value, ac.currentTime); l.g.gain.linearRampToValueAtTime(0, ac.currentTime + .15); l.s.stop(ac.currentTime + .2); }
