@@ -8,6 +8,7 @@ import { makeHalf, makeTomatoSlices, type SliceId } from '../models/slicer';
 import { BLUE, makePlate } from '../models/props';
 import { makeCutCorn } from '../models/meals';
 import { makeSnack } from '../models/snack';
+import { makeCone } from '../models/cone';
 import { makeCakeDone, makeShake } from '../models/sweets';
 import { makeCutVeg } from '../models/prep';
 import { biter } from './bite';
@@ -47,12 +48,17 @@ export const SLOT: Partial<Record<FoodId, [number, number, number]>> = { fish: [
 export const snackAt = (id: SnackId, fries: boolean): readonly [number, number, number] => !fries ? [0, 0, 1.2] : id === 'burger' ? [-.66, .12, .98] : [0, .56, 1.1];
 /** Onde fica a caixinha: ao lado do hambúrguer ou atrás do cachorro-quente. */
 export const boxAt = (id: SnackId): readonly [number, number] => id === 'burger' ? [1.02, -.12] : [.1, -.66];
+/** Casquinha no prato, por número de bolas: a mais alta é menor, para caber entre a mesa e a boca. */
+const IN_HAND = [.72, .64, .57];
+/** Sabores (de baixo para cima, até três) e coberturas de um pedido de casquinha. */
+export function coneOf(items: FoodId[]): [FlavorId[], SweetId[]] { const f = items.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)).slice(0, 3); return [f.length ? f : ['vanilla'], items.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))]; }
 /** Comida que o cliente come: `bite(k)` = quanto já comeu (0..1); `at` = onde sai a fumaça, se queimou. */
-export interface Bite { bite(k: number): void; v: number; at: [number, number] }
+export interface Bite { bite(k: number): void; v: number; at: [number, number]; /** casquinha: o cliente segura e come em `n` + 1 partes (cada bola e a casquinha), ver lick.ts */ hold?: { cone: THREE.Group; n: number; tall(k: number): number } }
 /** Prato pronto, como sai da cozinha. */
 export function plated(items: { id: FoodId; v: number; sauce?: Uint8Array }[]): { obj: THREE.Group; bites: Bite[] } {
-  const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id); obj.add(makePlate(1.8, isNoodle(id) && isWhite(id) ? BLUE : undefined));
+  const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id); obj.add(makePlate(id === 'cone' ? 1.25 : 1.8, isNoodle(id) && isWhite(id) ? BLUE : undefined));
   if (id === 'icecream') { const c = makeIceCream(rest.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .14; c.obj.scale.setScalar(1.5); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
+  else if (id === 'cone') { const c = makeCone(...coneOf(rest)), n = c.count; c.obj.position.y = .13; c.obj.scale.setScalar(IN_HAND[n - 1]); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0], hold: { cone: c.cone, n, tall: c.tall } }); }
   else if (id === 'cake') { const c = makeCakeDone(rest.find((i): i is FrostId => (FROSTS as FoodId[]).includes(i)) ?? 'whitefrost', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), v); c.obj.position.y = .13; c.obj.scale.setScalar(CAKE); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'shake') { const c = makeShake(rest.find((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)) ?? 'vanilla', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .13; c.obj.scale.setScalar(GLASS); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }

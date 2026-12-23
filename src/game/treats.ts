@@ -15,14 +15,15 @@ const PZ = .1, Y0 = .14, ZL = [-1.35, .25, 1.9], ZR = [-1.85, -.65, .55], BELL: 
 const of = <T extends FoodId>(want: FoodId[], all: readonly T[]) => want.filter((i): i is T => (all as readonly FoodId[]).includes(i));
 type Top = { obj: THREE.Group; setTime(k: number): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; nozzle: number };
 
-/** Granulado, calda e cereja, à direita. `s` = escala do que está no meio. */
-function sweetTools(stage: THREE.Group, want: SweetId[], s: number, make: (id: SweetId) => Top): Tool[] {
+/** Granulado, calda e cereja, à direita. `s` = escala do que está no meio. `at` = outro lugar para a cobertura (casquinha): a altura e o fundo do zero dela, o raio do alvo e quem a recebe. */
+export function sweetTools(stage: THREE.Group, want: SweetId[], s: number, make: (id: SweetId) => Top, at?: { y: number; z: number; r: number; put(t: Top): void }): Tool[] {
+  const Z = at?.z ?? PZ;
   return SWEETS.map((id, i) => {
     const o = makeSweet(id), home: Vec3 = [3.35, 0, ZR[i]], on = want.includes(id), top = on ? make(id) : null; o.position.set(...home); stage.add(o);
-    if (top) { top.obj.position.set(0, Y0, PZ); top.obj.scale.setScalar(s); top.setTime(0); stage.add(top.obj); }
-    const base = { o, home, on: false, want: on, say: id === 'sprinkles' ? 'Agora o granulado!' : id === 'syrup' ? 'Agora a calda!' : 'Agora a cereja!' }, y = Y0 + (top?.nozzle ?? 1.8) * s;
-    if (id === 'cherry') return { ...base, kind: 'drop', k: 'dessert', async drop() { await fly(o, [.75, y, PZ], undefined, .35, .3); await tween(.9, k => { o.rotation.z = 1.2 * Math.min(1, k * 4); top!.setTime(k); }, k => k); sfx.plop(); await Promise.all([fly(o, home, undefined, .4, .5), tween(.35, k => { o.rotation.z = 1.2 * (1 - k); })]); } };
-    return { ...base, kind: 'pour', k: 'pour', pour: { tip: id === 'syrup' ? 1.2 : 2.1, lip: id === 'syrup' ? JUG_LIP : [0, .66, 0], y, paint: (x, z, dt) => top!.paint(x / s, z / s, dt), fill: k => top!.fill(k), sound: id === 'syrup' ? sfx.squeeze : sfx.grains } };
+    if (top) { top.setTime(0); if (at) at.put(top); else { top.obj.position.set(0, Y0, PZ); top.obj.scale.setScalar(s); stage.add(top.obj); } }
+    const base = { o, home, on: false, want: on, say: id === 'sprinkles' ? 'Agora o granulado!' : id === 'syrup' ? 'Agora a calda!' : 'Agora a cereja!' }, y = (at?.y ?? Y0) + (top?.nozzle ?? 1.8) * s;
+    if (id === 'cherry') return { ...base, kind: 'drop', k: 'dessert', async drop() { await fly(o, [.75, y, Z], undefined, .35, .3); await tween(.9, k => { o.rotation.z = 1.2 * Math.min(1, k * 4); top!.setTime(k); }, k => k); sfx.plop(); await Promise.all([fly(o, home, undefined, .4, .5), tween(.35, k => { o.rotation.z = 1.2 * (1 - k); })]); } };
+    return { ...base, kind: 'pour', k: 'pour', pour: { tip: id === 'syrup' ? 1.2 : 2.1, lip: id === 'syrup' ? JUG_LIP : [0, .66, 0], y, r: at?.r, paint: (x, z, dt) => top!.paint(x / s, z / s, dt), fill: k => top!.fill(k), sound: id === 'syrup' ? sfx.squeeze : sfx.grains } };
   });
 }
 

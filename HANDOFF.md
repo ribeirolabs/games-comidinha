@@ -32,6 +32,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 - **Batata frita** (dentro de lanche, `src/game/fries.ts`): cortador de grade, óleo com cesta no fogão junto da carne, caixinha no prato. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceBatata`), nunca duas seguidas. Para testar: `?admin-pedido=burger,cheese,fries` ou `hotdog,fries`.
 
 - **Sobremesa** (qualquer modo): taça de sorvete de morango, chocolate ou creme, com granulado, calda ou cereja. O mesmo cliente pede depois do prato: a primeira vez no segundo prato certo, depois às vezes (`CFG.sobremesaDepois`, `CFG.chanceSobremesa`). Para testar: `?admin-sobremesa=icecream,vanilla,cherry` (já no primeiro cliente; vazio = sorteada) ou `?admin-pedido=icecream,chocolate,sprinkles` (direto como pedido).
+- **Casquinha** (sobremesa; `src/game/cone.ts`, `src/models/cone.ts`): 1 a 3 bolas empilhadas na ordem do pedido, de baixo para cima, sobre a bancada genérica de `src/game/bench.ts`, e uma cobertura na bola de cima. Reveza com a taça; a primeira é a segunda ou terceira sobremesa e tem 2 bolas (`CFG.casquinhaLogo`, `CFG.bolas`). No pedido ela é um desenho só, em pé, com a pilha. O cliente segura e come de cima para baixo (`src/game/lick.ts`, pose `lick`). Para testar: `?admin-sobremesa=cone,strawberry,vanilla,chocolate,syrup` (já no primeiro cliente) ou `?admin-pedido=cone,chocolate,cherry` (direto como pedido): de 1 a 3 sabores, o primeiro embaixo, e `sprinkles`, `syrup` ou `cherry`. Vitrine: `cone/pilha`, `cone/coberturas`, `cone/comendo`, `cone/mao`.
 - **Bolo e milk-shake** (sobremesas; a primeira sobremesa é sempre sorvete): bolo = massa na forma, forno, cobertura com a espátula, enfeite; milk-shake = sorvete e leite no liquidificador, botão, copo, enfeite (`src/game/treats.ts`, sobre a bancada genérica de `src/game/bench.ts`). Para testar: `?admin-pedido=cake,pinkfrost,cherry` e `?admin-pedido=shake,strawberry,sprinkles`.
 
 Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica. Ketchup e mostarda (`CFG.bisnaga`) não se completam; calda, granulado, coberturas e concha do macarrão ainda se completam depois de uma boa passada (`CFG.risco`, `CFG.passada`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
@@ -49,6 +50,7 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 - Do quarto pedido em diante de cada modo, podem vir 3 coisas (`CFG.faceis`, `CFG.chanceTres`).
 - A mãozinha sugere o arroz antes do peixe ou do ovo, porque ele demora mais.
 - No lanche, o que não está no pedido balança e volta, sem contar como erro.
+- Casquinha: bola fora da ordem volta para o pote e o pote certo balança. A outra opção seria aceitar qualquer ordem.
 - Batata frita sem sal, para não somar mais um gesto.
 - Cogumelo, azeitona, presunto, morango e banana ainda são cortados em 4 pedaços e viram 8 fatias ao cair na tigela (a banana perde a casca sozinha). Cenoura, brócolis e milho não têm esse salto grande.
 

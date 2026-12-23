@@ -19,7 +19,7 @@ type U<V> = { value: V };
 const TAU = PI * 2, R = .46;
 const share = (key: string, make: () => Geo) => memo('sorv:g:' + key, () => { const g = make(); g.userData.shared = true; return g; });
 const col = (c: string) => new THREE.Color(c);
-const v2 = (k: number) => new THREE.Vector2(k, k);
+export const v2 = (k: number) => new THREE.Vector2(k, k);
 
 // ---- medidas que o jogo pode usar ----
 const BX = .325, BY = .92;
@@ -54,7 +54,7 @@ const grid = (rows: number, cols: number, f: (i: number, j: number) => { p: Vec;
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + cols + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(X, 2)); g.setIndex(I); tidy(g); weldNormals(g); return g;
 };
-const ballGeo = () => share('bola', () => grid(DOME + 6, COLS, (i, j) => {
+export const ballGeo = () => share('bola', () => grid(DOME + 6, COLS, (i, j) => {
   const a = (j % COLS) / COLS * TAU, c = Math.cos(a), s = Math.sin(a);
   if (i <= DOME) { const t = theta(i), x = Math.sin(t) * c, y = Math.cos(t), z = Math.sin(t) * s, r = R * (1 + lump(x, y, z)) - .016 + .042 * ridge(x, y, z); return { p: [x * r, y * r, z * r], uv: uvOf(t, j / COLS * TAU) }; }
   // sainha: sai da bola, engorda, vira para baixo e fecha
@@ -82,7 +82,7 @@ const bits = (x: number, y: number, z: number, f: number, keep: number, r0: numb
   } return m;
 };
 export const TONE: Record<FlavorId, [string, string, string]> = { strawberry: ['#cf6377', '#ec8b9b', '#f8b9c0'], chocolate: ['#4a281b', '#734530', '#966349'], vanilla: ['#d79a4c', '#f8d190', '#ffe8ba'] };
-const creamMap = (id: FlavorId) => colorTex('sorv:' + id, TX, TX, (u, v) => {
+export const creamMap = (id: FlavorId) => colorTex('sorv:' + id, TX, TX, (u, v) => {
   const [D, M, L] = TONE[id].map(hex), h = hAt(u, v);
   return onBall(u, v, (x, y, z, t) => {
     const tone = fbm(x * 2.2 + 3, y * 2.2 + 3, z * 2.2 + 3, 2), k = clamp((Math.max(h, .22 + h * .3) - .42) * 1.9 + .5 + (tone - .5) * .5, 0, 1); let p = k < .5 ? mixRGB(D, M, smoothstep(-.1, .5, k)) : mixRGB(M, L, (k - .5) * 1.7);
@@ -92,19 +92,23 @@ const creamMap = (id: FlavorId) => colorTex('sorv:' + id, TX, TX, (u, v) => {
     return p;
   }, M);
 });
-const creamN = () => normalTex('sorv:creme', TX, TX, 5, hAt);
+export const creamN = () => normalTex('sorv:creme', TX, TX, 5, hAt);
 
 // ---- colherada ----
 /** Superfície deixada pela colher dentro da bola: seis colheradas, cada uma um poço arredondado. xyz = altura e inclinação. */
 const CUT = `
-  vec3 spoon(vec2 p, float k) { vec3 m = vec3(9., 0., 0.); float s = k * 6.;
+  // na casquinha (k + 2) ela também é lambida por igual: o que sobra nunca fica em pé como uma casca fina
+  float eatK(float k) { return k > 1.5 ? k - 2. : k; }
+  vec3 spoon(vec2 p, float k) { bool pile = k > 1.5; vec3 m = vec3(9., 0., 0.); if (pile) { k -= 2.; float l = clamp(k * 6. - .3, 0., 5.7) / 5.7; if (l > 0.) m = vec3(mix(.5, -.3, l) - .7 * dot(p, p) + .03 * sin(p.x * 9. + p.y * 5.), -1.4 * p); } float s = k * 6.;
     for (int i = 0; i < 6; i++) { float t = clamp(s - float(i), 0., 1.); if (t <= 0.) break;
       vec4 q = i == 0 ? vec4(.17, .2, .04, 1.9) : i == 1 ? vec4(-.2, .18, .0, 1.8) : i == 2 ? vec4(.04, -.22, -.04, 1.7) : i == 3 ? vec4(.24, .1, -.3, 1.4) : i == 4 ? vec4(-.2, .05, -.36, 1.3) : vec4(0., -.1, -.85, 1.);
       vec2 d = p - q.xy; float y = mix(.62, q.z, t * (2. - t)) + q.w * dot(d, d); if (y < m.x) m = vec3(y, 2. * q.w * d); }
+    if (pile) { float l = clamp(k * 6. - .3, 0., 5.7) / 5.7, e = mix(.5, -.3, l) - .11 - smoothstep(.68, 1., l) - .7 * dot(p, p); if (k > .05 && m.x < e) m = vec3(e, -1.4 * p); /* a colher só belisca: não abre buraco antes da hora */ float h = sqrt(max(.0016, .2116 - dot(p, p))); if (m.x < h - .63) m = vec3(h - .63, -p / h); } // nunca fura a bola de baixo: assenta no alto dela
     return m; }`;
 const NO_BITE: U<number> = { value: 0 };
 /** Sorvete: fosco e cremoso. `eat` 0..1 = colheradas. */
-function creamMat(id: FlavorId, eat: U<number>, at: Vec = [0, 0, 0]) {
+/** `eat`: 0..1 na taça; na casquinha, 2 + (0..1), e o que sobra assenta na bola de baixo. */
+export function creamMat(id: FlavorId, eat: U<number>, at: Vec = [0, 0, 0]) {
   const m = new THREE.MeshStandardMaterial({ map: creamMap(id), normalMap: creamN(), normalScale: v2(.85), roughness: .62 }); m.customProgramCacheKey = () => 'sorv:creme';
   const glow = col(TONE[id][1]).multiplyScalar(id === 'chocolate' ? .05 : .1);
   m.onBeforeCompile = s => {
@@ -112,7 +116,7 @@ function creamMat(id: FlavorId, eat: U<number>, at: Vec = [0, 0, 0]) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; uniform float uE; uniform vec3 uC; ${CUT}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vO = position; if (uE > 0.) { transformed.y = min(transformed.y, spoon(position.xz, uE).x);
         // o que sobra no fim se acomoda dentro da taça, sem atravessar a parede
-        vec2 c = transformed.xz + uC.xz; float q = length(c), lim = mix(1.2, mix(.5, .7, smoothstep(.45, .74, transformed.y + uC.y)), smoothstep(.3, .62, uE)); if (q > lim) transformed.xz = c * lim / q - uC.xz; }`);
+        vec2 c = transformed.xz + uC.xz; float q = length(c), lim = mix(1.2, mix(.5, .7, smoothstep(.45, .74, transformed.y + uC.y)), smoothstep(.3, .62, uE)); if (uE > 1.5) lim = mix(.62, .26, smoothstep(.2, .95, uE - 2.)); if (q > lim) transformed.xz = c * lim / q - uC.xz; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; uniform float uE; uniform vec3 uG; uniform mat3 normalMatrix; ${CUT}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (uE > 0.) { vec3 c = spoon(vO.xz, uE); float k = smoothstep(-.012, .012, vO.y - c.x); normal = normalize(mix(normal, normalize(normalMatrix * vec3(mapN.x * .7 - c.y, 1., -mapN.y * .7 - c.z)), k)); }`)
@@ -144,7 +148,7 @@ export function makeCup(): THREE.Group {
 // ---- coberturas: pintura com o dedo ----
 /** paint: cai só onde o dedo passa e devolve o quanto das bolas já cobriu (0..1). fill: completa o que falta. nozzle: altura do bico, no espaço da taça. */
 export interface ToppingObj { obj: THREE.Group; setTime(k: number): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; nozzle: number }
-interface Top extends ToppingObj { setEaten(k: number): void }
+export interface Top extends ToppingObj { setEaten(k: number): void }
 const BRUSH = .3, RAIN = .36;
 /** altura do que está embaixo do dedo: bola, taça ou prato */
 const under = (x: number, z: number, n: number) => { let y = Math.hypot(x, z) < MOUTH ? .5 : .03; for (let i = 0; i < n; i++) { const bx = n < 2 ? 0 : i ? BX : -BX, bz = n < 2 ? 0 : i ? -.03 : .03, d = R * R - (x - bx) ** 2 - (z - bz) ** 2; if (d > 0) y = Math.max(y, (n < 2 ? .87 : BY) + Math.sqrt(d)); } return y; };
@@ -183,7 +187,7 @@ function sprinkleMat(u: Fall, uE: U<THREE.Vector2>) {
         float w = fract(aI.w) / .9, a = clamp((uNow - aT.x) / .3, 0., 1.), b = clamp((uT - w * .72) / .28, 0., 1.), t = max(a, b), e = aI.w < 1. ? uE.x : uE.y; vec4 iq = instanceMatrix * vec4(0., 0., 0., 1.);
         vec3 from = vec3(b >= a ? iq.xz : aT.yz, ${NOZZLE.toFixed(2)}).xzy, off = (from - iq.xyz) * vec3(1. - t, 1. - t * t, 1. - t);
         if (aI.w >= 2.) { t = fract(uNow * 3.2 + w); off = vec3(uHand.x + aI.x * (.3 + t), mix(${NOZZLE.toFixed(2)}, uHand.z, t * t), uHand.y + aI.z * (.3 + t)); if (uHand.w < .5) t = 0.; }
-        else if (e > 0. && aI.y > spoon(aI.xz * .93, e).x - smoothstep(.42, .62, e)) t = 0.; // a colher levou o pedaço embaixo dele
+        else if (e > 0. && aI.y > spoon(aI.xz * .93, e).x - smoothstep(.42, .62, eatK(e))) t = 0.; // a colher levou o pedaço embaixo dele
         if (t <= 0.) transformed = vec3(0.);`)
       .replace('#include <project_vertex>', 'iw = instanceMatrix * vec4(transformed, 1.); iw.xyz += off; vec4 mvPosition = modelViewMatrix * iw; gl_Position = projectionMatrix * mvPosition;')
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * iw;');
@@ -252,7 +256,7 @@ function syrupMat(n: number, uE: U<THREE.Vector2>, uP: U<THREE.Vector2>, tM: THR
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aB; varying vec3 vO; varying vec2 vF; varying float vB; ${fn}`)
       .replace('#include <begin_vertex>', 'vO = position; vF = uv; vB = aB.w; vec3 transformed = position + aB.xyz + normal * .026 * smoothstep(0., .13, -edge(uv, aB.w));');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; varying vec2 vF; varying float vB; uniform mat3 normalMatrix; float th, d0; ${fn}`)
-      .replace('#include <color_fragment>', `float ee = vB < .5 ? uE.x : uE.y; d0 = edge(vF, vB); if (d0 > 0. || (ee > 0. && vO.y > spoon(vO.xz, ee).x + .012 - smoothstep(.42, .62, ee))) discard;
+      .replace('#include <color_fragment>', `float ee = vB < .5 ? uE.x : uE.y; d0 = edge(vF, vB); if (d0 > 0. || (ee > 0. && vO.y > spoon(vO.xz, ee).x + .012 - smoothstep(.42, .62, eatK(ee)))) discard;
         th = smoothstep(0., .1, -d0); diffuseColor.rgb = mix(vec3(.13, .04, .014), diffuseColor.rgb, th);`)
       .replace('#include <normal_fragment_maps>', `{ const float q = 1.5 / ${SY}.; vec2 g = vec2(edge(vF + vec2(q, 0.), vB) - d0, edge(vF + vec2(0., q), vB) - d0) / q * ${(1 / (2 * SYR)).toFixed(4)};
         normal = normalize(normal + normalMatrix * vec3(g.x, 0., g.y) * 1.5 * (1. - th)); }`); // beirada gorda, de gota
@@ -317,7 +321,7 @@ function cherryTop(n: number): Top {
   setTime(1); return { obj: group(c), nozzle: NOZZLE, setTime, paint: () => 0, fill(k) { if (k > now) setTime(k); }, setEaten(k) { c.visible = k < .05; } }; // vai inteira, na primeira colherada
 }
 
-const topping = (id: SweetId, n: number, uE: U<THREE.Vector2>, live: boolean): Top => id === 'sprinkles' ? sprinkleTop(n, uE, live) : id === 'syrup' ? syrupTop(n, uE, live) : cherryTop(n);
+export const topping = (id: SweetId, n: number, uE: U<THREE.Vector2>, live: boolean): Top => id === 'sprinkles' ? sprinkleTop(n, uE, live) : id === 'syrup' ? syrupTop(n, uE, live) : cherryTop(n);
 export const makeTopping = (id: SweetId, n: number): ToppingObj => topping(id, n < 2 ? 1 : 2, { value: new THREE.Vector2() }, true);
 
 // ---- taça pronta ----

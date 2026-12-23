@@ -585,6 +585,8 @@ const ARMS: Record<Pose, [Arm, Arm]> = {
   proud: [0, 1].map(() => A([.055, -.315, .05], [-.35, -.35, .85], [-.95, -.1, -.35], [1, .1, -.45], .3)) as [Arm, Arm],
   no: [0, 1].map(() => A([.03, -.04, .3], [-.08, 1, .15], [0, -.1, 1], [.8, -.8, -.2], .04)) as [Arm, Arm],
   eat: [A([-.1, .2, .33], [-.7, .35, .3], [-.35, -.2, -.9], [.8, -.7, .1], .8), REST],
+  // segura a casquinha: a mão passa pela frente, com a palma para o corpo
+  lick: [A([0, -.05, .33], [-1, .1, .12], [-.15, 0, -1], [.9, -.75, -.1], .75), REST],
 };
 const LID = { ok: [44, -56], yay: [30, 30], yuck: [0, 0], chew: [38, -42] } as Record<Face, [number, number]>;
 const v = () => new THREE.Vector3(), qn = () => new THREE.Quaternion();
@@ -633,14 +635,14 @@ export function makePerson(i: number): Person {
   const fm = new THREE.Mesh(fg, mat.steel()); fork.add(fm); fm.position.y = .05;
   /** boca, no espaço do peito */
   const mouthAt = new THREE.Vector3(0, NECK - .98 + (.335 + MOUTH) * L.head, .015 + .31 * L.head); let bite = 0;
-  const carry = new THREE.Object3D(); carry.position.set(0, sh - .19, .5); chest.add(carry);
+  const carry = new THREE.Object3D(); carry.position.set(0, sh - .19, .5); chest.add(carry); const cup = new THREE.Object3D(), lick = { near: 0, reach: .5 }; chest.add(cup); let nearK = 0, reachK = .5;
 
   // ---- animação ----
   const ph = n * 1.71 + Math.random() * 2, st = { walk: 0, sit: 0, step: 0, note: 0, eat: 0, up: 50, low: -58, puff: 0, cheek: 0, jaw: 0, by: 0, br: 0, pop: 1, yaw: 0, pitch: 0, roll: 0, lean: 0, gx: 0, gy: 0, hop: 0, sway: 0 };
   const arms = SIDES.map(() => ({ p: v(), f: v(), n: v(), pole: v(), curl: .4 })); let shown: Face | '' = '', first = true, delta = 0;
   const K = (r: number) => first ? 1 : 1 - Math.exp(-delta * r), go = (k: keyof typeof st, to: number, r = 9) => { st[k] += (to - st[k]) * K(r); };
   const p: Person = {
-    obj, pose: 'idle', walking: false, sitting: false, face: 'ok', carry,
+    obj, pose: 'idle', walking: false, sitting: false, face: 'ok', carry, hold: cup, lick,
     update(dt, t) {
       delta = dt; const T = t + ph, pose = p.pose, fc = p.face;
       go('walk', p.walking && !p.sitting ? 1 : 0, 10); go('sit', p.sitting ? 1 : 0, 7); go('note', pose === 'note' ? 1 : 0, 10); go('eat', pose === 'eat' ? 1 : 0, 12); go('hop', pose === 'yay' && !p.sitting ? 1 : 0, 8);
@@ -649,7 +651,7 @@ export function makePerson(i: number): Person {
       const seat = (SEAT + .085) / L.size - HIP, bounce = pose === 'yay' ? Math.abs(Math.sin(T * 6.5)) : 0;
       const hips = bones[B.hips]; hips.position.y = HIP + sit * seat + w * (c2 * .035 - .02) + st.hop * bounce * .09 + sit * (pose === 'yay' ? bounce * .02 : 0) - (1 - sit) * .004 * (1 + Math.sin(T * 1.9));
       hips.rotation.set(0, w * s1 * -.1, w * s1 * .035 + (1 - w) * (1 - sit) * Math.sin(T * .7) * .012);
-      const br = Math.sin(T * 1.9); go('lean', pose === 'proud' ? -.07 : pose === 'note' ? .05 : pose === 'carry' ? -.03 : pose === 'no' ? -.05 : pose === 'eat' ? .06 : 0, 7);
+      const br = Math.sin(T * 1.9); go('lean', pose === 'proud' ? -.07 : pose === 'note' ? .05 : pose === 'carry' ? -.03 : pose === 'no' ? -.05 : pose === 'eat' ? .06 : pose === 'lick' ? .07 * nearK : 0, 7);
       chest.rotation.set(st.lean + w * .05 + br * .006, w * s1 * .16, -hips.rotation.z * 1.3); chest.scale.set(1 + br * .006, 1 + br * .004, 1 + br * .014);
       // cabeça
       const drift = Math.sin(T * .53) + .5 * Math.sin(T * 1.13 + 1);
@@ -675,6 +677,11 @@ export function makePerson(i: number): Person {
         if (pose === 'no') { const m = Math.sin(T * 8 + k * PI); _a.x += m * .055; fx += m * .25; }
         if (pose === 'note' && k === 0) { _a.x += Math.sin(T * 13) * .016; _a.y += Math.sin(T * 17) * .009; }
         if (pose === 'eat' && k === 0) { const m = smoothstep(-.35, .35, Math.sin(T * 2.6)); bite += (m - bite) * r; _a.copy(mouthAt).add(_b.set(-.115, -.135, .05)); _a.x = -_a.x - X; _a.y -= sh; _a.addScaledVector(_c.set(g.f[0], g.f[1], g.f[2]).normalize(), -.09); _a.lerp(_b.set(-.06, (TABLE + .13) / L.size - SHOULDER - bodyY, .42), 1 - m); fy = mix(-.35, fy, m); fz = mix(.75, fz, m); }
+        if (pose === 'lick' && k === 0) { // a boca encontra o alto do que sobrou: a mão sobe conforme a casquinha diminui
+          nearK += (lick.near - nearK) * K(11); reachK += (lick.reach / L.size - reachK) * K(11);
+          _d.set(mix(.16, .36, nearK), 1, mix(.1, .06, nearK)).normalize(); cup.quaternion.setFromUnitVectors(_b.set(0, 1, 0), _d);
+          _a.copy(mouthAt).add(_b.set(mix(-.25, -.05, nearK), mix(-.09, -.02, nearK), mix(.16, .08, nearK))).addScaledVector(_d, -reachK).addScaledVector(_b.set(-g.f[0], g.f[1], g.f[2]).normalize(), -.085).addScaledVector(_b.set(-g.n[0], g.n[1], g.n[2]).normalize(), -.05); _a.x = -_a.x - X; _a.y -= sh;
+        }
         _a.x *= s; q.p.lerp(_a, r); q.f.lerp(_a.set(fx * s, fy, fz).normalize(), r); q.n.lerp(_a.set(g.n[0] * s, g.n[1], g.n[2]).normalize(), r); q.pole.lerp(_a.set(g.pole[0] * s, g.pole[1], g.pole[2]).normalize(), r); q.curl += (cu - q.curl) * r;
         const len = clamp(q.p.length(), .12, UP + FORE - .004); _d.copy(q.p).normalize(); _c.crossVectors(_d, q.pole).normalize(); // eixo da dobra
         const ca = clamp((UP * UP + len * len - FORE * FORE) / (2 * UP * len), -1, 1), al = Math.acos(ca); _b.copy(_d).applyAxisAngle(_c, -al); // direção do braço de cima (para o lado do cotovelo)
@@ -683,6 +690,7 @@ export function makePerson(i: number): Person {
         _a.copy(_d).multiplyScalar(len).addScaledVector(_b, -UP).normalize(); basis(_c, _y.copy(_a).negate(), _q2); bones[B.armF[k]].quaternion.copy(_q.invert()).multiply(_q2);
         _y.copy(q.f).normalize().negate(); _a.copy(q.n).multiplyScalar(-s); basis(_a, _y, _q); bones[B.hand[k]].quaternion.copy(_q2.invert()).multiply(_q); bones[B.fing[k]].rotation.z = -s * q.curl * 1.7;
       }
+      if (cup.children.length) cup.position.copy(arms[0].p).addScaledVector(arms[0].f, .085).addScaledVector(arms[0].n, .05).add(_a.set(-X, sh, 0));
       if (st.note > .01) pencil.position.copy(arms[0].p).addScaledVector(arms[0].f, .105).add(_a.set(-X + .012, sh - .045, .035));
       pad.scale.setScalar(Math.max(.001, st.note)); pencil.scale.setScalar(Math.max(.001, st.note)); pad.visible = pencil.visible = st.note > .03 && n === 0; fork.scale.setScalar(Math.max(.001, st.eat)); fork.visible = st.eat > .03;
       if (fork.visible) { fork.position.copy(arms[0].p).addScaledVector(arms[0].f, .095).add(_a.set(-X, sh, .02)); _b.set(.3, -.55, .75).normalize(); fork.quaternion.setFromUnitVectors(_y.set(0, 1, 0), _a.copy(mouthAt).sub(fork.position).normalize().lerp(_b, 1 - bite).normalize()); }
