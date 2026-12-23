@@ -45,6 +45,9 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 ## Endereço do jogo
 https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
 
+## Esperando o ok do Igor
+As cores mais vivas (correção central em `src/core/engine.ts`, mais a paleta do cenário) estão no branch e ainda não na `main`. Se ele não gostar, basta desfazer o commit "Cores mais vivas no jogo inteiro".
+
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
 - **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador e leite.
