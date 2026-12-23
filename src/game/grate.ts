@@ -18,11 +18,11 @@ export interface Grate {
 const LEFT = .42; // quanto sobra do pedaço
 
 /**
- * O gesto de esfregar uma comida numa ferramenta, num arrasto só: serve para o ralador e para o fatiador (slice.ts).
+ * O gesto de esfregar uma comida numa ferramenta, num arrasto só: serve para o ralador, o fatiador (slice.ts) e o espremedor (juice.ts).
  * Conta o tempo em que o dedo se mexe, não as passadas. Se soltar, a comida fica na ferramenta e o que já fez não se perde. Só tocar ensina de novo.
  */
 export interface Rub {
-  k: 'grate' | 'slice'; o: THREE.Object3D; home: Vec3;
+  k: 'grate' | 'slice' | 'squeeze'; o: THREE.Object3D; home: Vec3;
   /** centro da ferramenta, altura da comida apoiada nela e altura em que o dedo é lido */
   c: Vec3; top: number; lift: number; tilt: number;
   /** quanto a comida anda para os lados e para a frente, e quanto desce ao vir para a frente */

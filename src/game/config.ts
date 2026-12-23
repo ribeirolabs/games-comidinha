@@ -1,6 +1,6 @@
 import type { RoomId } from '../models/rooms/types';
 import type { Menu } from './state';
-import { EXTRAS, FLAVORS, FROSTS, FILLS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type CandyId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
+import { JUICES, type JuiceId, EXTRAS, FLAVORS, FROSTS, FILLS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type CandyId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
 
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
 export const CFG = {
@@ -40,6 +40,10 @@ export const CFG = {
   ralar: 1.3,
   /** calabresa no fatiador: segundos com o dedo se mexendo até a meia calabresa acabar */
   fatiar: 1.6,
+  /** meia fruta no espremedor: segundos com o dedo se mexendo até o copo encher */
+  espremer: 1.6,
+  /** suco junto com o prato: o primeiro vem no terceiro pedido de cada modo; depois, com esta chance, nunca em dois seguidos */
+  chanceSuco: .45,
   /** cortador de batata: quanto do caminho ela precisa empurrar; o resto desce sozinho */
   empurrar: .8,
   /** chance de vir um macarrão, sempre sozinho, depois dos fáceis; o primeiro (molho vermelho, o mais simples) vem assim que eles acabam */
@@ -102,8 +106,14 @@ function sides(n: number, lvl: number): FoodId[] {
   if (n < 2) return [sideDish()]; if (n > 2) return Math.random() < CFG.arrozFeijao ? ['rice', 'beans', veg()] : [pot(), ...some(veg, 2)];
   if (lvl > 1 && Math.random() < .25) return some(veg, 2); return Math.random() < CFG.arrozFeijao / 2 ? ['rice', 'beans'] : [pot(), veg()];
 }
-/** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve; `lvl` = estrelas que ela tem neste modo: mais estrelas, mais coisas (`CFG.complementos`). */
+const juice = bag<JuiceId>(JUICES), hadJuice: Partial<Record<Menu, boolean>> = {};
+/** Pedido aleatório do modo escolhido, às vezes com suco: no começo, no lugar da terceira coisa; com duas estrelas, além delas, até cinco no total. Nunca com macarrão, e com batata frita só depois de três estrelas. */
 export function randomOrder(menu: Menu, n: number, lvl = 0): FoodId[] {
+  const o = dishOrder(menu, n, lvl), can = !hadJuice[menu] && !PASTAS.includes(o[0]) && (lvl > 2 || !o.includes('fries'));
+  hadJuice[menu] = can && (n === 2 || n > 2 && Math.random() < CFG.chanceSuco); return hadJuice[menu] ? [...o.slice(0, lvl > 1 ? 4 : 2), juice()] : o;
+}
+/** O prato: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve; `lvl` = estrelas que ela tem neste modo: mais estrelas, mais coisas (`CFG.complementos`). */
+function dishOrder(menu: Menu, n: number, lvl: number): FoodId[] {
   const [few, many] = CFG.complementos[Math.min(lvl, CFG.complementos.length - 1)], count = !lvl && n < CFG.faceis ? 1 : Math.random() < CFG.chanceTres ? many : few;
   if (menu === 'meal' && !PASTAS.includes(before as FoodId) && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { let p = noodle(); while (lvl > 2 && PLAIN.includes(p)) p = noodle(); before = p; return [p]; }
   if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && n > 0 && (!sweets && n >= CFG.doceAte - 1 || Math.random() < CFG.chanceDoce)) { const first = !sweets++; before = 'sweet'; return ['sweetpizza', ...(lvl > 2 && Math.random() < .6 ? FILLS : lvl < 2 && (first || n < CFG.faceis || Math.random() < CFG.doceUm) ? [fill()] : pair())]; }

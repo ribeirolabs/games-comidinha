@@ -90,7 +90,7 @@ export async function ovenStage(pizza: { obj: THREE.Group; setDone(v: number): v
   const oven = makeOven(), board = makeBoard(), plate = makePlate(1.8), bell = makeBell(), OX = either(2.05, 0), HX = either(-2.75, -.75), HZ = either(PZ + .2, 4.4), IN: Vec3 = [OX + OVEN_IN[0], OVEN_IN[1], -.35 + OVEN_IN[2]], BELL = either([2.3, 2.45], [2.3, 5.3]), home: Vec3 = [HX, .22, HZ];
   let stage!: THREE.Group, st: 'raw' | 'fly' | 'cook' | 'done' = 'raw', from: 'raw' | 'cook' | null = null, t = 0, g: Gauge | undefined, smoke: Puff | undefined, late = false, fin!: () => void; const end = new Promise<void>(r => fin = r);
   const { raw, ok: ok0 } = CFG.ponto[id] ?? CFG.ponto.pizza, ok = Math.max(CFG.okMin, ok0 - S.served * CFG.aperto), o = pizza.obj, p = { id, st: 'raw', t: 0, raw, ok }; S.its = [p]; outOf[id] = () => [at(...IN), at(HX, 1, HZ)];
-  await nextStage({ w: 10.6, h: 6.3, x: -.05, z: .1, tall: { w: 6.7, h: 9.2, z: 1 } }, s => {
+  await nextStage({ w: 10.6, h: 6.3, x: -.05, z: .1, juice: either<[number, number]>([-3.55, 2.75], [-2.4, 2.75]), tall: { w: 6.7, h: 9.2, z: 1 } }, s => {
     stage = s; oven.obj.position.set(OX, 0, -.35); oven.setFire(true); board.scale.set(.72, .8, 1.15); board.position.set(HX, 0, HZ); plate.position.set(HX, 0, 18); bell.obj.position.set(BELL[0], 0, BELL[1]); bell.obj.scale.setScalar(.01); bell.obj.visible = false; o.position.set(...home); s.add(oven.obj, board, plate, bell.obj, o);
   });
   const val = () => t < raw ? t / raw * .85 : t < raw + ok ? mix(.95, 1.1, (t - raw) / ok) : Math.min(2, 1.45 + (t - raw - ok) / CFG.queima * .6);

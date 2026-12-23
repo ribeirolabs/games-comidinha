@@ -28,7 +28,11 @@ export type CreamId = 'whipped';
 /** bolo: a cobertura que ela espalha. O enfeite é um SweetId */
 export type FrostId = 'pinkfrost' | 'chocofrost' | 'whitefrost';
 export type DessertId = 'icecream' | 'cone' | 'cake' | 'shake' | FrostId | FlavorId | SweetId | CreamId;
-export type FoodId = DessertId | MealId | PastaId | 'pizza' | 'sweetpizza' | ToppingId | FruitId | CandyId | SnackId | SideId | ExtraId;
+/** suco que vem junto com o prato, espremido na hora (juice.ts) */
+export type JuiceId = 'orangejuice' | 'limejuice' | 'melonjuice';
+export type FoodId = JuiceId | DessertId | MealId | PastaId | 'pizza' | 'sweetpizza' | ToppingId | FruitId | CandyId | SnackId | SideId | ExtraId;
+export const JUICES: JuiceId[] = ['orangejuice', 'limejuice', 'melonjuice'];
+export const isJuice = (i: FoodId): i is JuiceId => (JUICES as FoodId[]).includes(i);
 export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot', 'corn'];
 export const COOK: MealId[] = ['fish', 'egg', 'steak', 'rice', 'beans'];
 export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato', 'ham', 'olive', 'onion'];
@@ -40,7 +44,7 @@ export const FLAVORS: FlavorId[] = ['strawberry', 'chocolate', 'vanilla'];
 export const SWEETS: SweetId[] = ['sprinkles', 'syrup', 'cherry'];
 export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato', 'onion', 'mayo'], hotdog: ['ketchup', 'mustard', 'mayo', 'onion'] };
 /** nome com artigo */
-export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', fries: 'a batata frita', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', mayo: 'a maionese', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', redpasta: 'o macarrão com molho de tomate', meatpasta: 'o macarrão com carne moída', whitepasta: 'o macarrão com molho branco', brocpasta: 'o macarrão com molho branco e brócolis', mince: 'a carne moída', icecream: 'o sorvete', cone: 'a casquinha', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', whipped: 'o chantilly', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', onion: 'a cebola', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', candy: 'o confeito', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca' };
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', fries: 'a batata frita', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', mayo: 'a maionese', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', redpasta: 'o macarrão com molho de tomate', meatpasta: 'o macarrão com carne moída', whitepasta: 'o macarrão com molho branco', brocpasta: 'o macarrão com molho branco e brócolis', mince: 'a carne moída', icecream: 'o sorvete', cone: 'a casquinha', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', whipped: 'o chantilly', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', onion: 'a cebola', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', candy: 'o confeito', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca', orangejuice: 'o suco de laranja', limejuice: 'o suco de limão', melonjuice: 'o suco de melancia' };
 
 export interface Food {
   obj: THREE.Group;
@@ -64,7 +68,7 @@ export interface CutParts {
   serve?(k: number): void;
 }
 
-export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat' | 'kiss' | 'blow' | 'lick';
+export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat' | 'kiss' | 'blow' | 'lick' | 'sip';
 export type Face = 'ok' | 'yay' | 'yuck' | 'chew';
 /** Garfo guiado, no espaço do mundo. A mão, o braço e o tronco acompanham a ponta. */
 export interface Dine {
@@ -91,6 +95,8 @@ export interface Person {
   hold: THREE.Object3D;
   /** near: 0 = longe da boca, 1 = na boca. reach: da mão até o alto do que sobrou, em unidades do salão */
   lick: { near: number; reach: number };
+  /** pose 'sip': a mão direita segura o copo pendurado em `hold` (origem = centro do copo na altura da mão). from: onde ela o pega na mesa, no mundo; near: 0 = ali, 1 = canudo na boca; tip: da origem até a ponta do canudo, no mundo; r: raio do copo ali */
+  sip: { from: THREE.Vector3; near: number; tip: THREE.Vector3; r: number };
   update(dt: number, t: number): void;
 }
 
