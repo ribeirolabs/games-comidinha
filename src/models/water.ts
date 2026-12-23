@@ -51,9 +51,9 @@ const VERT: Record<Kind, string> = {
 };
 function waterMat(kind: Kind, u: U, opacity: number, color = BLUE) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: .07, transparent: true, opacity, depthWrite: false, envMapIntensity: kind === 'tampa' ? .7 : 1.5, side: kind === 'tampa' ? THREE.DoubleSide : THREE.FrontSide });
-  m.forceSinglePass = true; m.customProgramCacheKey = () => 'water:' + kind;
+  const teia = web(); m.forceSinglePass = true; m.customProgramCacheKey = () => 'water:' + kind;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { uT: time, uWeb: { value: web() } });
+    Object.assign(s.uniforms, u, { uT: time, uWeb: { value: teia } });
     const head = `uniform float uT; varying vec3 vP; varying float vS;
       ${kind === 'panela' ? `uniform float uR, uAmp, uHit, uBoil;
         // altura e inclinação: ondinhas cruzadas, anéis de onde o fio cai e fervura
