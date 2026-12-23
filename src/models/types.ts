@@ -9,13 +9,15 @@ export type ToppingId = 'pepperoni' | 'mushroom' | 'tomato';
 export type SnackId = 'burger' | 'hotdog';
 /** o que vai no lanche além da carne e do pão */
 export type ExtraId = 'cheese' | 'lettuce' | 'tomato' | 'ketchup' | 'mustard';
-export type FoodId = MealId | 'pizza' | ToppingId | SnackId | ExtraId;
+/** receita longa do modo refeição, e o que vai para as panelas nela */
+export type PastaId = 'carbonara' | 'pasta' | 'bacon';
+export type FoodId = MealId | PastaId | 'pizza' | ToppingId | SnackId | ExtraId;
 export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot'];
 export const COOK: MealId[] = ['fish', 'egg', 'rice'];
 export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato'];
 export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato'], hotdog: ['ketchup', 'mustard'] };
 /** nome com artigo */
-export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda' };
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon' };
 
 export interface Food {
   obj: THREE.Group;

@@ -57,3 +57,13 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeBottle(id: 'ketchup' | 'mustard'): Group` bisnaga em pé, bico para cima, ≈1.5 de altura
 - `makeSquirt(id): { obj, setTime(k) }` risco de molho aparecendo ao longo da salsicha, no espaço do cachorro-quente montado; ketchup e mostarda juntos continuam visíveis. `squirtAt(k): [x, y, z]` ponta do risco, para o bico da bisnaga acompanhar
 - `makeSnack(id: SnackId, extras: ExtraId[], v = 1): Group` lanche montado, para prato, ícone e salão; igual ao que ela montou
+
+## carbonara.ts (receita longa do modo comida)
+- `makeRawPasta(): Group` maço de espaguete cru, deitado ao longo de x, ≈1.5, apoiado em y=0, preso por um barbante
+- `makePotPasta(): { obj, setDone(v), update(dt, t) }` origem no fundo interno da panela, como `makePotRice`, com a mesma água no começo: 0 = fios duros em leque, saindo da panela; amolecem e afundam; 1 = macarrão cozido, enrolado e úmido; 2 = seco e queimado
+- `makePasta(v): Group` macarrão escorrido, monte de raio ≈.62 apoiado em y=0 (0 cru e duro, 1 no ponto, 2 queimado)
+- `makeBacon(v): { obj, setDone(v) }` cubinhos de bacon espalhados em raio ≈.75, y=0: rosado, dourado, queimado
+- `makeMixBowl(): { obj, setEgg(k), setCheese(k), setMix(k), setPour(k) }` tigela funda e aberta, raio ≈1.35, altura ≈.75, apoiada em y=0. `setEgg` = o ovo inteiro em (0, 1.7, 0) bate na borda, quebra e cai dentro (sons em `EGG_CUES`); `setCheese` = queijo ralado caindo de y≈1.7; `setMix` = gema, clara e queijo virando creme amarelo liso; `setPour` = esvazia enquanto a tigela vira (quem inclina é o jogo)
+- `makeWhisk()`, `makeSpoon(): Group` batedor de arame e colher de pau, origem na ponta que mexe, cabo para +x -z e para cima
+- `makePanMix(vPasta, vBacon): { obj, setPasta(k), setCream(k), setMix(k) }` dentro da frigideira (raio útil ≈1, origem no fundo interno): começa só com o bacon; o macarrão cai; o creme é derramado por cima; misturando, tudo fica envolvido e brilhante
+- `makeCarbonara(v, vBacon?): { obj, setEaten(k) }` pronto no prato de raio 1.8, sem o prato: ninho alto de raio ≈1.15 com bacon, queijo e pimenta. v 0 = duro e pálido, 1 = no ponto, 2 = queimado. `setEaten` some aos poucos, parecendo mordido, sem encolher igual a um balão

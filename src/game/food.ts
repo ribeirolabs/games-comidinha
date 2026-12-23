@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeCarbonara } from '../models/carbonara';
 import { makeFood } from '../models/foods';
 import { makeCutTopping, makePizza } from '../models/pizza';
 import { makePlate } from '../models/props';
@@ -27,7 +28,8 @@ export interface Bite { bite(k: number): void; v: number; at: [number, number] }
 export function plated(items: { id: FoodId; v: number }[]): { obj: THREE.Group; bites: Bite[] } {
   const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id); obj.add(makePlate(1.8));
   const shrink = (o: THREE.Object3D, s: number) => (k: number) => { o.scale.setScalar(Math.max(.01, s * (1 - k))); o.visible = k < 1; };
-  if (id === 'pizza') { const p = makePizza(rest as ToppingId[]); p.complete(v); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }
+  if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
+  else if (id === 'pizza') { const p = makePizza(rest as ToppingId[]); p.complete(v); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }
   else if (id === 'burger' || id === 'hotdog') { const o = makeSnack(id, rest as ExtraId[], v); o.position.y = .13; o.scale.setScalar(1.2); obj.add(o); bites.push({ bite: shrink(o, 1.2), v, at: [0, 0] }); }
   else for (const i of items) { const f = served(i.id, i.v).obj, s = SLOT[i.id]!; f.position.set(s[0], .13, s[1]); f.scale.setScalar(s[2]); obj.add(f); bites.push({ bite: shrink(f, s[2]), v: i.v, at: [s[0], s[1]] }); }
   return { obj, bites };

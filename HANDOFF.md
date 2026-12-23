@@ -24,11 +24,11 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 
 ### O que dá para cozinhar hoje
 - **Comida:** peixe, ovo frito, arroz, tomate, cenoura e brócolis.
+- **Macarrão à carbonara** (dentro de comida): o primeiro vem no quarto pedido, depois aparece de vez em quando (`CFG.chanceMacarrao`). Para testar direto: `?pedido=carbonara`.
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo e tomate conforme o pedido.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
 
 ### Próximas receitas (ideias do Igor)
-- **Macarrão à carbonara**, a preferida da filha: juntar ovo e queijo, misturar, cozinhar o macarrão e juntar tudo na panela. Receita mais longa, para depois dos primeiros pedidos. Mexer tem que ser um gesto só, sem repetição.
 - **Sobremesa do mesmo cliente:** depois do prato, ele pede um doce em vez de ir embora.
 - **Confeitaria**, com bolo: misturar a massa, assar, cobrir e enfeitar. Pode ser um quarto botão na tela de início.
 
@@ -42,7 +42,7 @@ https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório públ
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho e bisnaga.
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor e creme.
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.

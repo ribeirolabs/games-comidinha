@@ -4,7 +4,7 @@ import { EXTRAS, TOPPINGS, VEG, type ExtraId, type FoodId, type SnackId, type To
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
 export const CFG = {
   /** raw = até ficar no ponto; ok = quanto dura o ponto */
-  ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 } } as Record<string, { raw: number; ok: number }>,
+  ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 }, pasta: { raw: 7, ok: 8 }, bacon: { raw: 5, ok: 6 } } as Record<string, { raw: number; ok: number }>,
   /** depois do ponto, até queimar de vez */
   queima: 3.5,
   /** quanto o ponto encolhe por prato certo, e o mínimo */
@@ -13,6 +13,10 @@ export const CFG = {
   corte: .7, corteMeio: .35,
   /** quanto da pizza precisa de molho; o resto se completa sozinho */
   molho: .6,
+  /** quanto o dedo passeia para misturar (unidades do jogo; uma volta tem uns 4) */
+  mexer: 7,
+  /** chance do macarrão, a receita longa, depois dos fáceis; o primeiro vem assim que eles acabam */
+  chanceMacarrao: .28,
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
   faceis: 3,
   /** chance de vir a terceira comida depois dos fáceis */
@@ -32,6 +36,7 @@ let before = '';
 /** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve. */
 export function randomOrder(menu: Menu, n: number): FoodId[] {
   const more = n >= CFG.faceis && Math.random() < CFG.chanceTres;
+  if (menu === 'meal' && before !== 'carbonara' && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { before = 'carbonara'; return ['carbonara']; }
   for (;;) {
     const o: FoodId[] = menu === 'pizza' ? ['pizza', top()] : menu === 'snack' ? [snack()] : [protein(), side()];
     if (menu === 'snack') o.push(extra[o[0] as SnackId]());

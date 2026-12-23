@@ -1,10 +1,10 @@
 import type { FoodId } from '../models/types';
 
-export type Mode = 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'bell';
+export type Mode = 'title' | 'busy' | 'salon' | 'cut' | 'pick' | 'stove' | 'plate' | 'roll' | 'sauce' | 'drop' | 'oven' | 'stir' | 'bell';
 /** O que ela escolhe na tela inicial. */
 export type Menu = 'meal' | 'pizza' | 'snack';
-/** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`. `rot` gira a mão (graus). `k` = o que está ensinando. */
-export type Hint = { a: [number, number]; b?: [number, number]; rot?: number; k: string } | null;
+/** Dica da mãozinha: toque em `a`, ou arraste de `a` até `b`. `rot` gira a mão (graus); `turn` = raio do círculo em volta de `a` (mexer). `k` = o que está ensinando. */
+export type Hint = { a: [number, number]; b?: [number, number]; rot?: number; turn?: number; k: string } | null;
 export interface Cooked { id: FoodId; v: number }
 export interface Handler { down?(x: number, y: number): void; move?(x: number, y: number): void; up?(x: number, y: number): void }
 

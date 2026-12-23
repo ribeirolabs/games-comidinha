@@ -3,6 +3,7 @@ import { moveShot, pick, setShot, setWorld, tween, type Shot, type Vec3, type Wo
 import { dispose, mix } from '../core/util';
 import { makeFood, makeRawEgg, makeRiceBowlRaw } from '../models/foods';
 import { makeEggBreak } from '../models/prep';
+import { makeBacon, makeCarbonara, makeMixBowl, makePanMix, makePasta, makePotPasta, makeRawPasta, makeSpoon, makeWhisk } from '../models/carbonara';
 import { makeCheeseBowl, makeCutTopping, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl } from '../models/pizza';
 import { makeBottle, makePart, makeSquirt, type PartId } from '../models/snack';
 import { COOK, EXTRAS, TOPPINGS, VEG, type ExtraId, type FoodId, type ToppingId } from '../models/types';
@@ -11,6 +12,7 @@ import { makeJug, makePotRice, makePotWater, makeRiceDrop } from '../models/wate
 import { sfx } from './audio';
 import { cutStage } from './cut';
 import { isVeg, served } from './food';
+import { joinStage, mixStage } from './pasta';
 import { ovenStage, pizzaStage } from './pizza';
 import { plateStage } from './plate';
 import { snackStage } from './snack';
@@ -25,9 +27,11 @@ export function initKitchen() { world = makeKitchenWorld(); world.scene.add(make
 export function kitchenExtras(): THREE.Object3D[] {
   return [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#c98a6c'), makeBowl(.74, .4, '#7f9f94'), makeBowl(.74, .4, '#d6b069'), makeStove(5.9, [-1.45, 1.45]).obj, makeStove(3.9, [0]).obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj,
     ...[...COOK, ...VEG].flatMap(i => [makeFood(i, 0).obj, served(i).obj]), makeRawEgg(), makeRiceBowlRaw(), makeEggBreak().obj, makeJug().obj, makePotWater().obj, makePotRice().obj, makeRiceDrop().obj,
+    makeRawPasta(), makePotPasta().obj, makePasta(1), makeBacon(0).obj, fullBowl(), fullPan(), makeWhisk(), makeSpoon(), makeCarbonara(1).obj,
     makeDough().obj, makeRollingPin().obj, makeSauceBowl(), makeCheeseBowl(), makeLadle(), makeOven().obj, readyPizza(), makeCutTopping('pepperoni').obj, makeCutTopping('mushroom').obj,
     ...(['bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato', 'hotbun', 'sausage'] as PartId[]).map(i => makePart(i, 0).obj), ...EXTRAS.hotdog.flatMap(i => { const q = makeSquirt(i as 'ketchup'); q.setTime(1); return [makeBottle(i as 'ketchup'), q.obj]; })];
 }
+const fullBowl = () => { const b = makeMixBowl(); b.setEgg(1); b.setCheese(.6); b.setMix(.5); return b.obj; }, fullPan = () => { const p = makePanMix(1, 1); p.setPasta(1); p.setCream(.6); p.setMix(.5); return p.obj; };
 const readyPizza = () => { const p = makePizza(TOPPINGS); p.complete(1); return p.obj; };
 export const at = (x: number, y: number, z: number): Vec3 => [SX + x, y, z];
 /** Dedo -> ponto da etapa atual, na altura h. */
@@ -54,6 +58,7 @@ export function fly(o: THREE.Object3D, to: Vec3, s?: number, d = .45, h = 1.2) {
 export async function kitchen(items: FoodId[]): Promise<Cooked[]> {
   SX = 0; stage = null; let out: Cooked[]; const [main] = items, extras = items.slice(1);
   if (main === 'pizza') { const tops = extras as ToppingId[]; await cutStage(false, tops, TOPPINGS); out = await ovenStage(await pizzaStage(tops), tops); }
+  else if (main === 'carbonara') { await mixStage(); const c = await stoveStage(['bacon', 'pasta']), v = (id: FoodId) => c.find(x => x.id === id)!.v; out = await joinStage(v('pasta'), v('bacon')); }
   else if (main === 'burger' || main === 'hotdog') {
     if (extras.includes('tomato')) await cutStage(false, ['tomato'], ['tomato', 'carrot', 'broccoli']);
     const [meat] = await stoveStage([main]); out = await snackStage(main, meat.v, extras as ExtraId[]);
