@@ -42,7 +42,7 @@ export function initSalon() {
   setWorld(world); setShot(SHOT.title); S.handlers.salon = input; return world;
 }
 /** Tudo que ainda vai entrar no salão, para preparar no carregamento. Cada item é montado sozinho, entre um quadro e outro da tela inicial. */
-const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['burger', 'fries'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
+const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['burger', 'fries'], ['burger', 'mayo'], ['hotdog', 'mayo'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
 export function salonExtras(): Extra[] { return [...[1, 2, 3, 4, 5].map(i => () => makePerson(i).obj), () => [makeBadge(true), makeBadge(false), makeSmoke().obj, confetti([0, 0, 0]).obj], ...MEALS.map(m => () => plated(m.map(id => ({ id, v: 1 }))).obj)]; }
 let active = false; // só depois que ela entra
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
@@ -66,7 +66,7 @@ export async function arrive(id: RoomId) { if (id !== shown) await changeRoom(id
 
 /** Começo do jogo: ela escolheu o que vai cozinhar. */
 export async function begin(menu: Menu) {
-  S.menu = menu; $('casa').hidden = true; paintDay(); room.setKitchen(menu === 'pizza' ? 'oven' : 'stove'); sfx.yay(); say('Oi! Vamos cozinhar?'); chef.face = 'yay';
+  S.menu = menu; $('casa').hidden = true; paintDay(); room.setKitchen(menu === 'pizza' ? 'oven' : menu === 'snack' ? 'griddle' : 'stove'); sfx.yay(); say('Oi! Vamos cozinhar?'); chef.face = 'yay';
   await moveShot(SHOT.salon, 1.1); chef.face = 'ok'; chef.pose = 'idle'; await spawn(); S.mode = 'salon'; say('Um cliente chegou! Toca nele!'); hint();
 }
 /** Volta para a rua e esvazia o salão. `end` = acabou o expediente; senão, o dia continua de onde parou. */

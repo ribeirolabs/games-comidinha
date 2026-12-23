@@ -20,9 +20,10 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - livre para andar: z de 1.0 a 2.6, x de -5.8 a 5.8, e o vão à direita de cada mesa
 
 ## props.ts (cozinha em primeira pessoa)
-- `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. O fogão (ou o forno de pizza) é posto por `makeCookerMini` em salon.ts e trocado por `setKitchen`. Objeto novo na bancada do preparo deve aparecer aqui também
+- `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. O fogão, o forno de pizza ou a chapa do lanche é posto por `makeCookerMini` em salon.ts e trocado por `setKitchen`. Objeto novo na bancada do preparo deve aparecer aqui também
 - `makeKitchenRoom(): Group` bancada (y=0, x de -100 a 100 com textura contínua), parede de azulejo em z=-3.3, prateleira/objetos de fundo desfocáveis e discretos
 - `makeBoard()` tábua 5.4 x 3.1, tampo em y=.26; `makeKnifeHand()` origem no centro do fio da lâmina, lâmina ao longo de z, mão e braço saindo para +z
+- griddle.ts: `makeGriddle(): Stove` chapa com fritadeira embutida, do tamanho do fogão (`GRIDDLE.spots` = carne e cesta, `.y` = altura do ferro, `.fry` = base do óleo e da cesta; `setFlame(0 | 1)`). `makeSizzle(rx, rz)` gordura e gotinhas em volta da carne
 - `makePlate(r, color?)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove()` fogão de quatro bocas (`BURNER` = centro de cada uma, `STOVE_Z` = onde ele fica na bancada, igual no salão), y do topo = .2, boca `i` acesa com `setFlame(i, true)`
 - `makePan()` raio 1.12, fundo interno em y=.12 (base em 0), cabo saindo para trás à direita (-z,+x); `makePot()` raio .95, altura .87, duas alças
 - `makeBell()` sino de balcão, raio .62; `makeSteam(): Puff`, `makeSmoke(): Puff`; `makeBadge(ok)` selo de certinho/X 3D, raio .62, de frente para +z; `makeRing(r)` anel de destino no chão
@@ -54,7 +55,8 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 ## snack.ts (modo lanche)
 - `makePart(id: PartId, done = 1): Part` com `PartId = 'bunBottom' | 'bunTop' | 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'hotbun' | 'sausage'` e `Part = { obj, h, setDone(v) }`; `h` = quanto sobe a pilha. Raio do hambúrguer ≈1; pão do cachorro-quente ≈2.3 ao longo de x. `patty` e `sausage` têm cru, no ponto e queimado
 - `SAUSAGE_Y` altura da salsicha dentro do `hotbun`
-- `makeBottle(id: 'ketchup' | 'mustard'): Group` bisnaga em pé, bico para cima, ≈1.5 de altura
+- `makeBottle(id: 'ketchup' | 'mustard' | 'mayo'): Group` bisnaga em pé, bico para cima, ≈1.5 de altura
+- `makeSquirt(id, burger = false)`: com `('mayo', true)`, o vai e vem da maionese no pão de baixo do hambúrguer (origem na face do pão; sobe a pilha `MAYO_H`). Devolve também `at(k, out)`, a ponta do risco.
 - `makeSquirt(id): { obj, setTime(k), paint(a, b), sauce, show(sauce), gap() }` risco de molho aparecendo ao longo da salsicha; `paint` mostra um trecho e devolve quanto já tem, `sauce`/`show` repetem o mesmo risco no prato do cliente, `gap` diz o que falta, no espaço do cachorro-quente montado; ketchup e mostarda juntos continuam visíveis. `squirtAt(k): [x, y, z]` ponta do risco, para o bico da bisnaga acompanhar
 - `makeSnack(id: SnackId, extras: ExtraId[], v = 1): Group` lanche montado, para prato, ícone e salão; igual ao que ela montou
 

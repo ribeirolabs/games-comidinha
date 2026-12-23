@@ -24,7 +24,7 @@ export const CFG = {
   massa: { voltas: 3, min: 2.8 },
   /** molho e creme da pizza ficam só onde ela passou. Acaba com `cheia` coberta, ou com `basta` e `espera` segundos sem o dedo */
   molho: { cheia: .88, basta: .7, espera: 1 },
-  /** ketchup e mostarda: segundos que o risco inteiro leva, no mínimo, por mais rápido que ela passe, e quanto dele já vale como pronto. O que falta não se completa */
+  /** ketchup, mostarda e maionese: segundos que o risco inteiro leva, no mínimo, por mais rápido que ela passe, e quanto dele já vale como pronto. O que falta não se completa */
   bisnaga: { min: 1.5, basta: .85 },
   /** quanto da calda, do molho do macarrão ou da cobertura ela precisa passar; o resto se completa sozinho */
   risco: .7,
@@ -62,7 +62,7 @@ export function bag<T>(all: readonly T[], first?: T) { // `first` = o primeiro d
 }
 const protein = bag<FoodId>(['fish', 'egg', 'steak']), sideDish = bag<FoodId>(['rice', 'beans', ...VEG]), pot = bag<FoodId>(['rice', 'beans']), veg = bag<FoodId>(VEG);
 const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) }, fruit = bag<FruitId>(FRUITS);
-const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
+const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'mayo', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
 const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS), kind = bag<'icecream' | 'cake' | 'shake'>(['icecream', 'cake', 'shake']); let nSweet = 0;
 /** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: uma bola (duas depois dos fáceis) e uma cobertura. Bolo: cobertura e enfeite. Milk-shake: sabor e enfeite. */
 export function randomDessert(): FoodId[] {

@@ -22,7 +22,7 @@ export const $ = (id: string) => document.getElementById(id)!;
 // ---- miniaturas das comidas ----
 const thumbs: Record<string, string> = {};
 /** Inclinação de cada uma, para a foto ficar reconhecível: [pitch, giro x, giro y]. */
-const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], carbonara: [.55, 0, 0], redpasta: [.7, 0, 0], meatpasta: [.7, 0, 0], whitepasta: [.7, 0, 0], brocpasta: [.7, 0, 0], mince: [.7, 0, 0], bacon: [.7, 0, 0], icecream: [.4, 0, 0], strawberry: [.4, 0, 0], chocolate: [.4, 0, 0], vanilla: [.4, 0, 0], sprinkles: [.35, 0, 0], syrup: [.85, 0, 0], cherry: [.6, 0, 0], steak: [.7, .2, .2], beans: [.6, 0, 0], corn: [.7, 0, .5], ham: [.6, 0, .5], olive: [.6, 0, .5], sweetpizza: [.9, .1, .3], berry: [.85, 0, .25], banana: [.8, 0, .2], cake: [.45, 0, .3], shake: [.25, 0, 0], pinkfrost: [.75, 0, 0], chocofrost: [.75, 0, 0], whitefrost: [.75, 0, 0], burger: [.3, 0, .2], hotdog: [.7, 0, .35], fries: [.35, 0, .3], pepperoni: [.75, 0, 0], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
+const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], carbonara: [.55, 0, 0], redpasta: [.7, 0, 0], meatpasta: [.7, 0, 0], whitepasta: [.7, 0, 0], brocpasta: [.7, 0, 0], mince: [.7, 0, 0], bacon: [.7, 0, 0], icecream: [.4, 0, 0], strawberry: [.4, 0, 0], chocolate: [.4, 0, 0], vanilla: [.4, 0, 0], sprinkles: [.35, 0, 0], syrup: [.85, 0, 0], cherry: [.6, 0, 0], steak: [.7, .2, .2], beans: [.6, 0, 0], corn: [.7, 0, .5], ham: [.6, 0, .5], olive: [.6, 0, .5], sweetpizza: [.9, .1, .3], berry: [.85, 0, .25], banana: [.8, 0, .2], cake: [.45, 0, .3], shake: [.25, 0, 0], pinkfrost: [.75, 0, 0], chocofrost: [.75, 0, 0], whitefrost: [.75, 0, 0], burger: [.3, 0, .2], hotdog: [.7, 0, .35], fries: [.35, 0, .3], pepperoni: [.75, 0, 0], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], mayo: [.15, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
 /** Foto do objeto inteiro, bem enquadrado. */
 function snap(o: THREE.Object3D, pitch: number, px: number) {
   const g = new THREE.Group(); g.add(o); g.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverseVisible(m => { if ((m as THREE.Mesh).isMesh && !m.userData.noShadow) b.expandByObject(m, true); });
@@ -36,7 +36,7 @@ function portrait(id: FoodId, v: number): THREE.Object3D {
   if (id === 'ham' || id === 'olive' || id === 'berry' || id === 'banana') return whole(id);
   if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza([], id === 'sweetpizza'); p.complete(v); return p.obj; }
   if (id === 'burger') return v === 1 ? makeSnack('burger', []) : makePart('patty', v).obj; if (id === 'hotdog') return v === 1 ? makeSnack('hotdog', []) : makePart('sausage', v).obj;
-  if (id === 'fries') return makeFryBoxFull(v).obj; if (id === 'pepperoni') return makePepIcon(); if (id === 'mushroom') return makeCut(id).obj; if (id === 'cheese' || id === 'lettuce') return makePart(id).obj; if (id === 'ketchup' || id === 'mustard') return makeBottle(id);
+  if (id === 'fries') return makeFryBoxFull(v).obj; if (id === 'pepperoni') return makePepIcon(); if (id === 'mushroom') return makeCut(id).obj; if (id === 'cheese' || id === 'lettuce') return makePart(id).obj; if (id === 'ketchup' || id === 'mustard' || id === 'mayo') return makeBottle(id);
   return makeFood(id as MealId, v).obj;
 }
 export function thumb(id: FoodId, v = 1) {
@@ -79,7 +79,7 @@ export interface Gauge { set(t: number): void; hit(x: number, y: number): boolea
 type Ga = Gauge & { el: HTMLElement; at: readonly number[] }; const gauges = new Set<Ga>();
 /** Barra na frente da panela: rosa = cru, verde = tira agora, escuro = queimou. */
 export function gauge(raw: number, ok: number, burn: number, at: readonly number[], vw = 24): Gauge {
-  const el = document.createElement('div'); el.className = 'gauge pop'; el.style.width = `clamp(150px,${vw}vw,${vw * 14}px)`; const tot = raw + ok + burn;
+  const el = document.createElement('div'); el.className = 'gauge pop'; el.style.width = `clamp(132px,${vw}vw,${vw * 14}px)`; const tot = raw + ok + burn;
   el.innerHTML = `<div><span class="raw" style="flex:${raw}"></span><span class="ok" style="flex:${ok}"><svg viewBox="0 0 40 40"><path d="M8 21l8 9L32 11" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="burn" style="flex:${burn}"></span><b></b></div>`;
   $('gauges').append(el); const m = el.querySelector('b')!;
   const g: Ga = { el, at, set(t) { const k = clamp(t / tot, 0, 1); m.style.left = `${5 + k * 90}%`; el.classList.toggle('now', t >= raw && t < raw + ok); el.classList.toggle('late', t >= raw + ok); },

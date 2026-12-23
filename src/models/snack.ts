@@ -25,7 +25,8 @@ export interface Part {
   /** queijo e alface: 0 = solto na bancada, 1 = caído por cima da pilha */
   fit?(k: number): void;
 }
-export type SauceId = 'ketchup' | 'mustard';
+export type SauceId = 'ketchup' | 'mustard' | 'mayo';
+export const isSauce = (id: string): id is SauceId => id === 'ketchup' || id === 'mustard' || id === 'mayo';
 
 const N2 = (k: number) => new THREE.Vector2(k, k);
 const share = <T extends Geo>(key: string, f: () => T): T => memo('snack:g:' + key, () => { const g = tidy(f()); g.userData.shared = true; g.computeBoundingSphere(); return g; });
@@ -135,9 +136,11 @@ function bunTopGeo(): Geo {
   return mergeGeometries(l)!;
 }
 const makeBunTop = () => group(mesh(share('paoCima', bunTopGeo), crust()), mesh(share('paoCimaMiolo', () => round([[0, .004], [.45, .004], [.8, .004], [.87, .008]], 40, .9)), crumb()));
+/** miolo tostado do pão de baixo: a maionese aparece bem em cima dele */
+const toasted = () => memo('snack:tostado', () => { const m = (crumb() as THREE.MeshStandardMaterial).clone(); m.color.set('#f2cf9b'); return m; });
 const makeBunBottom = () => group(
   mesh(share('paoBaixo', () => bake(round(soft([[.0, 0], [.4, 0], [.78, .0], [.92, .045], [.965, .14], [.955, .23], [.925, .285]], 14), 46, .9, lump(.03, 1.3, 5)), (_x, y) => .62 - smoothstep(.02, .24, y) * .5)), crust()),
-  mesh(share('paoBaixoMiolo', () => round([[.93, .278], [.915, .298], [.88, .306], [.6, .3], [.3, .3], [0, .3]], 46, .92, lump(.03, 1.3, 5))), crumb()));
+  mesh(share('paoBaixoMiolo', () => round([[.93, .278], [.915, .298], [.88, .306], [.6, .3], [.3, .3], [0, .3]], 46, .92, lump(.03, 1.3, 5))), toasted()));
 
 // ---- carne ----
 const PATTY_H = .28;
@@ -307,46 +310,59 @@ export function makePart(id: PartId, done = 1): Part {
 }
 
 // ---- molhos ----
-const SAUCE: Record<SauceId, string> = { ketchup: '#c9150c', mustard: '#f6b90c' };
-const sauceMat = (id: SauceId) => memo('snack:molho' + id, () => new THREE.MeshPhysicalMaterial({ color: SAUCE[id], roughness: .36, clearcoat: .4, clearcoatRoughness: .3, normalMap: bumps.soft(), normalScale: N2(.08), emissive: SAUCE[id], emissiveIntensity: .12 }));
+const SAUCE: Record<SauceId, string> = { ketchup: '#c9150c', mustard: '#f6b90c', mayo: '#fff6de' };
+const sauceMat = (id: SauceId) => memo('snack:molho' + id, () => new THREE.MeshPhysicalMaterial({ color: SAUCE[id], roughness: .36, clearcoat: .4, clearcoatRoughness: .3, normalMap: bumps.soft(), normalScale: N2(.08), emissive: SAUCE[id], emissiveIntensity: id === 'mayo' ? .06 : .12 }));
 const QR = .057, WAVES = 4.5;
 /** Ponta do risco no momento k. Cada molho faz a onda para um lado, então os dois se cruzam e continuam aparecendo. `out` evita criar lista a cada quadro. */
 export function squirtAt(k: number, id: SauceId = 'ketchup', out: V3 = [0, 0, 0]): V3 {
+  if (id === 'mayo') { const x = mix(-.84, .84, clamp(k, 0, 1)), d = .125 + .035 * Math.sin((x / .84) * PI * 9); out[0] = x; out[1] = SAUSAGE_Y + SR + Math.sqrt(SR * SR - d * d) + .022; out[2] = bend(x) + d; return out; } // babadinho na beira da frente: ketchup e mostarda continuam aparecendo no meio
   const x = mix(-.84, .84, clamp(k, 0, 1)), d = (id === 'ketchup' ? 1 : -1) * .125 * Math.sin((x / .84) * PI * WAVES);
   out[0] = x; out[1] = SAUSAGE_Y + SR + Math.sqrt(SR * SR - d * d) + (id === 'ketchup' ? .012 : .034); out[2] = bend(x) + d; return out;
 }
-const QN = 150, QV = 8;
-function squirtGeo(id: SauceId): Geo {
+/** Maionese no hambúrguer: vai e vem de um lado ao outro e corre um pedaço pela beirada, para aparecer na borda depois de fechado. Origem na face do pão de baixo. */
+const at0 = squirtAt;
+const mayoAt = (k: number, out: V3 = [0, 0, 0]): V3 => {
+  const x = mix(-.8, .8, clamp(k, 0, 1)), c = (Math.cos(x / .6 * PI * 2) + .6) * 2, f = clamp(c, -.8, 1), z = (Math.sqrt(Math.max(0, .99 - x * x)) + .012 * Math.sin(x * 24)) * (f - .06 * smoothstep(.5, 1, f) * Math.max(0, 1.6 - c)), r = Math.hypot(x, z);
+  out[0] = x; out[1] = .03 - smoothstep(.9, 1.02, r) * .03; out[2] = z; return out;
+};
+/** quanto a maionese sobe a pilha */
+export const MAYO_H = .07;
+const QV = 8;
+function squirtGeo(id: SauceId, QN: number, burger: boolean): Geo {
+  const QR = burger ? .076 : .057, squirtAt = (k: number, _id: SauceId) => burger ? mayoAt(k) : at0(k, id);
   const pts = Array.from({ length: QN + 1 }, (_, i) => new THREE.Vector3(...squirtAt(i / QN, id))), t = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const cap = ball(QR, 10, 6).translate(pts[0].x, pts[0].y, pts[0].z); tidy(cap);
-  const body = sheet(QN, QV, (u, v) => { const i = Math.round(u * QN), a = v * 2 * PI, r = QR * (1 + .1 * Math.sin(i * .5)); t.subVectors(pts[Math.min(QN, i + 1)], pts[Math.max(0, i - 1)]).normalize(); s.crossVectors(t, up).normalize(); n.crossVectors(s, t); const c = Math.cos(a) * r, y = Math.sin(a) * r; return [pts[i].x + s.x * c + n.x * y, pts[i].y + s.y * c + n.y * y, pts[i].z + s.z * c + n.z * y]; }, (u, v) => [u * 6, v]);
+  const body = sheet(QN, QV, (u, v) => { const i = Math.round(u * QN), a = v * 2 * PI, r = QR * (1 + .1 * Math.sin(i * (burger ? .16 : .5))); t.subVectors(pts[Math.min(QN, i + 1)], pts[Math.max(0, i - 1)]).normalize(); s.crossVectors(t, up).normalize(); n.crossVectors(s, t); const c = Math.cos(a) * r, y = Math.sin(a) * r; return [pts[i].x + s.x * c + n.x * y, pts[i].y + s.y * c + n.y * y, pts[i].z + s.z * c + n.z * y]; }, (u, v) => [u * 6, v]);
   const g = mergeGeometries([cap, body])!; g.userData.start = cap.index!.count; return g;
 }
 /** Risco de molho. `setTime` cresce de -x para +x; `paint(a, b)` mostra só o trecho entre a e b (0..1) e devolve quanto já tem molho; `sauce` = os trechos com molho, para `show(sauce)` repetir o mesmo risco no prato; `gap()` = de onde até onde ainda falta. */
-export function makeSquirt(id: SauceId): { obj: THREE.Group; setTime(k: number): void; paint(a: number, b: number): number; sauce: Uint8Array; show(sauce: Uint8Array): void; gap(): [number, number] } {
-  const src = memo('snack:risco' + id, () => { const g = squirtGeo(id); g.userData.shared = true; g.computeBoundingSphere(); return g; }), g = new THREE.BufferGeometry(); // mesmos vértices, trechos desenhados próprios
+export function makeSquirt(id: SauceId, burger = false): { at(k: number, out: V3): V3; obj: THREE.Group; setTime(k: number): void; paint(a: number, b: number): number; sauce: Uint8Array; show(sauce: Uint8Array): void; gap(): [number, number] } {
+  const QN = burger ? 260 : 150, E = burger ? .076 / .057 : 1, squirtAt = (k: number, _id: SauceId, out: V3) => burger ? mayoAt(k, out) : at0(k, id, out), src = memo('snack:risco' + id + burger, () => { const g = squirtGeo(id, QN, burger); g.userData.shared = true; g.computeBoundingSphere(); return g; }), g = new THREE.BufferGeometry(); // mesmos vértices, trechos desenhados próprios
   for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]); g.boundingSphere = src.boundingSphere; g.userData.shared = true;
   const from = src.index!.array, start = src.userData.start as number, SEG = QV * 6, idx = new THREE.BufferAttribute(from.slice(start), 1), has = new Uint8Array(QN); idx.setUsage(THREE.DynamicDrawUsage); g.setIndex(idx);
   const m = sauceMat(id), line = mesh(g, m), ends = new THREE.InstancedMesh(share('ponta', () => ball(QR * 1.06, 10, 6)), m, 24), obj = group(line, ends), p: V3 = [0, 0, 0], M = new THREE.Matrix4(); let n = 0; ends.castShadow = true; ends.frustumCulled = false; // uma ponta redonda em cada começo e fim de trecho
   const paint = (a: number, b: number) => {
     const i0 = Math.max(0, Math.floor(Math.min(a, b) * QN)), i1 = Math.min(QN, Math.ceil(Math.max(a, b) * QN)); let ch = false;
     for (let i = i0; i < i1; i++) if (!has[i]) { has[i] = 1; for (let q = 0, o = n * SEG, f = start + i * SEG; q < SEG; q++) idx.array[o + q] = from[f + q]; n++; ch = true; }
-    if (ch) { idx.needsUpdate = true; let c = 0; for (let i = 0; i <= QN && c < 24; i++) if ((has[i - 1] ?? 0) !== (has[i] ?? 0)) { squirtAt(i / QN, id, p); ends.setMatrixAt(c++, M.makeTranslation(p[0], p[1], p[2])); } ends.count = c; ends.instanceMatrix.needsUpdate = true; }
+    if (ch) { idx.needsUpdate = true; let c = 0; for (let i = 0; i <= QN && c < 24; i++) if ((has[i - 1] ?? 0) !== (has[i] ?? 0)) { squirtAt(i / QN, id, p); ends.setMatrixAt(c++, M.makeScale(E, E, E).setPosition(p[0], p[1], p[2])); } ends.count = c; ends.instanceMatrix.needsUpdate = true; }
     obj.visible = n > 0; g.setDrawRange(0, n * SEG); return n / QN;
   };
   const setTime = (k: number) => { has.fill(0); n = 0; paint(0, clamp(k, 0, 1)); };
   const show = (s: Uint8Array) => { setTime(0); for (let i = 0; i < QN; i++) if (s[i]) paint((i + .3) / QN, (i + .7) / QN); };
   const gap = (): [number, number] => { const a = has.indexOf(0); return a < 0 ? [0, 1] : [a / QN, (has.lastIndexOf(0) + 1) / QN]; };
   obj.userData.free = () => { for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.dispose(); ends.dispose(); }; // os vértices são de todos; só o índice é deste
-  setTime(0); return { obj, setTime, paint, sauce: has, show, gap };
+  setTime(0); return { obj, setTime, paint, sauce: has, show, gap, at: (k, out) => squirtAt(k, id, out) };
 }
 const bottleM = () => memo('snack:bisnagaM', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .15, clearcoatRoughness: .5, normalMap: bumps.soft(), normalScale: N2(.08) }));
-/** Rótulo sem texto: tomate no ketchup, sementinhas e flor na mostarda. */
+/** Rótulo sem texto: tomate no ketchup, flor na mostarda, ovinho na maionese. */
 const label = (id: SauceId) => memo('snack:rotulo' + id, () => new THREE.MeshStandardMaterial({ roughness: .8, map: drawTex('snack:rotulo' + id, 256, 256, (g, w) => {
-  g.fillStyle = '#fbf0da'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.scale(w / 2, w / 2);
+  g.fillStyle = id === 'mayo' ? '#6fa7bd' : '#fbf0da'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.scale(w / 2, w / 2);
   if (id === 'ketchup') {
     g.fillStyle = '#c92a17'; g.beginPath(); g.ellipse(0, .1, .62, .54, 0, 0, 7); g.fill(); g.fillStyle = '#e2523a'; g.beginPath(); g.ellipse(-.22, -.05, .2, .14, -.6, 0, 7); g.fill();
     g.fillStyle = '#4d8a34'; for (let i = 0; i < 5; i++) { g.save(); g.translate(0, -.36); g.rotate(i / 5 * 2 * PI + .3); g.beginPath(); g.ellipse(.17, 0, .2, .07, 0, 0, 7); g.fill(); g.restore(); } g.fillRect(-.04, -.66, .08, .3);
+  } else if (id === 'mayo') { // ovo frito, com a gema bem amarela
+    g.fillStyle = '#fffaf0'; g.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * 2 * PI, r = .66 + .07 * Math.sin(a * 3 + .5) + .04 * Math.sin(a * 5); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.fillStyle = '#f3a81c'; g.beginPath(); g.arc(.02, .02, .33, 0, 7); g.fill(); g.fillStyle = '#ffd36b'; g.beginPath(); g.ellipse(-.09, -.1, .11, .07, -.6, 0, 7); g.fill();
   } else {
     g.strokeStyle = '#5b8f3a'; g.lineWidth = .09; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, .8); g.quadraticCurveTo(.06, .4, 0, .0); g.stroke(); g.fillStyle = '#5b8f3a'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * .24, .52, .24, .1, -s * .5, 0, 7); g.fill(); }
     g.fillStyle = '#f0b010'; for (let i = 0; i < 4; i++) { g.save(); g.translate(0, -.2); g.rotate(i * PI / 2 + PI / 4); g.beginPath(); g.ellipse(.3, 0, .29, .23, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = '#c9780f'; g.beginPath(); g.arc(0, -.2, .15, 0, 7); g.fill();
@@ -354,7 +370,7 @@ const label = (id: SauceId) => memo('snack:rotulo' + id, () => new THREE.MeshSta
 }) }));
 /** Bisnaga em pé, bico para cima. */
 export function makeBottle(id: SauceId): THREE.Group {
-  const c = col(SAUCE[id]), dark = c.clone().multiplyScalar(.78), prof: [number, number][] = [[0, 0], [.25, 0], [.31, .02], [.335, .08], [.325, .3], [.3, .5], [.325, .72], [.335, .86], [.3, .97], [.235, 1.03], [.235, 1.05]];
+  const c = col(id === 'mayo' ? '#fbedc6' : SAUCE[id]), dark = id === 'mayo' ? col('#3f86a3') : c.clone().multiplyScalar(.78),  prof: [number, number][] = [[0, 0], [.25, 0], [.31, .02], [.335, .08], [.325, .3], [.3, .5], [.325, .72], [.335, .86], [.3, .97], [.235, 1.03], [.235, 1.05]];
   const body = share('bisnaga' + id, () => {
     const a = paint(round(soft(prof, 30), 36, 1), (_x, _y, _z, _n, o) => { o.copy(c); });
     const b = paint(round([[.25, 1.035], [.262, 1.045], [.262, 1.13], [.25, 1.15], [.15, 1.19], [.1, 1.27], [.06, 1.47], [.048, 1.5], [.03, 1.5], [.028, 1.46]], 28, 1), (_x, _y, _z, _n, o) => { o.copy(dark); });
@@ -370,10 +386,11 @@ export function makeSnack(id: SnackId, extras: (ExtraId | 'patty')[], v = 1, sau
   const g = group();
   if (id === 'hotdog') {
     const s = makePart('sausage', v).obj; s.position.y = SAUSAGE_Y; g.add(makePart('hotbun').obj, s);
-    for (const e of extras) if (e === 'ketchup' || e === 'mustard') { const q = makeSquirt(e), s = sauce?.(e); if (s) q.show(s); else q.setTime(1); g.add(q.obj); }
+    for (const e of extras) if (isSauce(e)) { const q = makeSquirt(e), s = sauce?.(e); if (s) q.show(s); else q.setTime(1); g.add(q.obj); }
     return g;
   }
-  const mid = extras.filter(e => e !== 'ketchup' && e !== 'mustard') as PartId[]; let y = 0;
-  for (const e of ['bunBottom', ...(mid.includes('patty') ? [] : ['patty']), ...mid, 'bunTop'] as PartId[]) { const p = makePart(e, v); p.fit?.(1); p.obj.position.y = y; y += p.h; g.add(p.obj); }
+  const mid = extras.filter(e => !isSauce(e)) as PartId[]; let y = 0;
+  // a maionese vai no pão de baixo
+  for (const e of ['bunBottom', ...(mid.includes('patty') ? [] : ['patty']), ...mid, 'bunTop'] as PartId[]) { const p = makePart(e, v); p.fit?.(1); p.obj.position.y = y; y += p.h; g.add(p.obj); if (e === 'bunBottom' && extras.includes('mayo')) { const q = makeSquirt('mayo', true), s = sauce?.('mayo'); if (s) q.show(s); else q.setTime(1); q.obj.position.y = y; y += MAYO_H; g.add(q.obj); } }
   return g;
 }

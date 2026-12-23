@@ -17,7 +17,7 @@ const N = (k: number) => new THREE.Vector2(k, k);
 const tube: typeof rawTube = (...a) => { const g = rawTube(...a); weldNormals(g); return g; };
 
 /** Junta peças paradas em uma malha por material, e a sombra de todas numa malha só. */
-class Kit {
+export class Kit {
   private m = new Map<THREE.Material, THREE.BufferGeometry[]>(); private shade: THREE.BufferGeometry[] = []; private from = new Set<THREE.Material>(); private quiet = new Set<THREE.Material>();
   /** ligado: as próximas peças são miúdas ou encostadas e não projetam sombra */
   private mini = false;
@@ -42,7 +42,7 @@ const flatOf = (k: THREE.Material) => {
   const s = k as THREE.MeshStandardMaterial, kind = s === mat.iron(IRON) ? 'ferro' : STEEL.some(q => s === mat.steel(...q)) ? 'aco' : CLAY.some(c => s === mat.clay(c)) ? 'barro' : ''; if (!kind) return null;
   return memo('p:liso' + kind, () => { const q = s.clone(); q.color.set('#fff'); q.vertexColors = true; if (kind === 'aco') q.roughness = .42; return q; });
 };
-const IRON = '#2c2a2b', STEEL = [['#b9bcbc', .4], ['#9a9a98', .5], ['#c4c6c6', .35]] as [string, number][], CLAY = ['#c66d48', '#4d3626'];
+export const IRON = '#2c2a2b', STEEL = [['#b9bcbc', .4], ['#9a9a98', .5], ['#c4c6c6', .35]] as [string, number][], CLAY = ['#c66d48', '#4d3626'];
 const shadowAt = (x: number, z: number, rx: number, rz = rx, k = .5, y = .006) => { const c = contact(rx, rz, k); c.position.set(x, y, z); return c; };
 
 // ---- materiais próprios ----
