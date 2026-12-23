@@ -17,6 +17,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f3dcb8;color:#4a3328;
 @keyframes pop{from{transform:scale(0)}}
 #tk{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));border-radius:20px;padding:9px 12px 10px;display:flex;gap:8px;border-top:9px solid #e58b34}
 #tk img{width:clamp(52px,11vmin,96px)}
+/* casquinha: desenho em pé e maior, para a ordem das bolas ficar clara */
+#tk img[data-alto],.bub img[data-alto]{aspect-ratio:.52;object-fit:cover;border-radius:22%/11.5%}#tk:has([data-alto]){align-items:center}
 #rt{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center}
 /* marcador do dia: o sol anda um passo por cliente; por onde passou fica o coração; no fim, a lua */
 #day{--p:clamp(28px,5.4vmin,42px);position:relative;display:flex;align-items:center;height:var(--b);border-radius:99px;padding:0 10px;transition:background .8s .3s}

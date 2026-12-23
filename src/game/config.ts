@@ -1,6 +1,6 @@
 import type { RoomId } from '../models/rooms/types';
 import type { Menu } from './state';
-import { EXTRAS, FLAVORS, FROSTS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
+import { EXTRAS, FLAVORS, FROSTS, FILLS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type CandyId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
 
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
 export const CFG = {
@@ -40,12 +40,16 @@ export const CFG = {
   empurrar: .8,
   /** chance de vir um macarrão, sempre sozinho, depois dos fáceis; o primeiro (molho vermelho, o mais simples) vem assim que eles acabam */
   chanceMacarrao: .4,
-  /** pizza doce: a primeira vem no quarto pedido do modo pizza; depois, com esta chance */
-  chanceDoce: .28,
+  /** pizza doce: se ainda não veio, vem no pedido `doceAte` do modo pizza; antes e depois, do segundo em diante, com esta chance, nunca duas seguidas (dá umas 4 em cada 10) */
+  chanceDoce: .65, doceAte: 3,
+  /** pizza doce de um recheio só depois dos fáceis: senão são dois */
+  doceUm: .4,
   /** batata frita com o lanche: a primeira vem no quarto pedido do modo lanche; depois, com esta chance, nunca duas seguidas */
   chanceBatata: .5,
   /** sobremesa do mesmo cliente: a primeira vem no segundo prato certo; depois, com esta chance */
   sobremesaDepois: 2, chanceSobremesa: .4,
+  /** casquinha: chance de já ser a segunda sobremesa (senão, é a terceira); depois ela e a taça se revezam. `bolas` = chance de 1, 2 e 3 bolas; a primeira tem sempre 2 */
+  casquinhaLogo: .7, bolas: [.15, .45, .4],
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
   faceis: 3,
   /** quando já tem arroz ou feijão, chance de a terceira ser o par (senão, um legume) */
@@ -61,22 +65,29 @@ export function bag<T>(all: readonly T[], first?: T) { // `first` = o primeiro d
   return () => { if (!left.length) { left = [...all]; if (start) { left = left.filter(x => x !== first); start = false; } } const c = left.length > 1 ? left.filter(x => x !== last) : left; last = pick(c); left.splice(left.indexOf(last), 1); return last; };
 }
 const protein = bag<FoodId>(['fish', 'egg', 'steak']), sideDish = bag<FoodId>(['rice', 'beans', ...VEG]), pot = bag<FoodId>(['rice', 'beans']), veg = bag<FoodId>(VEG);
-const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) }, fruit = bag<FruitId>(FRUITS);
+const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) }, fill = bag<FruitId | CandyId>(FILLS, 'candy'), pair = bag<(FruitId | CandyId)[]>([['berry', 'candy'], ['banana', 'candy'], ['berry', 'banana']]);
 const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'mayo', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
-const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS), kind = bag<'icecream' | 'cake' | 'shake'>(['icecream', 'cake', 'shake']); let nSweet = 0;
-/** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: uma bola (duas depois dos fáceis) e uma cobertura. Bolo: cobertura e enfeite. Milk-shake: sabor e enfeite. */
+const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS); type Kind = 'icecream' | 'cake' | 'shake'; let nSweet = 0, cones = 0, wasCone = false, line: Kind[] = [], lastKind: Kind = 'icecream';
+const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Sorvete, bolo e milk-shake, sem repetir até passar pelos três. Na primeira volta o sorvete (que será a casquinha) vem em primeiro ou em segundo. */
+function kind(): Kind {
+  if (!line.length) { line = shuffle<Kind>(['icecream', 'cake', 'shake']); if (!cones) { line = line.filter(k => k !== 'icecream'); line.splice(Math.random() < CFG.casquinhaLogo ? 0 : 1, 0, 'icecream'); } else if (line[0] === lastKind) line.push(line.shift()!); }
+  return lastKind = line.shift()!;
+}
+/** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: na taça, uma bola (duas depois dos fáceis) e uma cobertura; na casquinha, bolas empilhadas, sem repetir sabor, na ordem do pedido (de baixo para cima). Bolo: cobertura e enfeite. Milk-shake: sabor e enfeite. */
 export function randomDessert(): FoodId[] {
   const k = nSweet ? kind() : 'icecream'; if (k !== 'icecream') { nSweet++; return [k, k === 'cake' ? frost() : flavor(), sweet()]; }
-  const o: FoodId[] = ['icecream', flavor()]; if (nSweet++ >= CFG.faceis - 1 && Math.random() < CFG.chanceTres) o.push(flavor()); return [...o, sweet()];
+  if (nSweet && !wasCone) { nSweet++; wasCone = true; const r = Math.random(), n = !cones++ ? 2 : r < CFG.bolas[0] ? 1 : r < CFG.bolas[0] + CFG.bolas[1] ? 2 : 3; return ['cone', ...shuffle([...FLAVORS]).slice(0, n), sweet()]; }
+  wasCone = false; const o: FoodId[] = ['icecream', flavor()]; if (nSweet++ >= CFG.faceis - 1 && Math.random() < CFG.chanceTres) o.push(flavor()); return [...o, sweet()];
 }
 /** Depois do prato certo número `n`, o cliente fica para a sobremesa? */
 export const wantsDessert = (n: number) => n >= CFG.sobremesaDepois && (!nSweet || Math.random() < CFG.chanceSobremesa);
-const PASTAS: FoodId[] = [...NOODLES, 'carbonara'], noodle = bag<FoodId>(PASTAS, 'redpasta'); let before = '';
+const PASTAS: FoodId[] = [...NOODLES, 'carbonara'], noodle = bag<FoodId>(PASTAS, 'redpasta'); let before = '', sweets = 0;
 /** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve. */
 export function randomOrder(menu: Menu, n: number): FoodId[] {
   const more = n >= CFG.faceis && Math.random() < CFG.chanceTres;
   if (menu === 'meal' && !PASTAS.includes(before as FoodId) && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { const p = noodle(); before = p; return [p]; }
-  if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceDoce))) { const a = fruit(); before = 'sweet'; return more ? ['sweetpizza', ...FRUITS] : ['sweetpizza', a]; }
+  if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && n > 0 && (!sweets && n >= CFG.doceAte - 1 || Math.random() < CFG.chanceDoce)) { before = 'sweet'; return ['sweetpizza', ...(!sweets++ || n < CFG.faceis || Math.random() < CFG.doceUm ? [fill()] : pair())]; }
   // a batata entra no lugar de um dos complementos: lanche, batata e, quando são três coisas, mais um
   const side = menu === 'snack' && !before.includes('fries') && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceBatata));
   for (;;) {

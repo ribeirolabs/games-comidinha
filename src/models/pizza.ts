@@ -6,10 +6,11 @@ import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex } from '../core/
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smooth, smoothstep } from '../core/util';
 import { cached, casterOf, cbox, coin, shadowGeo, tidy, weldNormals } from './leve';
 import { BLUE, makeBowl } from './props';
-import type { CutParts, Food, FruitId, ToppingId } from './types';
+import { CANDY_BAKED, CANDY_MAX, candyColors, candyGeo, candyMat, candySpots } from './candy';
+import type { CandyId, CutParts, Food, FruitId, ToppingId } from './types';
 
 /** tudo que pode ir em cima de uma pizza, salgada ou doce */
-export type TopId = ToppingId | FruitId;
+export type TopId = ToppingId | FruitId | CandyId;
 
 /**
  * Modo pizza. A massa, o molho e o queijo derretido são camadas de um material só, misturadas no shader:
@@ -412,10 +413,10 @@ function oliveRings() {
 /** a rodela usa só a metade esquerda da textura */
 const leftHalf = (g: Geo) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .01 + u.getX(i) * .48, .01 + u.getY(i) * .98); return g; };
 
-const LOOK: Record<TopId, { map?: () => THREE.Texture; rough: number }> = { pepperoni: { map: pepTex, rough: .46 }, mushroom: { map: musTex, rough: .62 }, tomato: { map: tomTex, rough: .34 }, ham: { map: hamTex, rough: .5 }, olive: { rough: .36 }, berry: { map: berryTex, rough: .36 }, banana: { map: banTex, rough: .5 } };
-const topM = (id: TopId) => memo('pizza:rec:' + id, () => new THREE.MeshStandardMaterial({ map: LOOK[id].map?.() ?? null, vertexColors: true, roughness: LOOK[id].rough }));
+const LOOK: Record<Exclude<TopId, CandyId>, { map?: () => THREE.Texture; rough: number }> = { pepperoni: { map: pepTex, rough: .46 }, mushroom: { map: musTex, rough: .62 }, tomato: { map: tomTex, rough: .34 }, ham: { map: hamTex, rough: .5 }, olive: { rough: .36 }, berry: { map: berryTex, rough: .36 }, banana: { map: banTex, rough: .5 } };
+const topM = (id: TopId): THREE.MeshStandardMaterial => id === 'candy' ? candyMat() : memo('pizza:rec:' + id, () => new THREE.MeshStandardMaterial({ map: LOOK[id].map?.() ?? null, vertexColors: true, roughness: LOOK[id].rough }));
 /** o que passa pela faca: a calabresa vai no fatiador (slicer.ts) */
-export type KnifeTop = Exclude<TopId, 'tomato' | 'pepperoni'>;
+export type KnifeTop = Exclude<TopId, 'tomato' | 'pepperoni' | CandyId>;
 const PLANS: Record<KnifeTop, () => Plan> = { mushroom: mushPlan, ham: hamPlan, olive: olivePlan, berry: berryPlan, banana: bananaPlan };
 export function makeCutTopping(id: KnifeTop): Food {
   return assemble(id, memo('pizza:plano:' + id, PLANS[id]), topM(id));
@@ -434,7 +435,7 @@ const TOPG: Record<TopId, () => Geo> = {
   mushroom: () => share('mus', () => mushSlab([-.02, .055], true, true).translate(0, 0, -.055).rotateZ(PI / 2).rotateY(PI / 2).scale(.64, 1, .64)),
   // fatia quadrada de presunto, com duas pontas levantadas
   ham: () => share('pres', () => { const g = leftHalf(round([[0, .05], [.5, .05], [.85, .054], [1, .046], [1, .0], [.98, -.02], [0, -.02]], .245, 28, '#d8b8a8', sq)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getX(i) + p.getZ(i); p.setY(i, p.getY(i) + k * k * .22); } weldNormals(g); return g; }),
-  olive: () => share('azei', oliveRings),
+  olive: () => share('azei', oliveRings), candy: candyGeo,
   berry: () => share('mora', () => berrySlab([-.03, .05], true, true).translate(0, 0, -.05).rotateZ(PI / 2).rotateY(PI / 2).scale(.66, 1, .66)),
   banana: () => share('bana', () => leftHalf(round([[0, .07], [.55, .072], [.9, .068], [1, .045], [1.01, .01], [.97, -.02], [0, -.02]], .255, 20, '#ecd49a'))),
 };
@@ -487,7 +488,9 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
   const seeds = strandSeeds(), sm = memo('pizza:fioM', () => new THREE.MeshStandardMaterial({ color: '#ffcb6b', roughness: .58 })), fios = new THREE.InstancedMesh(strandG(), sm, NS); fios.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fios.receiveShadow = true; fios.castShadow = false; fios.userData.noShadow = true; fios.frustumCulled = false; fios.visible = false; obj.add(fios);
   const low = sweet ? .025 : 0; // sem queijo, a fruta assenta no creme
   const rec = tops.map(id => {
-    const at = spotsOf(tops, id), o = new THREE.InstancedMesh(TOPG[id](), topM(id).clone(), at.length); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; obj.add(o);
+    const at = spotsOf(tops, id), cand = id === 'candy' ? candySpots(tops.filter(t => t !== id).flatMap(t => spotsOf(tops, t)).map(k => { const [f, a, d] = SPOTS[k], q = (f + a) / SLICES * TAU; return [Math.cos(q) * d, Math.sin(q) * d]; }), tops.length) : null; if (cand) { // confeitos: soltos por toda a pizza, desviando das frutas
+      const n = cand.fat.length, o = new THREE.InstancedMesh(candyGeo(), candyMat().clone(), n); o.instanceColor = candyColors(CANDY_MAX); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; o.position.y = -low - .01; obj.add(o); return { id, o, P: cand.P, fat: cand.fat, k: 0 }; }
+    const o = new THREE.InstancedMesh(TOPG[id](), topM(id).clone(), at.length); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; obj.add(o);
     const s = tops.length > 2 ? .93 : tops.length < 2 && id === 'mushroom' ? 1.16 : 1, r = rng(id.length * 7 + 3), P = new Float32Array(at.flatMap((k, i) => { const [f, a, d] = SPOTS[k], q = (f + a) / SLICES * TAU + (r() - .5) * .06, R = d + (r() - .5) * .05; return [Math.cos(q) * R, Math.sin(q) * R, id === 'mushroom' ? -q - PI / 2 + (r() - .5) * 1.6 : r() * TAU, (r() - .5) * .12, s * (.95 + r() * .12), (i * .618) % 1]; }));
     o.position.y = -low; return { id, o, P, fat: at.map(k => SPOTS[k][0]), k: 0 };
   });
@@ -524,7 +527,7 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
     },
     setDone(v) {
       v = clamp(v, 0, 2); if (v === done) return; done = v; u.uDone.value = v; melt(); show(); const a = Math.min(v, 1), b = smooth(clamp(v - 1, 0, 1));
-      for (const t of rec) { const c = (t.o.material as THREE.MeshStandardMaterial).color, q = BAKED[t.id]; c.setRGB(mix(mix(1, q[0], a), .06, b), mix(mix(1, q[1], a), .045, b), mix(mix(1, q[2], a), .04, b)); t.o.position.y = -.03 * a - low; }
+      for (const t of rec) { const c = (t.o.material as THREE.MeshStandardMaterial).color, q = BAKED[t.id]; c.setRGB(mix(mix(1, q[0], a), .06, b), mix(mix(1, q[1], a), .045, b), mix(mix(1, q[2], a), .04, b)); t.o.position.y = -(t.id === 'candy' ? .01 : .03 * a) - low; }
     },
     setEaten(k) { const n = SLICES - Math.floor(clamp(k, 0, 1) * SLICES + 1e-4); u.uCut.value = k > 0 ? 1 : 0; if (n === left) return; left = n; obj.children[0].visible = n > 3; show(); },
     complete(v, sauce) { if (sauce) { mask.set(sauce); tex.needsUpdate = true; } else self.fill(); self.setCheese(1); for (const id of tops) self.setTopping(id, 1); self.setDone(v); },
@@ -532,7 +535,7 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
   obj.userData.free = () => tex.dispose(); // chamado por dispose()
   return self;
 }
-const BAKED: Record<TopId, V3> = { ham: [.95, .8, .74], olive: [.8, .74, .55], berry: [.86, .64, .6], banana: [.95, .74, .42], pepperoni: [.86, .72, .66], mushroom: [.74, .48, .26], tomato: [.95, .82, .7] };
+const BAKED: Record<TopId, V3> = { candy: CANDY_BAKED, ham: [.95, .8, .74], olive: [.8, .74, .55], berry: [.86, .64, .6], banana: [.95, .74, .42], pepperoni: [.86, .72, .66], mushroom: [.74, .48, .26], tomato: [.95, .82, .7] };
 
 // ---- utensílios ----
 export interface PinObj { obj: THREE.Group; roll(d: number): void }

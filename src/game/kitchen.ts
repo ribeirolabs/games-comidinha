@@ -10,7 +10,8 @@ import { makeMince, makeNoodles } from '../models/noodles';
 import { makeBeansRaw, makePotBeans } from '../models/meals';
 import { makeGriddle, makeSizzle } from '../models/griddle';
 import { makeBottle, makePart, makeSquirt, type PartId } from '../models/snack';
-import { COOK, EXTRAS, FLAVORS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FoodId, type MealId, type NoodleId, type ToppingId, FRUITS, type FruitId } from '../models/types';
+import { COOK, EXTRAS, FLAVORS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FoodId, type MealId, type NoodleId, type ToppingId, FILLS, FRUITS, type CandyId, type FruitId } from '../models/types';
+import { makeCandyPile } from '../models/candy';
 import { ROOMS } from '../models/rooms';
 import type { RoomId } from '../models/rooms/types';
 import { BLUE, makeBell, makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makeKnifeHand, makePan, makePlate, makePot, makeRing, makeSmoke, makeSteam, makeStove } from '../models/props';
@@ -19,6 +20,7 @@ import { setTall, tall } from './tall';
 import { sfx } from './audio';
 import { BOWL_C, cutStage } from './cut';
 import { dessertStage } from './dessert';
+import { coneExtras, coneStage } from './cone';
 import { cakeStage, shakeStage, treatExtras } from './treats';
 import { isNoodle, isSliced, isVeg, served, type CutId } from './food';
 import { friesExtras, friesStage } from './fries';
@@ -42,7 +44,7 @@ type Part = () => THREE.Object3D[];
 const cheese: Part = () => grateExtras(), oven: Part = () => [makeOven().obj, makePlate(1.8)], stove: Part = () => [makeStove().obj, makePan(), makePot(), makeSteam().obj, makeSmoke().obj, makePlate(.95)];
 const water: Part = () => [makeJug().obj, makePotWater().obj], noodles: Part = () => [makeRawPasta(), makePotPasta().obj, makePasta(1), makePlate(1.8, BLUE), makePlate(.8), makeSauceBowl(), makeWhiteBowl(), makeLadle(), makeLadle('white')];
 const board: Part = () => [makeBoard(), makeKnifeHand(), makeBowl(.74, .4, '#e58560'), makeBowl(.74, .4, '#70a99d'), makeBowl(.74, .4, '#edb947')], sweets: Part = () => SWEETS.flatMap(i => { const q = makeTopping(i, 1); q.setTime(1); return [makeSweet(i), q.obj]; });
-const scoops: Part = () => [makeScooper(), ...FLAVORS.flatMap(i => [makeTub(i).obj, makeBall(i)])], cup: Part = () => [makeCup(), makeIceCream(FLAVORS.slice(0, 2), SWEETS).obj], pizza: Part = () => [makeDough().obj, makeRollingPin().obj, makeSauceBowl(), makeLadle()], choco: Part = () => [makeChocoBowl(), makeLadle(true), readyPizza(true)], tops: Part = () => TOPPINGS.filter(i => !isSliced(i)).map(i => makeCutTopping(i as 'ham').obj), fruits: Part = () => FRUITS.map(i => makeCutTopping(i).obj);
+const scoops: Part = () => [makeScooper(), ...FLAVORS.flatMap(i => [makeTub(i).obj, makeBall(i)])], cup: Part = () => [makeCup(), makeIceCream(FLAVORS.slice(0, 2), SWEETS).obj], pizza: Part = () => [makeDough().obj, makeRollingPin().obj, makeSauceBowl(), makeLadle()], choco: Part = () => [makeChocoBowl(), makeLadle(true), readyPizza(true)], tops: Part = () => TOPPINGS.filter(i => !isSliced(i)).map(i => makeCutTopping(i as 'ham').obj), fruits: Part = () => FRUITS.map(i => makeCutTopping(i).obj), candy: Part = () => [makeCandyPile().obj];
 const base: Part = () => [makePlate(1.8), makePlate(.95), makeBell().obj, makeRing(1.98)], vegs: Part = () => VEG.flatMap(i => [makeFood(i, 0).obj, served(i).obj]), cooked = (i: MealId): Part => PARTS[i] ??= () => [makeFood(i, 0).obj, served(i).obj], PARTS: Partial<Record<MealId, Part>> = {};
 const parts = (...l: PartId[]): THREE.Object3D[] => l.map(i => makePart(i, 0).obj), bun: Part = () => [...parts('bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato'), ...squirt('mayo', true)], squirt = (i: 'ketchup' | 'mustard' | 'mayo', flat = false) => { const q = makeSquirt(i, flat); q.setTime(1); return [makeBottle(i), q.obj]; }, dog: Part = () => [...parts('hotbun', 'sausage'), ...EXTRAS.hotdog.flatMap(i => squirt(i as 'ketchup'))], grill: Part = () => [makeGriddle().obj, makeSizzle(1, 1).obj, makeSteam().obj, makeSmoke().obj, makePlate(.95)];
 const egg: Part = () => [makeRawEgg(), makeEggBreak().obj], rice: Part = () => [makeRiceBowlRaw(), makePotRice().obj, makeRiceDrop().obj], beans: Part = () => [makeBeansRaw(), makePotBeans().obj], mince: Part = () => [makeMince(0).obj], redTop: Part = () => [readyPizza()];
@@ -51,9 +53,9 @@ for (const i of NOODLES) noodle[i] = () => { const n = makeNoodles(i); n.paint(0
 /** As partes de um pedido. */
 function needs(items: FoodId[]): Part[] {
   const m = items[0], tomato = items.includes('tomato');
-  if (m === 'pizza') return [base, board, vegs, tops, pizza, redTop, cheese, oven, ...(items.some(isSliced) ? [sliceExtras] : [])]; if (m === 'sweetpizza') return [base, board, fruits, pizza, choco, oven];
+  if (m === 'pizza') return [base, board, vegs, tops, pizza, redTop, cheese, oven, ...(items.some(isSliced) ? [sliceExtras] : [])]; if (m === 'sweetpizza') return [base, ...(items.some(i => (FRUITS as FoodId[]).includes(i)) ? [board, fruits] : []), ...(items.includes('candy') ? [candy] : []), pizza, choco, oven];
   if (m === 'carbonara') return [base, stove, water, carb, cheese]; if (isNoodle(m)) return [base, stove, water, noodles, noodle[m], cheese, ...(m === 'meatpasta' ? [mince] : m === 'brocpasta' ? [board, vegs] : [])];
-  if (m === 'icecream') return [base, scoops, cup, sweets]; if (m === 'cake') return [base, oven, scoops, sweets, treatExtras]; if (m === 'shake') return [base, scoops, sweets, treatExtras];
+  if (m === 'icecream') return [base, scoops, cup, sweets]; if (m === 'cone') return [base, scoops, coneExtras, sweets]; if (m === 'cake') return [base, oven, scoops, sweets, treatExtras]; if (m === 'shake') return [base, scoops, sweets, treatExtras];
   if (m === 'burger' || m === 'hotdog') return [base, grill, friesExtras, m === 'burger' ? bun : dog, ...(tomato ? [board, vegs, sliceExtras] : [])];
   return [base, stove, ...(items.includes('fish') || items.some(isVeg) ? [board] : []), ...(items.some(isVeg) ? [vegs] : []), ...(tomato ? [sliceExtras] : []), ...(items.includes('rice') || items.includes('beans') ? [water] : []), ...items.flatMap(i => [...((COOK as FoodId[]).includes(i) ? [cooked(i as MealId)] : []), ...(i === 'egg' ? [egg] : i === 'rice' ? [rice] : i === 'beans' ? [beans] : [])])];
 }
@@ -66,16 +68,16 @@ export async function prepareKitchen(items: FoodId[]) {
 /** A bancada mudou de restaurante: precisa ser preparada de novo. */
 const shell: Part = () => [];
 /** Todas as partes, para o `npm run assar` passar por todas as texturas. */
-export const allParts = () => [base, board, vegs, tops, fruits, pizza, choco, redTop, cheese, oven, stove, grill, water, noodles, ...Object.values(noodle), carb, mince, scoops, cup, sweets, treatExtras, bun, dog, sliceExtras, friesExtras, egg, rice, beans, ...COOK.map(cooked)].forEach(p => p());
+export const allParts = () => [base, board, vegs, tops, fruits, candy, pizza, choco, redTop, cheese, oven, stove, grill, water, noodles, ...Object.values(noodle), carb, mince, scoops, cup, coneExtras, sweets, treatExtras, bun, dog, sliceExtras, friesExtras, egg, rice, beans, ...COOK.map(cooked)].forEach(p => p());
 const fullBowl = () => { const b = makeMixBowl(); b.setEgg(1); b.setCheese(.6); b.setMix(.5); return b.obj; }, fullPan = () => { const p = makePanMix(1, 1); p.setPasta(1); p.setCream(.6); p.setMix(.5); return p.obj; };
-const readyPizza = (sweet = false) => { const p = makePizza(sweet ? FRUITS : TOPPINGS, sweet); p.complete(1); return p.obj; };
+const readyPizza = (sweet = false) => { const p = makePizza(sweet ? FILLS : TOPPINGS, sweet); p.complete(1); return p.obj; };
 export const at = (x: number, y: number, z: number): Vec3 => [SX + x, y, z];
 /** Dedo -> ponto da etapa atual, na altura h. */
 export function local(x: number, y: number, h: number): Vec3 { const q = pick(x, y, h); return [q[0] - SX, q[1], q[2]]; }
 /** Enquadramento de cada etapa: o mais perto que mostra tudo. */
-export interface Frame { w: number; h: number; x?: number; z?: number; /** enquadramento com o aparelho em pé; sem nada, o das duas fileiras (tall.ts) */ tall?: { w: number; h: number; x?: number; z: number } }
+export interface Frame { w: number; h: number; x?: number; z?: number; /** câmera mais baixa, para o que é alto */ pitch?: number; /** enquadramento com o aparelho em pé; sem nada, o das duas fileiras (tall.ts) */ tall?: { w: number; h: number; x?: number; z: number; pitch?: number } }
 const ROWS = { w: 6.7, h: 8.8, z: 1 };
-const view = (x: number, f: Frame): Shot => { if (tall()) f = f.tall ?? ROWS; return { t: [x + (f.x ?? 0), .3, f.z ?? .1], w: f.w, h: f.h, pitch: tall() ? .92 : .84 }; };
+const view = (x: number, f: Frame): Shot => { if (tall()) f = f.tall ?? ROWS as Frame; return { t: [x + (f.x ?? 0), .3, f.z ?? .1], w: f.w, h: f.h, pitch: f.pitch ?? (tall() ? .92 : .84) }; };
 
 export const kitchenWorld = () => world;
 export const KITCHEN_SHOT: Shot = { t: [0, .3, .1], w: 11, h: 6, pitch: .84 };
@@ -100,13 +102,14 @@ function bowlsFor(want: CutId[], all: readonly CutId[]): CutId[] {
 /** Prepara o pedido inteiro e devolve o que ficou pronto, com o ponto de cada coisa. */
 export async function kitchen(items: FoodId[]): Promise<Cooked[]> {
   SX = 0; stage = null; setTall(upright()); let out: Cooked[]; const [main] = items, extras = items.slice(1);
-  if (main === 'pizza' || main === 'sweetpizza') { const sweet = main === 'sweetpizza', tops = extras as (ToppingId | FruitId)[], bowls = bowlsFor(tops, sweet ? FRUITS : TOPPINGS); await cutStage(false, tops, bowls, { pepperoni: topCount(tops, 'pepperoni'), tomato: topCount(tops, 'tomato') }); const p = await pizzaStage(tops, sweet, tops.map(id => BOWL_C[bowls.indexOf(id)])), v = await ovenStage(p, main); out = [{ id: main, v, sauce: p.sauce }, ...tops.map(id => ({ id, v: 1 }))]; }
+  if (main === 'pizza' || main === 'sweetpizza') { const sweet = main === 'sweetpizza', tops = extras as (ToppingId | FruitId | CandyId)[], cut = tops.filter((i): i is ToppingId | FruitId => i !== 'candy'), bowls = bowlsFor(cut, sweet ? FRUITS : TOPPINGS); if (cut.length) /* só confeito: nada para cortar */ await cutStage(false, cut, bowls, { pepperoni: topCount(tops, 'pepperoni'), tomato: topCount(tops, 'tomato') }); const p = await pizzaStage(tops, sweet, tops.map(id => BOWL_C[id === 'candy' ? 2 : bowls.indexOf(id)])), v = await ovenStage(p, main); out = [{ id: main, v, sauce: p.sauce }, ...tops.map(id => ({ id, v: 1 }))]; }
   else if (main === 'carbonara') { await mixStage(); const c = await stoveStage(['bacon', 'pasta']), v = (id: FoodId) => c.find(x => x.id === id)!.v; out = await joinStage(v('pasta'), v('bacon')); }
   else if (isNoodle(main)) {
     if (main === 'brocpasta') await cutStage(false, ['broccoli'], ['broccoli']);
     const c = await stoveStage(main === 'meatpasta' ? ['mince', 'pasta'] : ['pasta']); out = await noodleStage(main, c.find(x => x.id === 'pasta')!.v, c.find(x => x.id === 'mince')?.v);
   }
   else if (main === 'icecream') out = await dessertStage(items);
+  else if (main === 'cone') out = await coneStage(items);
   else if (main === 'cake') out = await cakeStage(items);
   else if (main === 'shake') out = await shakeStage(items);
   else if (main === 'burger' || main === 'hotdog') {

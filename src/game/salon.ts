@@ -19,6 +19,7 @@ import { addHeart, cheerDay, dayOver, enterRoom, newDay, P, paintDay } from './p
 import { playStreet, showStreet } from './street';
 import { did, helping, S, say, type Cooked, type Menu } from './state';
 import { $, bubble, busyWith, iconsReady, img, imgs, iris, mark, ticket, type Bubble } from './ui';
+import { lickCone } from './lick';
 import { stroll } from './walk';
 
 const PI = Math.PI;
@@ -35,7 +36,7 @@ const cust: Customer[] = [], puffs = new Set<Puff>(), trail: THREE.Mesh[] = [];
 let shown: RoomId, world: World, room: Salon, chef: Person, ring: THREE.Object3D, ringS = [1, 1], spot = '';
 let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, eat: Bite[] = []; const nOrd: Record<Menu, number> = { meal: 0, pizza: 0, snack: 0 };
 const forced = new URLSearchParams(location.search).get('admin-pedido')?.split(',') as FoodId[] | undefined; // ?admin-pedido=egg,rice,tomato fixa o pedido (testes)
-const forcedSweet = new URLSearchParams(location.search).get('admin-sobremesa')?.split(',') as FoodId[] | undefined; // ?admin-sobremesa=icecream,vanilla,cherry: sobremesa já no primeiro cliente (vazio = sorteada)
+const forcedSweet = new URLSearchParams(location.search).get('admin-sobremesa')?.split(',') as FoodId[] | undefined; // ?admin-sobremesa=icecream,vanilla,cherry: sobremesa já no primeiro cliente (vazio = sorteada). Casquinha: cone,strawberry,vanilla,chocolate,syrup = de 1 a 3 bolas, de baixo para cima, e a cobertura
 const nextLook = bag([1, 2, 3, 4, 5]);
 
 export function initSalon() {
@@ -48,7 +49,7 @@ export function initSalon() {
 /** Gente, balões e festa que ainda vão entrar no salão, para preparar antes. O prato é preparado quando fica pronto. */
 export const salonExtras = (): THREE.Object3D[] => [...[1, 2, 3, 4, 5].map(i => makePerson(i).obj), makeBadge(true), makeBadge(false), makeSmoke().obj, confetti([0, 0, 0]).obj];
 /** Um prato de cada, para o `npm run assar` passar por todas as texturas. */
-const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['burger', 'fries'], ['burger', 'mayo'], ['hotdog', 'mayo'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
+const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['cone', 'strawberry', 'chocolate', 'vanilla', 'syrup'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['burger', 'fries'], ['burger', 'mayo'], ['hotdog', 'mayo'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana', 'candy'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
 export const allDishes = () => MEALS.map(m => plated(m.map(id => ({ id, v: 1 }))).obj);
 let active = false; // só depois que ela entra
 export const debug = { get order() { return order; }, get cust() { return cust; }, get carry() { return carry; }, chef: () => project([chef.obj.position.x, 1, chef.obj.position.z]) };
@@ -153,9 +154,10 @@ export function judge(want: FoodId[], got: Cooked[]): { ok: boolean; s: string; 
 }
 async function deliver(c: Customer) {
   const d = dish!; d.removeFromParent(); d.position.set(c.x, TABLE_H, TABLE_Z + .12); d.rotation.set(0, 0, 0); world.scene.add(d); sfx.dish(); chef.pose = 'proud'; c.b?.rm(); ticket(null); c.p.pose = 'table'; say('Aqui está!');
-  const fork = eat[0].fork; await moveShot(fork ? plateShot(c) : near(c)); const j = judge(order!.items, carry!); await wait(fork ? .1 : .4); c.p.face = 'chew'; c.p.pose = 'eat';
+  const fork = eat[0].fork; await moveShot(fork ? plateShot(c) : near(c)); const j = judge(order!.items, carry!); await wait(fork ? .1 : .4); c.p.face = 'chew'; c.p.pose = eat[0].hold ? 'table' : 'eat';
   // gostou: come tudo, uma comidinha por vez, em três mordidas; não gostou: só prova
   if (fork) await eatPasta(c.p, d, fork, j.ok, () => void moveShot(near(c), .5)); // macarrão: garfadas de verdade
+  else if (j.ok && eat[0].hold) await lickCone(c.p, eat[0]); // casquinha: ele segura e come de cima para baixo
   else if (j.ok) for (const f of eat) for (let n = 0, N = eat.length > 1 ? 1 : 2; n < N; n++) { sfx.munch(); for (let i = 0; i < 3; i++) { const a = (n * 3 + i) / (N * 3); await wait(.22); await tween(.14, u => f.bite(a + u / (N * 3))); } }
   else { sfx.munch(); await wait(1.6); }
   c.p.face = j.ok ? 'yay' : 'yuck'; c.p.pose = j.ok ? 'yay' : 'no'; chef.face = j.ok ? 'yay' : 'ok'; say(j.s);

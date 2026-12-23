@@ -8,6 +8,8 @@ export type MealId = 'fish' | 'egg' | 'rice' | 'broccoli' | 'tomato' | 'carrot' 
 export type ToppingId = 'pepperoni' | 'mushroom' | 'tomato' | 'ham' | 'olive';
 /** pizza doce: creme de chocolate no lugar do molho e do queijo, com fruta fatiada na tábua */
 export type FruitId = 'berry' | 'banana';
+/** pizza doce: confeitos coloridos de chocolate, prontos num potinho, sem corte */
+export type CandyId = 'candy';
 export type SnackId = 'burger' | 'hotdog';
 /** acompanhamento do lanche */
 export type SideId = 'fries';
@@ -23,18 +25,20 @@ export type FlavorId = 'strawberry' | 'chocolate' | 'vanilla';
 export type SweetId = 'sprinkles' | 'syrup' | 'cherry';
 /** bolo: a cobertura que ela espalha. O enfeite é um SweetId */
 export type FrostId = 'pinkfrost' | 'chocofrost' | 'whitefrost';
-export type DessertId = 'icecream' | 'cake' | 'shake' | FrostId | FlavorId | SweetId;
-export type FoodId = DessertId | MealId | PastaId | 'pizza' | 'sweetpizza' | ToppingId | FruitId | SnackId | SideId | ExtraId;
+export type DessertId = 'icecream' | 'cone' | 'cake' | 'shake' | FrostId | FlavorId | SweetId;
+export type FoodId = DessertId | MealId | PastaId | 'pizza' | 'sweetpizza' | ToppingId | FruitId | CandyId | SnackId | SideId | ExtraId;
 export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot', 'corn'];
 export const COOK: MealId[] = ['fish', 'egg', 'steak', 'rice', 'beans'];
 export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato', 'ham', 'olive'];
 export const FRUITS: FruitId[] = ['berry', 'banana'];
+/** tudo que pode ir na pizza doce, na ordem do pedido */
+export const FILLS: (FruitId | CandyId)[] = [...FRUITS, 'candy'];
 export const FROSTS: FrostId[] = ['pinkfrost', 'chocofrost', 'whitefrost'];
 export const FLAVORS: FlavorId[] = ['strawberry', 'chocolate', 'vanilla'];
 export const SWEETS: SweetId[] = ['sprinkles', 'syrup', 'cherry'];
 export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato', 'mayo'], hotdog: ['ketchup', 'mustard', 'mayo'] };
 /** nome com artigo */
-export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', fries: 'a batata frita', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', mayo: 'a maionese', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', redpasta: 'o macarrão com molho de tomate', meatpasta: 'o macarrão com carne moída', whitepasta: 'o macarrão com molho branco', brocpasta: 'o macarrão com molho branco e brócolis', mince: 'a carne moída', icecream: 'o sorvete', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca' };
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', fries: 'a batata frita', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', mayo: 'a maionese', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', redpasta: 'o macarrão com molho de tomate', meatpasta: 'o macarrão com carne moída', whitepasta: 'o macarrão com molho branco', brocpasta: 'o macarrão com molho branco e brócolis', mince: 'a carne moída', icecream: 'o sorvete', cone: 'a casquinha', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', candy: 'o confeito', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca' };
 
 export interface Food {
   obj: THREE.Group;
@@ -58,7 +62,7 @@ export interface CutParts {
   serve?(k: number): void;
 }
 
-export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat' | 'kiss' | 'blow';
+export type Pose = 'idle' | 'table' | 'wave' | 'yay' | 'carry' | 'note' | 'proud' | 'no' | 'eat' | 'kiss' | 'blow' | 'lick';
 export type Face = 'ok' | 'yay' | 'yuck' | 'chew';
 /** Garfo guiado, no espaço do mundo. A mão, o braço e o tronco acompanham a ponta. */
 export interface Dine {
@@ -81,6 +85,10 @@ export interface Person {
   carry: THREE.Object3D;
   /** pose 'eat' guiada de fora, para o garfo ir ao ninho de macarrão e à boca (src/game/garfada.ts) */
   dine?: Dine;
+  /** ponto na mão direita, na pose 'lick', onde a casquinha fica pendurada (y para cima, ao longo dela) */
+  hold: THREE.Object3D;
+  /** near: 0 = longe da boca, 1 = na boca. reach: da mão até o alto do que sobrou, em unidades do salão */
+  lick: { near: number; reach: number };
   update(dt: number, t: number): void;
 }
 

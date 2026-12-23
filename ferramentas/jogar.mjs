@@ -1,4 +1,5 @@
 // Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url] [pedido, ex.: egg,rice,tomato | pizza,mushroom | burger,cheese,fries | hotdog,ketchup] [menu: meal|pizza|snack]
+// COMENDO=1 fotografa o cliente comendo, passo a passo. Na casquinha, `raw` tenta antes uma bola fora da vez.
 // Usa dist/index.html: rode npm run build antes.
 // RESTAURANTE=praia joga em outro restaurante; SOBREMESA=icecream,vanilla,cherry pede sobremesa depois do prato.
 // FOTOS=garfada,reacao fotografa só essas etapas (mais rápido).
@@ -7,7 +8,7 @@
 // Com DEDO=1 os gestos são toques de verdade (touch), não o mouse.
 // good = tudo certo; bad = queima; raw = tira cru e erra os gestos; veg = esquece a verdura (só na refeição). Capturas em capturas/<modo>/
 import { createRequire } from 'module'; import { mkdirSync } from 'fs'; const { chromium } = createRequire(import.meta.url)('playwright');
-const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href, pedido = '', menu = /^pizza/.test(pedido) ? 'pizza' : /^(burger|hotdog)/.test(pedido) ? 'snack' : 'meal'] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}_q${q}_${menu}_p${pedido}`; mkdirSync(dir, { recursive: true });
+const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href, pedido = '', menu = /^(sweet)?pizza/.test(pedido) ? 'pizza' : /^(burger|hotdog)/.test(pedido) ? 'snack' : 'meal'] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}_q${q}_${menu}_p${pedido}`; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +W, height: +H }, hasTouch: true });
 if (process.env.DEDO) { // troca o mouse por um dedo
   const c = await p.context().newCDPSession(p); let at = [0, 0], on = false; const send = (type, l = [{ x: at[0], y: at[1] }]) => c.send('Input.dispatchTouchEvent', { type, touchPoints: l });
@@ -82,10 +83,12 @@ try {
         const [a, c] = await p.evaluate(i => game.out(i), process.env.MOLHO === 'intruso' ? 'p:mayo' : 'p:meat'); await drag(a, c); await rest(900); await shot(process.env.MOLHO); }
       else if (s.h.k === 'squirt') await bisnaga(s.h);
       else if (mode === 'veg' && s.m === 'plate' && s.h.b && put++ >= 100) { await tap(await p.evaluate(() => game.bell())); await rest(900); }
+      else if (mode === 'raw' && pedido.startsWith('cone') && s.h.k === 'dessert' && put++ === 1) { // a segunda bola: tenta o pote vizinho; tem que voltar sem mudar a pilha
+        const { a, b } = s.h; await p.mouse.move(a[0], a[1] + H * (a[1] > H * .55 ? -.17 : .17)); await p.mouse.down(); await p.mouse.move(...b, { steps: 6 }); await shot('foraDaVez'); await p.mouse.up(); await rest(500); await shot('volta'); await rest(900); const q = (await st()).h; if (Math.hypot(q.a[0] - a[0], q.a[1] - a[1]) > 2) throw Error('aceitou bola fora da vez'); }
       else if (s.h.b) { if (s.m === 'plate' && mode === 'veg' && put < 100) put = 100; await drag(s.h.a, s.h.b, s.h.via); await rest(s.m === 'drop' ? 700 : 500); await shot(s.m); await rest(s.m === 'drop' ? 700 : 300); }
       else { await shot('pronto'); await tap(s.h.a); await rest(900); }
     }
-    s = await until(s => s.m === 'salon' && s.h && /Leva/.test(s.said)); await rest(300); await shot('levar'); await tap(s.h.a); if (await p.evaluate(() => /carbonara|pasta/.test(game.debug.order.items[0]))) { const come = () => p.evaluate(() => game.debug.cust.some(c => c.p.dine)); await p.waitForFunction(() => game.debug.cust.some(c => c.p.dine), null, { timeout: 90000 }); let k = 0; while (await come()) { await shot('garfada'); k++; } console.log('garfadas fotografadas:', k); } await until(s => /Eca|Ué|Hum|Nossa|Uau/.test(s.said) && s.m === 'busy'); await rest(900); await shot('reacao'); s = await st(); if (s.s > certos) for (let k = 0; k < 5; k++) { await rest(450); await shot('comendo'); } console.log(`rodada ${r + 1}:`, s.said, '| certos:', s.s);
+    s = await until(s => s.m === 'salon' && s.h && /Leva/.test(s.said)); await rest(300); await shot('levar'); await tap(s.h.a); if (await p.evaluate(() => /carbonara|pasta/.test(game.debug.order.items[0]))) { const come = () => p.evaluate(() => game.debug.cust.some(c => c.p.dine)); await p.waitForFunction(() => game.debug.cust.some(c => c.p.dine), null, { timeout: 90000 }); let k = 0; while (await come()) { await shot('garfada'); k++; } console.log('garfadas fotografadas:', k); } else if (process.env.COMENDO) { await until(s => /Aqui/.test(s.said)); for (let k = 0; k < 60 && /Aqui/.test((await st()).said); k++) { await shot('comendo'); await rest(250); } } await until(s => /Eca|Ué|Hum|Nossa|Uau/.test(s.said) && s.m === 'busy'); await rest(900); await shot('reacao'); s = await st(); if (s.s > certos) for (let k = 0; k < 5; k++) { await rest(450); await shot('comendo'); } console.log(`rodada ${r + 1}:`, s.said, '| certos:', s.s);
   }
   await until(s => s.m === 'street' || s.m === 'salon' && s.h); await shot('fim'); console.log('maiores engasgos (ms, etapa, fala):', JSON.stringify(await p.evaluate(() => engasgos.sort((a, b) => b[0] - a[0]).slice(0, 8)))); const tarde = await p.evaluate(() => tardios); if (tarde.length) console.log('programas preparados com a tela aberta (falta algo em needs ou salonExtras):', JSON.stringify(tarde)); console.log(errs ? `${errs} erros` : 'tudo certo');
 } catch (e) { console.log(e.message.slice(0, 600)); errs++; }

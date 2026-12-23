@@ -4,6 +4,7 @@ import { mat } from '../core/materials';
 import { ball } from '../core/shapes';
 import { mesh } from '../core/util';
 import { makeChocoBowl, makeCutTopping, makeLadle, makeOven, makePizza, makeSauceBowl, OVEN_IN, type TopId, type KnifeTop } from '../models/pizza';
+import { makeCandyPile } from '../models/candy';
 import { makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makePlate } from '../models/props';
 import type { View } from '../vitrine';
 
@@ -47,5 +48,7 @@ export const views: Record<string, () => View> = {
   caindo: () => { const w = world(), p = makePizza(['berry', 'banana'], true); p.fill(); p.setCheese(1); p.setTopping('banana', 1); p.setTopping('berry', .6); put(w, p.obj, 0, 0, .1, 1.3); return { world: w, shot: K }; },
   comida: () => { const w = world(); [.2, .5, .84].forEach((k, i) => { const p = whole(['berry', 'banana'], 1, true); p.setEaten(k); put(w, makePlate(1.8), -3.6 + i * 3.6, 0, .2); put(w, p.obj, -3.6 + i * 3.6, .14, .2); }); return { world: w, shot: { ...K, w: 12 } }; },
   forno: () => { const w = world(), o = makeOven(); put(w, o.obj, 0, 0, 0); o.setFire(true); put(w, whole(['berry', 'banana'], .95, true).obj, ...OVEN_IN, .8); return { world: w, shot: K, update: o.update }; },
+  confeito: row([[['berry'], 1, true], [['candy'], 1, true], [['berry', 'candy'], 1, true]]), confeitoPerto: row([[['berry', 'candy'], 1, true]], { t: [0, .1, .2], w: 3.8, h: 2.7, pitch: .84 }), confeitoTodos: row([[['candy'], 0, true], [['berry', 'banana', 'candy'], 1, true], [['banana', 'candy'], 2, true]]),
+  confeitoPote: () => { const w = world(), p = makePizza(['berry', 'candy'], true); p.fill(); p.setTopping('berry', 1); p.setTopping('candy', .6); put(w, p.obj, 0, 0, .1, 1.3); put(w, makeBowl(.74, .4, '#edb947'), 3.6, 0, .1); put(w, makeCandyPile().obj, 3.6, 0, .1); const q = whole(['berry', 'candy'], 1, true); q.setEaten(.5); put(w, makePlate(1.8), -3.8, 0, .2); put(w, q.obj, -3.8, .14, .2); return { world: w, shot: K }; },
   icones: icons,
 };

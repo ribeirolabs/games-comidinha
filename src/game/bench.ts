@@ -25,9 +25,13 @@ export interface Pour {
   tip: number; lip: readonly [number, number, number];
   /** altura do bico na etapa */
   y: number;
+  /** alvo estreito (casquinha): o bico nunca se afasta mais que isto do centro */
+  r?: number;
   paint(x: number, z: number, dt: number): number; fill(k: number): void; sound(): void;
 }
-export interface Bench { stage: THREE.Group; /** sem sino, acaba quando tudo foi usado */ bell: [number, number] | null; /** centro (z), raio do alvo e altura do que está no meio */ z: number; r: number; top: number }
+export interface Bench { stage: THREE.Group; /** sem sino, acaba quando tudo foi usado */ bell: [number, number] | null; /** centro (z), raio do alvo e altura do que está no meio */ z: number; r: number; top: number;
+  /** alvo alto (casquinha): onde fica na mão o que ela arrasta, e se soltar ali vale */
+  grip?(x: number, y: number): Vec3; near?(x: number, y: number): boolean }
 
 /** Bancada: as coisas do pedido entram na ordem da lista; o que não está no pedido balança e volta. Termina no sino. */
 export async function bench(b: Bench, tools: Tool[]) {
@@ -65,13 +69,13 @@ export async function bench(b: Bench, tools: Tool[]) {
       over = false; turn = 0; aim[0] = t.home[0]; aim[1] = t.home[1] + .4; aim[2] = t.home[2]; if (t.grab) { t.grab(); this.move!(x, y); } else sfx.tap();
     },
     move(x, y) {
-      if (!drag) return; const q = local(x, y, 1); if (!pours(drag)) return void drag.o.position.set(q[0], 1, q[2]);
-      const e = local(x, y, b.top), { tip, lip, y: h } = drag.pour!, c = Math.cos(tip), n = Math.sin(tip); over = Math.hypot(e[0], e[2] - b.z) < b.r + .1; tx = e[0]; tz = e[2];
-      aim[0] = over ? e[0] - (lip[0] * c - lip[1] * n) : q[0]; aim[1] = over ? h - (lip[0] * n + lip[1] * c) : 1; aim[2] = over ? e[2] - lip[2] : q[2];
+      if (!drag) return; const q = b.grip?.(x, y) ?? local(x, y, 1); if (!pours(drag)) return void drag.o.position.set(...q);
+      const e = local(x, y, b.top), { tip, lip, y: h } = drag.pour!, c = Math.cos(tip), n = Math.sin(tip); over = b.near?.(x, y) ?? Math.hypot(e[0], e[2] - b.z) < b.r + .1; const R = drag.pour!.r, d = Math.hypot(e[0], e[2] - b.z); if (R && d > R) { e[0] *= R / d; e[2] = b.z + (e[2] - b.z) * R / d; } tx = e[0]; tz = e[2];
+      aim[0] = over ? e[0] - (lip[0] * c - lip[1] * n) : q[0]; aim[1] = over ? h - (lip[0] * n + lip[1] * c) : q[1]; aim[2] = over ? e[2] - lip[2] : q[2];
     },
     up(x, y) {
       if (!drag) return; const t = drag, q = local(x, y, 1), tap = Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14; drag = null; if (pours(t)) return void endPour(t);
-      if (!tap && Math.hypot(q[0], q[2] - b.z) > b.r + .6) { t.undo?.(); void fly(t.o, t.home, undefined, .3, .3); return; } void place(t);
+      if (!tap && !(b.near?.(x, y) ?? Math.hypot(q[0], q[2] - b.z) <= b.r + .6)) { t.undo?.(); void fly(t.o, t.home, undefined, .3, .3); return; } void place(t);
     },
   };
   S.mode = 'plate'; talk(); await end; S.hint = null; if (!b.bell) { await wait(.4); return stop(); } did('bell'); sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5); stop();

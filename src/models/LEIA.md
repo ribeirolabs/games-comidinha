@@ -13,6 +13,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 ## people.ts
 - `makePerson(i: number): Person`, i=0 é a chef; 1..5 são clientes. `PEOPLE = 6`
 - ≈2.1 de altura em pé (chef ≈2.45 com o chapéu). Sentada: `obj` fica no chão, embaixo do assento; o quadril vai a SEAT_H e as mãos da pose 'table' pousam na mesa à frente (tampo em TABLE_H, borda a z≈+.25 do obj)
+- Pose 'lick' (sentada, casquinha na mão direita): pendure o objeto em `hold` (y para cima); `lick.near` 0..1 leva à boca e `lick.reach` = da mão ao alto do que sobrou. Ver `src/game/lick.ts`
 
 ## salon.ts
 - `makeSalon(): Salon`; `TABLE_X=[-4.6,-1.95,.7]`, `TABLE_Z=-.9`, `TABLE_H=.8`, `SEAT_H=.5`, `CHAIR_Z=-2.0`; mesa redonda de raio .85
@@ -117,6 +118,16 @@ Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na b
   - `nozzle`: altura do bico. O tempo da queda segue o relógio do jogo (`T`)
 - `makeIceCream(flavors: FlavorId[], sweets: SweetId[]): { obj, setEaten(k) }` taça pronta, igual à que ela montou; `setEaten` tira o sorvete às colheradas (a cereja vai inteira na primeira, depois uma bola e a outra; nada encolhe) e deixa a taça vazia
 
+## cone.ts (sorvete de casquinha)
+- `makeCone(flavors, sweets = []): ConeObj` suporte de louça + casquinha de waffle + 1 a 3 bolas, `flavors` de baixo para cima; tudo à mostra. Em escala 1: casquinha de 1.45, três bolas chegam a ≈3.4
+  - `cone` = só a casquinha, origem na ponta (é o que o cliente segura, em `GRIP`); `show(i, on)`, `squash(i, q)`, `sway(x, z)` para a montagem; `top(t)` põe um `makeTopping(id, 1)` na bola de cima, que acompanha o balanço
+  - `setEaten(k)`: cada bola e a casquinha levam a mesma parte de 0..1, de cima para baixo; `tall(k)` = altura do que sobrou, para a mão levar à boca
+- `coneBall(i)` centro da bola i e `coneTop(n)` altura da pilha, no espaço do suporte
+- O sorvete é o da taça: `creamMat` e as coberturas recebem `eat` = 2 + (0..1) quando estão na casquinha: lambida por igual, e o fim é um restinho que assenta na bola de baixo
+
+## candy.ts (confeitos da pizza doce)
+- `makeCandyPile(): { obj, n, show(k) }` montinho no potinho de raio ≈.74; `candySpots(busy, n)` = onde caem na pizza, longe das frutas e dos riscos do cortador. Na pizza é o recheio `'candy'` de `makePizza`
+
 ## meals.ts (bife, feijão, milho)
 Mesmas medidas e origem do peixe, do arroz e da cenoura de foods.ts/prep.ts, para entrar nos mesmos lugares
 - `makeSteak(v = 1): Food` bife deitado, cabe na frigideira; 0 cru, 1 grelhado, 2 queimado
@@ -126,7 +137,7 @@ Mesmas medidas e origem do peixe, do arroz e da cenoura de foods.ts/prep.ts, par
 - `makeCorn(): Food` espiga inteira; `makeCutCorn(): Food` espiga na tábua, em 3 cortes, com `cut` completo e `serve`
 
 ## pizza.ts (novos)
-- `makeCutTopping` aceita também 'ham', 'olive', 'berry', 'banana'; `makePizza(tops, sweet = false)` aceita ToppingId e FruitId. Com `sweet`, `paint` espalha creme de chocolate e não há queijo
+- `makeCutTopping` aceita também 'ham', 'olive', 'berry', 'banana'; `makePizza(tops, sweet = false)` aceita ToppingId, FruitId e 'candy'. Com `sweet`, `paint` espalha creme de chocolate e não há queijo
 - `makeChocoBowl(): Group` tigela do creme de chocolate (par da makeSauceBowl)
 
 ## sweets.ts (bolo e milk-shake)
