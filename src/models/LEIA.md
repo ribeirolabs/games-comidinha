@@ -55,7 +55,8 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 ## snack.ts (modo lanche)
 - `makePart(id: PartId, done = 1): Part` com `PartId = 'bunBottom' | 'bunTop' | 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'hotbun' | 'sausage'` e `Part = { obj, h, setDone(v) }`; `h` = quanto sobe a pilha. Raio do hambúrguer ≈1; pão do cachorro-quente ≈2.3 ao longo de x. `patty` e `sausage` têm cru, no ponto e queimado
 - `SAUSAGE_Y` altura da salsicha dentro do `hotbun`
-- `makeBottle(id: 'ketchup' | 'mustard'): Group` bisnaga em pé, bico para cima, ≈1.5 de altura
+- `makeBottle(id: 'ketchup' | 'mustard' | 'mayo'): Group` bisnaga em pé, bico para cima, ≈1.5 de altura
+- `makeSquirt(id, burger = false)`: com `('mayo', true)`, o vai e vem da maionese no pão de baixo do hambúrguer (origem na face do pão; sobe a pilha `MAYO_H`). Devolve também `at(k, out)`, a ponta do risco.
 - `makeSquirt(id): { obj, setTime(k), paint(a, b), sauce, show(sauce), gap() }` risco de molho aparecendo ao longo da salsicha; `paint` mostra um trecho e devolve quanto já tem, `sauce`/`show` repetem o mesmo risco no prato do cliente, `gap` diz o que falta, no espaço do cachorro-quente montado; ketchup e mostarda juntos continuam visíveis. `squirtAt(k): [x, y, z]` ponta do risco, para o bico da bisnaga acompanhar
 - `makeSnack(id: SnackId, extras: ExtraId[], v = 1): Group` lanche montado, para prato, ícone e salão; igual ao que ela montou
 

@@ -45,7 +45,7 @@ export function kitchenExtras(): THREE.Object3D[] {
     makeBeansRaw(), makePotBeans().obj, makeChocoBowl(), readyPizza(true), ...(['ham', 'olive', 'berry', 'banana'] as const).map(i => makeCutTopping(i).obj),
     ...treatExtras(),
     makeDough().obj, makeRollingPin().obj, makeSauceBowl(), makeWhiteBowl(), makeLadle('white'), makePlate(1.8, BLUE), makePlate(.8), makeMince(0).obj, ...NOODLES.map(i => { const n = makeNoodles(i); n.paint(0, 0, .1); n.complete(); return n.obj; }), ...grateExtras(), makeLadle(), makeLadle(true), makeOven().obj, readyPizza(), makeCutTopping('mushroom').obj, ...sliceExtras(), ...friesExtras(),
-    ...(['bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato', 'hotbun', 'sausage'] as PartId[]).map(i => makePart(i, 0).obj), ...EXTRAS.hotdog.flatMap(i => { const q = makeSquirt(i as 'ketchup'); q.setTime(1); return [makeBottle(i as 'ketchup'), q.obj]; }), makeGriddle().obj, makeSizzle(1, 1).obj];
+    ...(['bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato', 'hotbun', 'sausage'] as PartId[]).map(i => makePart(i, 0).obj), ...EXTRAS.hotdog.flatMap(i => { const q = makeSquirt(i as 'ketchup'); q.setTime(1); return [makeBottle(i as 'ketchup'), q.obj]; }), (() => { const q = makeSquirt('mayo', true); q.setTime(1); return q.obj; })(), makeGriddle().obj, makeSizzle(1, 1).obj];
 }
 const fullBowl = () => { const b = makeMixBowl(); b.setEgg(1); b.setCheese(.6); b.setMix(.5); return b.obj; }, fullPan = () => { const p = makePanMix(1, 1); p.setPasta(1); p.setCream(.6); p.setMix(.5); return p.obj; };
 const readyPizza = (sweet = false) => { const p = makePizza(sweet ? FRUITS : TOPPINGS, sweet); p.complete(1); return p.obj; };

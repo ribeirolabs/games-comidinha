@@ -3,8 +3,9 @@ import { makeWorld, type Shot } from '../core/engine';
 import { mat } from '../core/materials';
 import { mesh } from '../core/util';
 import { makeBoard, makePan, makePlate } from '../models/props';
-import { makeBottle, makePart, makeSnack, makeSquirt, squirtAt, SAUSAGE_Y, type PartId } from '../models/snack';
+import { makeBottle, makePart, makeSnack, makeSquirt, MAYO_H, squirtAt, SAUSAGE_Y, type PartId } from '../models/snack';
 import type { ExtraId } from '../models/types';
+import { biter } from '../game/bite';
 import type { View } from '../vitrine';
 
 type W = ReturnType<typeof makeWorld>;
@@ -29,10 +30,13 @@ export const views: Record<string, () => View> = {
   perto: () => { const w = bench(3); put(w, makePlate(1.45), 0, 0, 0); put(w, B('cheese', 'lettuce', 'tomato'), 0, .12, 0); return { world: w, shot: { t: [0, .6, 0], w: 3.6, h: 2.9, pitch: .84 } }; },
   lado: () => { const w = bench(3); put(w, makePlate(1.45), 0, 0, 0); put(w, B('cheese', 'lettuce', 'tomato'), 0, .12, 0); return { world: w, shot: { t: [0, .7, 0], w: 3.6, h: 2.6, pitch: .25 } }; },
   cachorro: () => { const half = makePart('hotbun').obj, s = makePart('sausage').obj, q = makeSquirt('ketchup'); s.position.y = SAUSAGE_Y; q.setTime(.55); half.add(s, q.obj); const b = makeBottle('ketchup'), p = squirtAt(.55); b.scale.setScalar(.8); b.rotation.x = Math.PI; b.position.set(p[0], p[1] + 1.25, p[2]); half.add(b); return plates([makePart('hotbun').obj, H(), H('ketchup'), H('ketchup', 'mustard'), H('mustard'), half], { ...KIT, h: 6.2 }, 3.1, 1.4, 3)(); },
+  maionese: () => { const w = bench(4); [H('mayo'), H('ketchup', 'mayo'), H('mustard', 'mayo')].forEach((o, i) => { put(w, makePlate(1.4), (i - 1) * 3, 0, 0); put(w, o, (i - 1) * 3, .11, 0); }); return { world: w, shot: { t: [0, .3, 0], w: 9, h: 4, pitch: .84 } }; },
+  maionesePao: () => { const w = bench(4); [[], ['patty'], ['patty', 'cheese'], ['patty', 'cheese', 'bunTop']].forEach((l, i) => { const g = new THREE.Group(), q = makeSquirt('mayo', true), b = makePart('bunBottom'); q.setTime(1); q.obj.position.y = b.h; g.add(b.obj, q.obj); let y = b.h + MAYO_H; for (const e of l as PartId[]) { const p = makePart(e); p.fit?.(1); p.obj.position.y = y; y += p.h; g.add(p.obj); } const x = i % 2 ? 1.6 : -1.6, z = i < 2 ? -1.35 : 1.6; put(w, makePlate(1.4), x, 0, z); put(w, g, x, .11, z); }); return { world: w, shot: { t: [0, .3, .1], w: 7, h: 6.2, pitch: .8 } }; },
+  mordida: () => { const w = bench(4); [.35, .7].forEach((k, i) => { const x = i * 3 - 1.5, o = B('cheese', 'mayo'); put(w, makePlate(1.4), x, 0, 0); put(w, o, x, .11, 0); biter(o, 4)(k); }); return { world: w, shot: { t: [0, .3, 0], w: 6.5, h: 4, pitch: .7 } }; },
   cachorroPerto: () => { const w = bench(3); put(w, makePlate(1.4), 0, 0, 0); put(w, H('ketchup', 'mustard'), 0, .11, 0); return { world: w, shot: { t: [0, .3, 0], w: 3.4, h: 2.4, pitch: .84 } }; },
   frigideiras: () => { const w = bench(7); (['patty', 'sausage'] as PartId[]).forEach((id, j) => [0, 1, 2].forEach(v => { const x = (v - 1) * 3.4, z = (j - .5) * 2.9 + .2; put(w, makePan(), x, 0, z); put(w, makePart(id, v).obj, x, .12, z); })); return { world: w, shot: { ...KIT, h: 6.3 } }; },
   meio: () => { const w = bench(7); (['patty', 'sausage'] as PartId[]).forEach((id, j) => [.35, .65, 1.35, 1.65].forEach((v, i) => put(w, makePart(id, v).obj, (i - 1.5) * 2.4, 0, (j - .5) * 2))); return { world: w, shot: { ...KIT, h: 5 } }; },
-  bisnagas: () => { const w = bench(3); put(w, makeBottle('ketchup'), -.8, 0, 0); put(w, makeBottle('mustard'), .8, 0, 0); return { world: w, shot: { t: [0, .6, 0], w: 3.6, h: 2.5, pitch: .5 } }; },
+  bisnagas: () => { const w = bench(3); put(w, makeBottle('ketchup'), -1, 0, 0); put(w, makeBottle('mustard'), 0, 0, 0); put(w, makeBottle('mayo'), 1, 0, 0); return { world: w, shot: { t: [0, .6, 0], w: 3.6, h: 2.5, pitch: .5 } }; },
   /** fotografe em 640 x 400: cada peça ocupa 80 px */
   icones: () => { const w = bench(12, '#fff3df'); icons().forEach((o, i) => { put(w, o, (i % 8 - 3.5) * 2.7, 0, (Math.floor(i / 8) - 1) * 3.5, i > 20 ? 1.2 : 1); }); return { world: w, shot: { t: [0, .3, 0], w: 21.6, h: 9, pitch: .84 } }; },
   salao: () => { const w = bench(4); [B('cheese', 'lettuce', 'tomato'), B(), H('ketchup'), H('mustard')].forEach((o, i) => { const g = new THREE.Group(); g.add(makePlate(1.45), o); o.position.y = .12; put(w, g, (i - 1.5) * 1.6, 0, 0, .42); }); return { world: w, shot: { t: [0, .5, 0], w: 13.3, h: 7.1, pitch: .5 } }; },
