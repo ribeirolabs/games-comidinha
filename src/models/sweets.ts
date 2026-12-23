@@ -323,7 +323,7 @@ function liquid(z: Inside, ref: THREE.Object3D, lip: number, rough = .4): Liquid
 const BATTER = '#ffd27e';
 /** Tigela com a massa do bolo. */
 export function makeBatterBowl(): PourObj {
-  const obj = group(makeBowl(1.35, .75, '#86a59d')), q = liquid({ key: 'tigela', p: [[.06, .6], [.09, .675], [.2475, 1.02], [.525, 1.2495], [.745, 1.302]] }, obj, .72, .36); q.u.uA.value.set(BATTER); q.u.uB.value.set('#ffe9b4'); q.u.uC.value.set('#ffd88c'); q.u.uMix.value = .5; q.u.uTw.value = 5; q.u.uVo.value = .12; q.level = .46; q.o.visible = true; obj.add(q.o);
+  const obj = group(makeBowl(1.35, .75, '#78aea3')), q = liquid({ key: 'tigela', p: [[.06, .6], [.09, .675], [.2475, 1.02], [.525, 1.2495], [.745, 1.302]] }, obj, .72, .36); q.u.uA.value.set(BATTER); q.u.uB.value.set('#ffe9b4'); q.u.uC.value.set('#ffd88c'); q.u.uMix.value = .5; q.u.uTw.value = 5; q.u.uVo.value = .12; q.level = .46; q.o.visible = true; obj.add(q.o);
   return { obj, setPour(k) { q.pour = clamp(k, 0, 1); q.u.uVo.value = .12 * (1 - smoothstep(0, .1, k)); q.o.visible = k < .985; } };
 }
 /** Forma redonda: a massa entra, cresce e doura. No ponto, tem a mesma forma do bolo desenformado. */
@@ -347,7 +347,7 @@ const moundGeo = () => share('monte', () => {
   for (let i = 0; i < R; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + N + 1; I.push(a, a + 1, b, b, a + 1, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(X, 2)); g.setIndex(I); tidy(g); weldNormals(g); return g;
 });
 const plainFrost = (id: FrostId) => memo('doce:cobM' + id, () => { const m = frostMat(id); m.emissive.set(FROST[id].c); m.emissiveIntensity = FROST[id].e; return m; });
-export const makeFrostBowl = (id: FrostId): THREE.Group => cached('doce:tigela' + id, () => group(makeBowl(.66, .42, id === 'whitefrost' ? '#7f9f94' : id === 'pinkfrost' ? '#ece0cb' : '#d6b069'), mesh(moundGeo(), plainFrost(id))));
+export const makeFrostBowl = (id: FrostId): THREE.Group => cached('doce:tigela' + id, () => group(makeBowl(.66, .42, id === 'whitefrost' ? '#70a99d' : id === 'pinkfrost' ? '#ece0cb' : '#edb947'), mesh(moundGeo(), plainFrost(id))));
 /** Espátula de confeiteiro: lâmina larga e flexível, ponta na origem. */
 export const makeSpatula = (): THREE.Group => cached('doce:espatula', () => {
   const lean = (g: Geo) => g.rotateY(PI / 2).rotateZ(-.95).rotateY(.8), s = new THREE.Shape(); s.moveTo(-.12, 1.02); s.lineTo(-.185, .2); s.quadraticCurveTo(-.18, 0, 0, 0); s.quadraticCurveTo(.18, 0, .185, .2); s.lineTo(.12, 1.02); s.lineTo(.045, 1.14); s.lineTo(-.045, 1.14); s.closePath();
@@ -420,11 +420,11 @@ export function makeBlender(): BlenderObj {
   const jar = cached('doce:jarra', () => {
     const spout = (v: THREE.Vector3) => { const k = smoothstep(.95, 1.29, v.y), a = Math.atan2(v.z, -v.x); v.x -= Math.exp(-((a / .36) ** 2)) * k * .14; }, bend = (g: Geo) => { const a = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < a.count; i++) { spout(v.fromBufferAttribute(a, i)); a.setXYZ(i, v.x, v.y, v.z); } tidy(g); weldNormals(g); return g; };
     const shell = bend(lathe([[.375, .1], [.42, .2], [.505, .75], [.58, 1.27]], 40)), rim = bend(new THREE.TorusGeometry(.578, .02, 8, 48).rotateX(PI / 2).translate(0, 1.275, 0)), collar = tidy(lathe([[.36, .0], [.43, .0], [.445, .02], [.44, .13], [.42, .16], [.375, .165]], 36)), floor = tidy(lathe([[.38, .095], [0, .095]], 28)); weldNormals(collar);
-    const h = tidy(tube([[.555, 1.12, 0], [.72, 1.16, 0], [.87, 1.03, 0], [.86, .74, 0], [.72, .52, 0], [.465, .42, 0]], t => .052 + .035 * (smoothstep(.1, 0, t) + smoothstep(.9, 1, t)), 24, 9)), teal = mat.ceramic('#7f9f94', .42);
+    const h = tidy(tube([[.555, 1.12, 0], [.72, 1.16, 0], [.87, 1.03, 0], [.86, .74, 0], [.72, .52, 0], [.465, .42, 0]], t => .052 + .035 * (smoothstep(.1, 0, t) + smoothstep(.9, 1, t)), 24, 9)), teal = mat.ceramic('#70a99d', .42);
     return group(mesh(mergeGeometries([collar, floor, h])!, teal), clear(mesh(shell, glassMat())), clear(mesh(rim, glassRim()), 4));
   });
   const blade = cached('doce:laminas', () => group(mesh(mergeGeometries([cbox(.42, .018, .07, .006).rotateX(.3).rotateZ(.18), cbox(.42, .018, .07, .006).rotateX(.3).rotateZ(-.18).rotateY(PI / 2), coin(.05, .07, .015, 12).translate(0, -.03, 0)].map(g => { g.deleteAttribute('uv1'); return g; }))!, mat.steel('#d4d6d4', .3)))); blade.position.y = .15;
-  const lid = cached('doce:tampa', () => { const g = wobble(lathe([[0, 1.27], [.57, 1.27], [.605, 1.285], [.605, 1.345], [.58, 1.375], [.3, 1.4], [.17, 1.405], [.16, 1.43], [.175, 1.5], [.15, 1.535], [0, 1.54]], 36), .003, 2, 7); tidy(g); weldNormals(g); return group(mesh(g, mat.ceramic('#7f9f94', .42))); });
+  const lid = cached('doce:tampa', () => { const g = wobble(lathe([[0, 1.27], [.57, 1.27], [.605, 1.285], [.605, 1.345], [.58, 1.375], [.3, 1.4], [.17, 1.405], [.16, 1.43], [.175, 1.5], [.15, 1.535], [0, 1.54]], 36), .003, 2, 7); tidy(g); weldNormals(g); return group(mesh(g, mat.ceramic('#70a99d', .42))); });
   const jug = group(blade), q = liquid(jugIn, jug, 1.27), balls = {} as Record<FlavorId, THREE.Group>, white = new THREE.MeshStandardMaterial({ color: MILK, roughness: .4, emissive: MILK, emissiveIntensity: .2 }), milk = stream(white, .05); let fl: FlavorId = 'vanilla', kBall = 0, kMilk = 0, kMix = 0, kLev = 1, kPour = 0; q.u.uA.value.set(MILK);
   for (const f of ['strawberry', 'chocolate', 'vanilla'] as const) { const b = balls[f] = makeBall(f); b.visible = false; jug.add(b); }
   // fio que sai do bico: cai sempre na vertical, esteja o copo como estiver

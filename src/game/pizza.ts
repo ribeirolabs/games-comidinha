@@ -24,7 +24,7 @@ export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false) {
     const list: ('cheese' | ToppingId | FruitId)[] = sweet ? tops : ['cheese', ...tops];
     list.forEach((id, i) => {
       const home: Vec3 = [3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][list.length - 1])[i]], o = new THREE.Group(); let full: THREE.Object3D | null = null;
-      if (id === 'cheese') o.add(makeCheeseBowl()); else { full = served(id).obj; full.position.y = .16; full.scale.setScalar(.8); o.add(makeBowl(.74, .4, ['#7f9f94', '#d6b069'][i % 2]), full); }
+      if (id === 'cheese') o.add(makeCheeseBowl()); else { full = served(id).obj; full.position.y = .16; full.scale.setScalar(.8); o.add(makeBowl(.74, .4, ['#70a99d', '#edb947'][i % 2]), full); }
       o.position.set(...home); g.add(o); bowls.push({ id, o, home, full, on: false });
     });
   });

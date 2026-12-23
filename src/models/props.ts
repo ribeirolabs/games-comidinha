@@ -41,7 +41,7 @@ const flatOf = (k: THREE.Material) => {
   const s = k as THREE.MeshStandardMaterial, kind = s === mat.iron(IRON) ? 'ferro' : STEEL.some(q => s === mat.steel(...q)) ? 'aco' : CLAY.some(c => s === mat.clay(c)) ? 'barro' : ''; if (!kind) return null;
   return memo('p:liso' + kind, () => { const q = s.clone(); q.color.set('#fff'); q.vertexColors = true; if (kind === 'aco') q.roughness = .42; return q; });
 };
-const IRON = '#2c2a2b', STEEL = [['#b9bcbc', .4], ['#9a9a98', .5], ['#c4c6c6', .35]] as [string, number][], CLAY = ['#bd7354', '#4d3626'];
+const IRON = '#2c2a2b', STEEL = [['#b9bcbc', .4], ['#9a9a98', .5], ['#c4c6c6', .35]] as [string, number][], CLAY = ['#c66d48', '#4d3626'];
 const shadowAt = (x: number, z: number, rx: number, rz = rx, k = .5, y = .006) => { const c = contact(rx, rz, k); c.position.set(x, y, z); return c; };
 
 // ---- materiais próprios ----
@@ -52,7 +52,7 @@ const blot = (f: number) => {
 };
 /** pedra clara e quente da bancada, 6 x 6 unidades */
 const stone = () => memo('p:stone', () => {
-  const A = hex('#d3c2ad'), B = hex('#c3b09a'), C = hex('#e2d6c4'), D = hex('#94785c');
+  const A = hex('#dccab2'), B = hex('#ceb99f'), C = hex('#eaddc9'), D = hex('#94785c');
   const bl = blot(4), map = colorTex('bancada', 1024, 1024, (u, v, x, y) => {
     const w = bl(u, v); let p = mixRGB(A, w > .5 ? B : C, Math.min(1, Math.abs(w - .5) * 3.2));
     const s = noise3((x % 1024) * .19, y * .19, 9), f = noise3(x * .5, y * .5, 3);
@@ -70,7 +70,7 @@ const tileCell = (u: number, v: number) => {
   return { d: qx > 0 && qy > 0 ? k - Math.hypot(qx, qy) : Math.min(ex, ey), f, g, id };
 };
 const tiles = () => memo('p:tiles', () => {
-  const r = rng(12), sh = Array.from({ length: 256 }, () => r()), G = hex('#d8ccb9'), A = hex('#93b0a4'), B = hex('#b4c9ba'), C = hex('#7d9f95');
+  const r = rng(12), sh = Array.from({ length: 256 }, () => r()), G = hex('#e6dac6'), A = hex('#8bb8a9'), B = hex('#afd1c2'), C = hex('#74a799');
   const s = (id: number, k: number) => sh[(id * 3 + k * 37) % 256];
   const map = colorTex('azulejo', 1024, 768, (u, v) => {
     const c = tileCell(u, v), q = s(c.id, 0), w = noise3(c.f * 3 + c.id, c.g * 3, 2) * .6 + noise3(c.f * 9 + c.id, c.g * 9, 7) * .4;
@@ -134,12 +134,12 @@ const blade = () => metal('blade', '#c3cace', .27, 1.0, .82), brass = () => meta
 /** Vaso, potes e colheres encostados na parede. Só enfeite: cor calma e fora da área de jogo. */
 function herb(k: Kit, x: number, z: number, s: number, seed: number) {
   const r = rng(seed), leaf = memo('p:folha', () => { const m = mat.leaf('#ffffff').clone(); m.vertexColors = true; return m; });
-  k.add(wobble(lathe([[0, 0], [.3, 0], [.33, .03], [.4, .5], [.45, .51], [.46, .62], [.43, .64], [.38, .62], [.36, .54], [0, .54]], 24), .008, 3), mat.clay('#bd7354'), [x, 0, z], [0, 0, 0], s);
+  k.add(wobble(lathe([[0, 0], [.3, 0], [.33, .03], [.4, .5], [.45, .51], [.46, .62], [.43, .64], [.38, .62], [.36, .54], [0, .54]], 24), .008, 3), mat.clay('#c66d48'), [x, 0, z], [0, 0, 0], s);
   k.small().add(ball(.36, 12, 6), mat.clay('#4d3626'), [x, .53 * s, z], [0, 0, 0], [s, .2 * s, s]).small(false);
   const g = memo('p:folhaG', () => { const q = new THREE.SphereGeometry(1, 6, 5); const a = q.attributes.position; for (let i = 0; i < a.count; i++) { const u = a.getY(i), w = Math.sqrt(1 - u * u); a.setXYZ(i, a.getX(i) * (.62 + .1 * u), u, a.getZ(i) * .12 + Math.abs(a.getX(i)) * .3 - (u + 1) ** 2 * .1 * w); } q.computeVertexNormals(); return q; });
   for (let i = 0; i < 46; i++) {
     const a = i * 2.4, h = (i + .5) / 46, R = Math.sin(Math.acos(1 - h * 1.25)) * .42, y = .72 + (1 - h) * .5 + r() * .06, l = .15 + r() * .06, sh = .55 + (1 - h) * .5 + r() * .15;
-    const lf = paint(g.clone(), (_x, yy, _z, _n, c) => c.set('#5f9a4c').multiplyScalar(sh * (.92 + yy * .1)));
+    const lf = paint(g.clone(), (_x, yy, _z, _n, c) => c.set('#5aa046').multiplyScalar(sh * (.92 + yy * .1)));
     k.add(lf, leaf, [x + Math.cos(a) * R * s, y * s, z + Math.sin(a) * R * s], [.5 + h * .9, PI / 2 - a, 0], l * s);
   }
 }
@@ -159,8 +159,8 @@ function jar(k: Kit, x: number, z: number, h: number, R: number, color: string, 
 function shelf(k: Kit, x: number, n: number, bowls = true) {
   k.add(cbox(7.56, .13, .62, .03), mat.wood('mel'), [x, 2.35, -2.98]);
   for (const s of [-1, 1]) k.add(cbox(.08, .36, .46, .022), mat.wood('escuro'), [x + s * 2.9, 2.13, -3.05]);
-  if (bowls) for (let i = 0; i < 3; i++) k.add(bowlG(.38 - i * .012, .22, 28), speckled(['#c98a6c', '#dcd0bc', '#7f9f94'][(i + n) % 3]), [x - 1.2, 2.415 + i * .12, -2.87]);
-  else [['#d9cdb8', .8, .34], ['#c3a06a', .62, .3], ['#c98a6c', .74, .32], ['#7f9f94', .58, .28]].forEach(([c, h, r], i) => jar(k, x - 1.9 + i * .95, -2.9, h as number, r as number, c as string, 2.415));
+  if (bowls) for (let i = 0; i < 3; i++) k.add(bowlG(.38 - i * .012, .22, 28), speckled(['#e58560', '#dcd0bc', '#70a99d'][(i + n) % 3]), [x - 1.2, 2.415 + i * .12, -2.87]);
+  else [['#d9cdb8', .8, .34], ['#e6b04c', .62, .3], ['#e58560', .74, .32], ['#70a99d', .58, .28]].forEach(([c, h, r], i) => jar(k, x - 1.9 + i * .95, -2.9, h as number, r as number, c as string, 2.415));
 }
 /**
  * A mesma cozinha do preparo, inteira e em miniatura, para o salão: tábua à esquerda, fogão no meio, prato e sino à direita, na ordem em que a câmera passa.
@@ -171,7 +171,7 @@ export function makeKitchenMini(w: number, front: number): THREE.Group {
   const flatUV = (q: THREE.BufferGeometry) => { const p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) q.attributes.uv.setXY(i, p.getX(i) / 200 + .5, (Math.abs(n.getY(i)) > .5 ? -p.getZ(i) : p.getY(i)) / 18 + .5); return q; };
   g.add(mesh(flatUV(cbox(w, .34, d, .09).translate(0, -.17, front - d / 2)), stone()));
   const k = new Kit(), e = w / 2; k.add(cbox(w, .16, .12, .03), mat.paint('#e0d0ba', .6), [0, .06, -3.26]);
-  shelf(k, -3.75, 0); shelf(k, 3.75, 1, false); crock(k, -e + .8, -2.6); jar(k, -e + 1.75, -2.75, .62, .3, '#c3a06a'); herb(k, e - .75, -2.4, 1.05, 3); jar(k, e - 2.3, -2.7, .8, .36, '#7f9f94'); jar(k, e - 3.1, -2.8, .55, .28, '#d9cdb8'); k.build(g);
+  shelf(k, -3.75, 0); shelf(k, 3.75, 1, false); crock(k, -e + .8, -2.6); jar(k, -e + 1.75, -2.75, .62, .3, '#e6b04c'); herb(k, e - .75, -2.4, 1.05, 3); jar(k, e - 2.3, -2.7, .8, .36, '#70a99d'); jar(k, e - 3.1, -2.8, .55, .28, '#d9cdb8'); k.build(g);
   const put = (o: THREE.Object3D, x: number, y: number, z: number, s = 1) => { o.position.set(x, y, z); o.scale.setScalar(s); g.add(o); };
   put(makeBoard(), -e + 2.35, 0, .2, .8); put(makePlate(1.45), 4.75, 0, .15); put(makeBell().obj, e - .85, 0, 1);
   return g;
@@ -188,9 +188,9 @@ export function makeKitchenRoom(): THREE.Group {
     shelf(k, X - 3.75, n); shelf(k, X + 3.75, n, false);
     // bancada: uma composição por etapa, sempre nos cantos do fundo
     const L = X - 4.95, R = X + 4.75;
-    if (n === 0) { crock(k, L, -2.6); jar(k, L + .85, -2.8, .62, .3, '#c3a06a'); herb(k, R, -2.45, 1.05, 3); }
-    else if (n === 1) { jar(k, L + .1, -2.65, .8, .36, '#7f9f94'); jar(k, L + .9, -2.8, .55, .28, '#d9cdb8'); crock(k, R + .1, -2.6); }
-    else { herb(k, L, -2.45, 1, 9); jar(k, R - .3, -2.75, .62, .3, '#c98a6c'); jar(k, R + .5, -2.65, .84, .36, '#d9cdb8'); }
+    if (n === 0) { crock(k, L, -2.6); jar(k, L + .85, -2.8, .62, .3, '#e6b04c'); herb(k, R, -2.45, 1.05, 3); }
+    else if (n === 1) { jar(k, L + .1, -2.65, .8, .36, '#70a99d'); jar(k, L + .9, -2.8, .55, .28, '#d9cdb8'); crock(k, R + .1, -2.6); }
+    else { herb(k, L, -2.45, 1, 9); jar(k, R - .3, -2.75, .62, .3, '#e58560'); jar(k, R + .5, -2.65, .84, .36, '#d9cdb8'); }
     k.build(g);
     g.add(fuse([L, L + .9, R, n === 2 ? R + .5 : R].map(x => shadowAt(x, -2.6, .5, .45, .3))));
   }
@@ -199,7 +199,7 @@ export function makeKitchenRoom(): THREE.Group {
 }
 /** Cozinha com sol de janela vindo da esquerda, um pouco de frente. Chame setShadow([x, 0, 0], 7.5) em cada etapa. */
 export function makeKitchenWorld(): World {
-  const w = makeWorld({ bg: '#a9bfb0', sun: '#ffe8cc', sunPower: 3.3, ambient: .62, dir: [-.78, 1, .3] });
+  const w = makeWorld({ bg: '#9accba', sun: '#ffe8cc', sunPower: 3.3, ambient: .62, dir: [-.78, 1, .3] });
   w.sun.shadow.radius = 6; w.setShadow([0, 0, 0], 7.5); return w;
 }
 
@@ -332,7 +332,7 @@ function plateOf(r: number) {
   // filete de barro na borda e um traço pintado à mão na aba
   k.small();
   k.add(w(lathe([[r * .996, E - .012], [r * 1.012, E + e * .5], [r * .994, E + e * 1.12], [r * .972, E + e * .98]], seg)), mat.clay(RAW));
-  k.add(w(lathe([[r * .925, h + .0754 * r + e * .544 + .007], [r * .9, h + .0694 * r + e * .384 + .007]], seg)), mat.ceramic('#7f9f94', .4));
+  k.add(w(lathe([[r * .925, h + .0754 * r + e * .544 + .007], [r * .9, h + .0694 * r + e * .384 + .007]], seg)), mat.ceramic('#70a99d', .4));
   return k.build(group(shadowAt(0, 0, r * .86, r * .86, .6)));
 }
 const bowlG = (r: number, h: number, seg = 44) => {
@@ -397,7 +397,7 @@ export function makeStove(): Stove {
 /** Frigideira: esmalte terracota por fora, ferro por dentro. Cabo para trás à direita. */
 export const makePan = (): THREE.Group => cached('frigideira', panOf);
 function panOf() {
-  const k = new Kit(), out = mat.enamel('#a24e3b'), iron = memo('p:panIn', () => new THREE.MeshPhysicalMaterial({ color: '#b9aa98', roughness: .5, metalness: .05, normalMap: rep(bumps.fine(), 2), normalScale: N(.35), clearcoat: .35, clearcoatRoughness: .35 }));
+  const k = new Kit(), out = mat.enamel('#b94c38'), iron = memo('p:panIn', () => new THREE.MeshPhysicalMaterial({ color: '#b9aa98', roughness: .5, metalness: .05, normalMap: rep(bumps.fine(), 2), normalScale: N(.35), clearcoat: .35, clearcoatRoughness: .35 }));
   k.add(wobble(lathe([[0, 0], [.86, 0], [.92, .02], [.98, .09], [1.08, .33], [1.12, .39], [1.12, .42], [1.095, .435]], 56), .006, 1.5), out);
   k.add(wobble(lathe([[1.1, .432], [1.075, .43], [1.05, .39], [.97, .17], [.93, .13], [.86, .12], [0, .12]], 56), .005, 1.5), iron);
   const a = -.98, c = Math.cos(a), s = Math.sin(a), at = (r: number, y: number) => [c * r, y, s * r];
@@ -409,7 +409,7 @@ function panOf() {
 /** Panela esmaltada: verde por fora, creme por dentro. */
 export const makePot = (): THREE.Group => cached('panela', potOf);
 function potOf() {
-  const k = new Kit(), out = mat.enamel('#5b8780'), cream = mat.enamel('#efe6d6'), rim = mat.steel('#a9aaa8', .4);
+  const k = new Kit(), out = mat.enamel('#4a9184'), cream = mat.enamel('#efe6d6'), rim = mat.steel('#a9aaa8', .4);
   k.add(wobble(lathe([[0, 0], [.8, 0], [.87, .03], [.905, .11], [.93, .5], [.935, .82], [.95, .85]], 52), .006, 1.4), out);
   k.add(wobble(lathe([[.93, .85], [.9, .82], [.89, .5], [.87, .14], [.8, .06], [0, .05]], 52), .004, 1.4), cream);
   k.small().add(new THREE.TorusGeometry(.94, .026, 6, 52).rotateX(PI / 2), rim, [0, .85, 0]).small(false);
@@ -425,7 +425,7 @@ export function makeBell(): { obj: THREE.Group; press(k: number): void } {
   const g = cached('sino', () => {
     const base = new Kit().add(lathe([[0, 0], [.57, 0], [.61, .02], [.62, .06], [.6, .1], [.54, .13], [0, .13]], 46), mat.wood('escuro')).build(group(shadowAt(0, 0, .6, .6, .6)));
     const dome = mesh(tidy(lathe([[.44, .0], [.5, -.01], [.515, .015], [.5, .04], [.475, .1], [.43, .22], [.34, .335], [.2, .41], [.09, .435], [0, .44]], 48)), brass(), [0, .19, 0]);
-    const btn = new Kit().small().add(new THREE.CylinderGeometry(.03, .03, .12, 9, 1, true), brass(), [0, .0, 0]).add(ball(.1, 16, 10), mat.enamel('#c4523d'), [0, .07, 0], [0, 0, 0], [1, .62, 1]).build();
+    const btn = new Kit().small().add(new THREE.CylinderGeometry(.03, .03, .12, 9, 1, true), brass(), [0, .0, 0]).add(ball(.1, 16, 10), mat.enamel('#d9472f'), [0, .07, 0], [0, 0, 0], [1, .62, 1]).build();
     btn.position.y = .66; return group(base, dome, btn);
   }), dome = g.children[1], btn = g.children[2]; dome.matrixAutoUpdate = btn.matrixAutoUpdate = true;
   return { obj: g, press(k) { btn.position.y = .66 - k * .07; dome.rotation.z = Math.sin(k * PI) * .05; dome.position.y = .19 - Math.sin(k * PI) * .012; } };

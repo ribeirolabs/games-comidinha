@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "fullscreen",
   "background_color": "#f3e6d3",
-  "theme_color": "#e8d5c0",
+  "theme_color": "#f3dcb8",
   "icons": [
     { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" },

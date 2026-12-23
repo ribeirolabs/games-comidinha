@@ -19,7 +19,17 @@ export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, power
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// Cor do jogo inteiro, num lugar só: vale para o salão, a cozinha e a foto dos ícones, com ou sem pós, sem passe a mais.
+// Depois do ACES: tira o amarelado dos brancos, clareia de leve e aviva as cores. O laranja suave (pele, madeira, pão) sobe menos, e o que já é vivo também.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  vec3 c = ACESFilmicToneMapping( color ) * vec3( 1.1, 1.13, 1.21 );
+  float hi = max( c.r, max( c.g, c.b ) ), lo = min( c.r, min( c.g, c.b ) ), d = hi - lo;
+  c /= 1. + max( hi - .8, 0. ) * .6;
+  float orange = c.r >= c.g && c.g >= c.b ? clamp( 1.6 - 3.8 * abs( ( c.g - c.b ) / ( c.r - c.b + 1e-4 ) - .42 ), 0., 1. ) : 0.;
+  float l = dot( c, vec3( .2126, .7152, .0722 ) );
+  return saturate( mix( vec3( l ), c, 1. + .6 * ( 1. - .6 * orange ) * ( 1. - .8 * d / ( hi + 1e-4 ) ) ) );
+}`);
+renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1;
 
 export const FOV = 26;

@@ -123,7 +123,7 @@ function creamMat(id: FlavorId, eat: U<number>, at: Vec = [0, 0, 0]) {
 export function makeBall(id: FlavorId): THREE.Group { return group(mesh(ballGeo(), memo('sorv:bolaM' + id, () => creamMat(id, NO_BITE)))); }
 
 // ---- taça ----
-const WHITE = '#fbf4e8', TEAL = '#7f9f94', RAW = '#b98a63';
+const WHITE = '#fbf4e8', TEAL = '#70a99d', RAW = '#b98a63';
 /** louça com as cores nos vértices: branco, filete e barro num material só */
 export const china = () => memo('sorv:louca', () => { const m = mat.ceramic('#ffffff', .4).clone(); m.vertexColors = true; return m; });
 /** torneado com faixas de cor: [raio, altura, cor] */
@@ -363,7 +363,7 @@ export function makeScooper(): THREE.Group {
     const h = new THREE.Vector3(.75, .5, -.6).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, h), o = new THREE.Vector3(.78, 0, -.62).normalize().multiplyScalar(O), put = (g: Geo, t: number, up = 0) => { g.deleteAttribute('uv1'); return g.applyQuaternion(q).translate(o.x + h.x * t, -.06 + h.y * t + up, o.z + h.z * t); };
     const neck = put(tidy(lathe([[0, -.06], [.075, -.05], [.06, .1], [.055, .5], [0, .5]], 12)), 0), ring = put(tidy(lathe([[.05, .4], [.1, .4], [.108, .43], [.1, .47], [.05, .47]], 18)), 0), lever = put(tidy(capsule(.032, .34, 8)).scale(1.5, 1, .8), .3, .13);
     const grip = put(tidy(lathe([[0, .46], [.085, .46], [.1, .5], [.105, .62], [.12, .8], [.118, 1.0], [.105, 1.2], [.112, 1.36], [.1, 1.45], [.06, 1.49], [0, 1.5]], 18)), 0);
-    return group(mesh(mergeGeometries([shell, neck, ring, lever])!, steel), mesh(grip, mat.enamel('#5b8780')));
+    return group(mesh(mergeGeometries([shell, neck, ring, lever])!, steel), mesh(grip, mat.enamel('#4a9184')));
   });
 }
 

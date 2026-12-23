@@ -550,7 +550,7 @@ export const makeCheeseBowl = (): THREE.Group => cached('pizza:tigelaQueijo', ()
   const r = rng(6), l: Geo[] = [], dark = col('#eeb04e'), lite = col('#ffdb8c'), c = new THREE.Color(), H = (d: number) => .32 + .24 * (1 - (d / .62) ** 2);
   const mound = lathe([[0, .5], [.2, .48], [.4, .4], [.55, .32], [.62, .27]], 20); paint(mound, (_x, _y, _z, _n, o) => o.set('#c9964a')); mound.deleteAttribute('uv'); const mi = mound.index!; for (let i = 0; i < mi.count; i += 3) { const a = mi.getX(i + 1); mi.setX(i + 1, mi.getX(i + 2)); mi.setX(i + 2, a); } mound.computeVertexNormals(); l.push(tidy(mound));
   for (let i = 0; i < 120; i++) { const a = i * 2.4, d = Math.sqrt((i + .5) / 120) * .58, g = strandG().clone(); g.userData = {}; c.copy(dark).lerp(lite, r()); const k = c.clone(); paint(g, (_x, _y, _z, _n, o) => o.copy(k)); g.rotateZ((r() - .5) * .9).rotateX((r() - .5) * .5).rotateY(r() * TAU).translate(Math.cos(a) * d, H(d) + r() * .05, Math.sin(a) * d); l.push(g); }
-  return group(makeBowl(.7, .42, '#7f9f94'), mesh(mergeGeometries(l)!, memo('pizza:montinhoM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }))));
+  return group(makeBowl(.7, .42, '#70a99d'), mesh(mergeGeometries(l)!, memo('pizza:montinhoM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }))));
 });
 /** Concha cheia de molho (ou de chocolate, com `sweet`); o cabo sobe para trás à direita. */
 export const makeLadle = (sweet = false): THREE.Group => cached('pizza:concha' + (sweet ? 'Doce' : ''), () => {

@@ -29,7 +29,7 @@ let world: World, stage: THREE.Group | null = null, SX = 0;
 export function initKitchen() { world = makeKitchenWorld(); world.scene.add(makeKitchenRoom()); return world; }
 /** Tudo que ainda vai aparecer na cozinha, para preparar no carregamento. */
 export function kitchenExtras(): THREE.Object3D[] {
-  return [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#c98a6c'), makeBowl(.74, .4, '#7f9f94'), makeBowl(.74, .4, '#d6b069'), makeStove().obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj,
+  return [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#e58560'), makeBowl(.74, .4, '#70a99d'), makeBowl(.74, .4, '#edb947'), makeStove().obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj,
     ...[...COOK, ...VEG].flatMap(i => [makeFood(i, 0).obj, served(i).obj]), makeRawEgg(), makeRiceBowlRaw(), makeEggBreak().obj, makeJug().obj, makePotWater().obj, makePotRice().obj, makeRiceDrop().obj,
     makeRawPasta(), makePotPasta().obj, makePasta(1), makeBacon(0).obj, fullBowl(), fullPan(), makeWhisk(), makeSpoon(), makeCarbonara(1).obj,
     makeCup(), makeScooper(), makeIceCream(FLAVORS.slice(0, 2), SWEETS).obj, ...FLAVORS.flatMap(i => [makeTub(i).obj, makeBall(i)]), ...SWEETS.flatMap(i => { const q = makeTopping(i, 1); q.setTime(1); return [makeSweet(i), q.obj]; }),
