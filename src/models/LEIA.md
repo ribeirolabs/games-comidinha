@@ -89,6 +89,12 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makePepPile(n, a?, b?)` as rodelas: `drop()` solta mais uma, que cai de `a` até a tigela; `update(dt)`; `show(k)` mostra só as que sobraram. `n` = `topCount(tops, 'pepperoni')`, quantas a pizza leva
 - `makePepIcon(): Group` meia calabresa com rodelas, para o pedido
 
+## fries.ts (batata frita)
+- `makeFries(v = 0): Fries` 49 palitos numa malha só (um osso por palito). `whole()` = batata inteira em pé; `press(k, y)` = atravessando a grade na altura `y`; `to('pile' | 'box', k)` = tombando para o monte ou para a caixinha; `setDone(v)` 0 crua, 1 dourada, 2 queimada; `setEaten(k)` some um palito de cada vez. `POTATO` tem as medidas
+- `makeFryCutter(): { obj, setPress(k), handle(k) }` cortador; grade em `CUTTER.y`, `handle` = ponto de segurar
+- `makeOil(): { obj, update(dt, t), still() }` óleo dentro da `makePot`, com bolhas enquanto frita; `makeBasket(): Group` cesta de arame, fundo em y=0, cabo para trás à direita
+- `makeFryBox(): Group` caixinha vazia; `makeFryBoxFull(v): { obj, fries }` cheia, para prato, ícone e salão
+
 ## icecream.ts (sobremesa)
 Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na bancada (escala ≈1.5)
 - `makeCup(): Group` taça de sorvete vazia, ≈.76 de altura, boca de raio ≈.77, com pé

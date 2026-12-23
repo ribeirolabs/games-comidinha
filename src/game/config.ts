@@ -9,13 +9,15 @@ export const CFG = {
   /** corações somados para abrir cada restaurante. Um expediente dá 4, mais um por sobremesa: uns 5 */
   metas: { casa: 0, praia: 4, fazenda: 14, neve: 24, arvore: 35, trem: 47, castelo: 59, mar: 72, espaco: 85 } as Record<RoomId, number>,
   /** raw = até ficar no ponto; ok = quanto dura o ponto */
-  ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 }, pasta: { raw: 7, ok: 8 }, bacon: { raw: 5, ok: 6 }, mince: { raw: 5, ok: 6 }, steak: { raw: 5, ok: 5.5 }, beans: { raw: 7, ok: 8 }, cake: { raw: 6, ok: 6.5 } } as Record<string, { raw: number; ok: number }>,
+  ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 }, pasta: { raw: 7, ok: 8 }, bacon: { raw: 5, ok: 6 }, mince: { raw: 5, ok: 6 }, steak: { raw: 5, ok: 5.5 }, beans: { raw: 7, ok: 8 }, cake: { raw: 6, ok: 6.5 }, fries: { raw: 6.5, ok: 8.5 } } as Record<string, { raw: number; ok: number }>,
   /** depois do ponto, até queimar de vez */
   queima: 3.5,
   /** quanto o ponto encolhe por prato certo, e o mínimo */
   aperto: .35, okMin: 2.5,
   /** com três coisas no fogo ao mesmo tempo, o ponto nunca dura menos que isto */
   okMinTres: 10,
+  /** com a batata no óleo, o ponto dela e o da carne nunca duram menos que isto: são duas coisas para olhar */
+  okMinBatata: 6.5,
   /** quanto da linha a faca precisa percorrer para o corte acontecer; soltando antes, vale a partir de corteMeio */
   corte: .7, corteMeio: .35,
   /** quanto da pizza precisa de molho; o resto se completa sozinho */
@@ -28,12 +30,16 @@ export const CFG = {
   mexer: 7,
   /** ralar o queijo: segundos com o dedo se mexendo */
   ralar: 1.3,
+  /** calabresa no fatiador: segundos com o dedo se mexendo até a meia calabresa acabar */
+  fatiar: 1.6,
+  /** cortador de batata: quanto do caminho ela precisa empurrar; o resto desce sozinho */
+  empurrar: .8,
   /** chance de vir um macarrão, sempre sozinho, depois dos fáceis; o primeiro (molho vermelho, o mais simples) vem assim que eles acabam */
   chanceMacarrao: .4,
   /** pizza doce: a primeira vem no quarto pedido do modo pizza; depois, com esta chance */
   chanceDoce: .28,
-  /** calabresa no fatiador: segundos com o dedo se mexendo até a meia calabresa acabar */
-  fatiar: 1.6,
+  /** batata frita com o lanche: a primeira vem no quarto pedido do modo lanche; depois, com esta chance, nunca duas seguidas */
+  chanceBatata: .5,
   /** sobremesa do mesmo cliente: a primeira vem no segundo prato certo; depois, com esta chance */
   sobremesaDepois: 2, chanceSobremesa: .4,
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
@@ -50,9 +56,9 @@ export function bag<T>(all: readonly T[], first?: T) { // `first` = o primeiro d
   let left: T[] = first === undefined ? [] : [first], last: T | undefined, start = first !== undefined;
   return () => { if (!left.length) { left = [...all]; if (start) { left = left.filter(x => x !== first); start = false; } } const c = left.length > 1 ? left.filter(x => x !== last) : left; last = pick(c); left.splice(left.indexOf(last), 1); return last; };
 }
-const protein = bag<FoodId>(['fish', 'egg', 'steak']), side = bag<FoodId>(['rice', 'beans', ...VEG]), pot = bag<FoodId>(['rice', 'beans']), veg = bag<FoodId>(VEG);
+const protein = bag<FoodId>(['fish', 'egg', 'steak']), sideDish = bag<FoodId>(['rice', 'beans', ...VEG]), pot = bag<FoodId>(['rice', 'beans']), veg = bag<FoodId>(VEG);
 const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) }, fruit = bag<FruitId>(FRUITS);
-const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard'];
+const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
 const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS), kind = bag<'icecream' | 'cake' | 'shake'>(['icecream', 'cake', 'shake']); let nSweet = 0;
 /** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: uma bola (duas depois dos fáceis) e uma cobertura. Bolo: cobertura e enfeite. Milk-shake: sabor e enfeite. */
 export function randomDessert(): FoodId[] {
@@ -67,10 +73,12 @@ export function randomOrder(menu: Menu, n: number): FoodId[] {
   const more = n >= CFG.faceis && Math.random() < CFG.chanceTres;
   if (menu === 'meal' && !PASTAS.includes(before as FoodId) && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { const p = noodle(); before = p; return [p]; }
   if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceDoce))) { const a = fruit(); before = 'sweet'; return more ? ['sweetpizza', ...FRUITS] : ['sweetpizza', a]; }
+  // a batata entra no lugar de um dos complementos: lanche, batata e, quando são três coisas, mais um
+  const side = menu === 'snack' && !before.includes('fries') && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceBatata));
   for (;;) {
-    const o: FoodId[] = menu === 'pizza' ? ['pizza', top()] : menu === 'snack' ? [snack()] : [protein(), side()];
-    if (menu === 'snack') o.push(extra[o[0] as SnackId]());
-    if (more) o.push(menu === 'pizza' ? top() : menu === 'snack' ? extra[o[0] as SnackId]() : o[1] === 'rice' || o[1] === 'beans' ? Math.random() < CFG.arrozFeijao ? o[1] === 'rice' ? 'beans' : 'rice' : veg() : pot());
+    const o: FoodId[] = menu === 'pizza' ? ['pizza', top()] : menu === 'snack' ? [snack()] : [protein(), sideDish()];
+    if (menu === 'snack' && (!side || more)) o.push(extra[o[0] as SnackId]());
+    if (side) o.push('fries'); else if (more) o.push(menu === 'pizza' ? top() : menu === 'snack' ? extra[o[0] as SnackId]() : o[1] === 'rice' || o[1] === 'beans' ? Math.random() < CFG.arrozFeijao ? o[1] === 'rice' ? 'beans' : 'rice' : veg() : pot());
     if (new Set(o).size < o.length) continue;
     o.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); const k = o.join(); if (k !== before) { before = k; return o; }
   }

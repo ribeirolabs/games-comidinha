@@ -1,4 +1,4 @@
-// Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url] [pedido, ex.: egg,rice,tomato | pizza,mushroom | burger,cheese,tomato | hotdog,ketchup] [menu: meal|pizza|snack]
+// Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url] [pedido, ex.: egg,rice,tomato | pizza,mushroom | burger,cheese,fries | hotdog,ketchup] [menu: meal|pizza|snack]
 // Usa dist/index.html: rode npm run build antes.
 // Com DEDO=1 os gestos são toques de verdade (touch), não o mouse.
 // good = tudo certo; bad = queima; raw = tira cru e erra os gestos; veg = esquece a verdura (só na refeição). Capturas em capturas/<modo>/
@@ -10,6 +10,7 @@ if (process.env.DEDO) { // troca o mouse por um dedo
   p.mouse.move = async (x, y, { steps = 1 } = {}) => { const [a, b] = at; for (let i = 1; i <= steps; i++) { at = [a + (x - a) * i / steps, b + (y - b) * i / steps]; if (on) await send('touchMove'); } };
   p.mouse.down = async () => { on = true; await send('touchStart'); }; p.mouse.up = async () => { on = false; await send('touchEnd', []); };
 }
+const BATATA = process.env.BATATA; let servido = 0; // batata: crua, queimada ou esquecida fora do prato (com ?pedido hotdog,fries)
 let certos = 0, errs = 0, n = 0; p.on('pageerror', e => { errs++; console.log('ERRO', e.stack?.slice(0, 500)); }); p.on('console', m => { if (m.type() === 'error') { errs++; console.log('console', m.text().slice(0, 300)); } });
 const shot = s => p.screenshot({ path: `${dir}/${String(n++).padStart(2, '0')}_${s}.png` });
 const st = () => p.evaluate(() => ({ m: game.S.mode, h: game.hint, s: game.S.served, said: game.S.said, its: game.its }));
@@ -43,11 +44,15 @@ try {
       else if (s.m === 'slice') { if (!s.h) continue; await p.mouse.move(...s.h.a); await p.mouse.down(); await vaivem(s.h.via, s.h.b, 60, 'slice'); await p.mouse.up(); await rest(700); }
       else if (s.m === 'stir') { const [x, y] = s.h.a, R = s.h.turn; await p.mouse.move(x + R, y); await p.mouse.down(); for (let k = 0; k < 90 && (await st()).m === 'stir'; k++) { await p.mouse.move(x + R * Math.cos(k * .5), y + R * .7 * Math.sin(k * .5), { steps: 2 }); if (k === 6) await shot('mexendo'); } await p.mouse.up(); }
       else if (s.m === 'stove' || s.m === 'oven') {
-        const x = s.its.find(x => x.st === 'cook' && (mode === 'raw' ? x.t > 1.2 : mode === 'bad' ? x.t > x.raw + x.ok + 3 : x.t > x.raw + .4));
+        const x = s.its.find(x => x.st === 'cook' && !(BATATA === 'crua' && x.id !== 'fries' && s.its.some(o => o.id === 'fries' && ['raw', 'fly', 'cook'].includes(o.st))) && (x.id === 'fries' && BATATA === 'crua' ? true : x.id === 'fries' && BATATA === 'queimada' ? x.t > x.raw + x.ok + 2.5 : mode === 'raw' ? x.t > 1.2 : mode === 'bad' ? x.t > x.raw + x.ok + 3 : x.t > x.raw + .4));
         if (x) { await shot('ponto'); const [a, c] = await p.evaluate(id => game.out(id), x.id); await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 3 }); await shot('tirando'); await p.mouse.move(...c, { steps: 3 }); await p.mouse.up(); await rest(900); }
-        else if (s.h?.b && s.its.some(x => x.st === 'raw') && !s.its.some(x => x.st === 'fly')) { await drag(s.h.a, s.h.b); for (let k = 0; k < 3; k++) { await rest(450); await shot('preparo'); } }
+        else if (s.h?.b && s.its.some(x => x.st === 'raw') && !s.its.some(x => x.st === 'fly')) { await drag(s.h.a, s.h.b); for (let k = 0; k < (BATATA === 'crua' ? 0 : 3); k++) { await rest(450); await shot('preparo'); } }
         else await rest(150);
       }
+      else if (BATATA === 'esquecida' && s.m === 'plate' && s.h.k === 'plate' && servido++) { await shot('semBatata'); await tap(await p.evaluate(() => game.bell())); await rest(900); }
+      else if (s.m === 'press') { // `raw`: só toca e solta no meio; nada desce sozinho
+        const { a, b } = s.h, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (mode === 'raw' && put < 70) { put = 70; await tap(a); await rest(700); await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(...m, { steps: 4 }); await p.mouse.up(); await rest(900); await shot('meio'); if ((await st()).m !== 'press') throw Error('desceu sozinho'); continue; }
+        await p.mouse.move(...a); await p.mouse.down(); for (let k = 1; k <= 8; k++) { await p.mouse.move(a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8); await rest(90); if (k === 3 || k === 5) await shot('empurrando'); } await p.mouse.up(); await rest(500); await shot('palitos'); await rest(400); await shot('palitos'); }
       else if (mode === 'veg' && s.m === 'plate' && s.h.b && put++ >= 100) { await tap(await p.evaluate(() => game.bell())); await rest(900); }
       else if (s.h.b) { if (s.m === 'plate' && mode === 'veg' && put < 100) put = 100; await drag(s.h.a, s.h.b, s.h.via); await rest(s.m === 'drop' ? 700 : 500); await shot(s.m); await rest(s.m === 'drop' ? 700 : 300); }
       else { await shot('pronto'); await tap(s.h.a); await rest(900); }

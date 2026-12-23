@@ -29,6 +29,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido. A calabresa vai no **fatiador** (`src/game/slice.ts`, `CFG.fatiar`); as outras, na faca. Para testar: `?admin-pedido=pizza,pepperoni`.
 - **Pizza doce** (dentro de pizza): creme de chocolate, morango e banana. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceDoce`). Para testar: `?admin-pedido=sweetpizza,berry`.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
+- **Batata frita** (dentro de lanche, `src/game/fries.ts`): cortador de grade, óleo com cesta no fogão junto da carne, caixinha no prato. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceBatata`), nunca duas seguidas. Para testar: `?admin-pedido=burger,cheese,fries` ou `hotdog,fries`.
 
 - **Sobremesa** (qualquer modo): taça de sorvete de morango, chocolate ou creme, com granulado, calda ou cereja. O mesmo cliente pede depois do prato: a primeira vez no segundo prato certo, depois às vezes (`CFG.sobremesaDepois`, `CFG.chanceSobremesa`). Para testar: `?admin-sobremesa=icecream,vanilla,cherry` (já no primeiro cliente; vazio = sorteada) ou `?admin-pedido=icecream,chocolate,sprinkles` (direto como pedido).
 - **Bolo e milk-shake** (sobremesas; a primeira sobremesa é sempre sorvete): bolo = massa na forma, forno, cobertura com a espátula, enfeite; milk-shake = sorvete e leite no liquidificador, botão, copo, enfeite (`src/game/treats.ts`, sobre a bancada genérica de `src/game/bench.ts`). Para testar: `?admin-pedido=cake,pinkfrost,cherry` e `?admin-pedido=shake,strawberry,sprinkles`.
@@ -48,6 +49,7 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 - Do quarto pedido em diante de cada modo, podem vir 3 coisas (`CFG.faceis`, `CFG.chanceTres`).
 - A mãozinha sugere o arroz antes do peixe ou do ovo, porque ele demora mais.
 - No lanche, o que não está no pedido balança e volta, sem contar como erro.
+- Batata frita sem sal, para não somar mais um gesto.
 - Cogumelo, azeitona, presunto, morango e banana ainda são cortados em 4 pedaços e viram 8 fatias ao cair na tigela (a banana perde a casca sozinha). Tomate, cenoura, brócolis e milho não têm esse salto grande.
 
 ## Endereço do jogo
@@ -55,7 +57,7 @@ https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório públ
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador, leite, queijo no ralador e fatiador.
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador, leite, queijo no ralador, fatiador e batata (cortador e óleo).
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.
