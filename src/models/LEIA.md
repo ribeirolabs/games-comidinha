@@ -14,6 +14,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makePerson(i: number): Person`, i=0 é a chef; 1..5 são clientes. `PEOPLE = 6`
 - ≈2.1 de altura em pé (chef ≈2.45 com o chapéu). Sentada: `obj` fica no chão, embaixo do assento; o quadril vai a SEAT_H e as mãos da pose 'table' pousam na mesa à frente (tampo em TABLE_H, borda a z≈+.25 do obj)
 - Pose 'lick' (sentada, casquinha na mão direita): pendure o objeto em `hold` (y para cima); `lick.near` 0..1 leva à boca e `lick.reach` = da mão ao alto do que sobrou. Ver `src/game/lick.ts`
+- Pose 'sip' (sentada, copo na mão direita): `sip.from` = onde ele pega o copo na mesa (mundo), `sip.near` 0..1 leva dali até o canudo encostar na boca, `sip.tip` = da pega à ponta do canudo, `sip.r` = raio do copo na pega. Ver `drinkUp` em `src/game/juice.ts`
 
 ## salon.ts
 - `makeSalon(): Salon`; `TABLE_X=[-4.6,-1.95,.7]`, `TABLE_Z=-.9`, `TABLE_H=.8`, `SEAT_H=.5`, `CHAIR_Z=-2.0`; mesa redonda de raio .85
@@ -158,6 +159,11 @@ Milk-shake:
 - `makeGlass(): { obj, setFill(flavor, k), setWhip(k) }` copo alto ≈1.7, enchendo (o fio é do liquidificador); chantilly subindo em espiral e, no fim (k > .68), o canudo entrando; `GLASS_TOP` = altura do chantilly pronto
 - `makeShakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` enfeite sobre o chantilly, no espaço do copo
 - `makeShake(flavor: FlavorId, sweets: SweetId[]): { obj, setEaten(k) }` pronto, com canudo, igual ao que ela montou; primeiro some o chantilly (até k ≈ .42), depois o nível desce
+
+## juice.ts (suco)
+- `makeFruitHalf(id): { obj, r, squeeze(k), turn(a) }` meia fruta com a face cortada para baixo, origem no centro da face; `squeeze(1)` deixa só a casca, oca
+- `makeJuicer()` espremedor de louça: `setJuice(id)`, `setFilm(k)` suco na calha, `setStream(a, b, lo)` fio do bico (de `a` a `b` em 0..1, até a altura `lo`), `splash(t, k, r)` gotinhas. Medidas em `JUICER`; o copo fica embaixo do bico, em x = `JUICER.glass`
+- `makeJuiceGlass(id, level = 1, deco = 1)` copo pronto, igual na bancada, na bandeja e na mesa: `setLevel(k)`, `top()`, `garnish(k)` põe canudo e rodelinha. `makeTray()` = bandeja da chef, tampo em `TRAY_Y`
 
 ## Restaurantes (`src/models/rooms`)
 - Um arquivo por restaurante, cada um exporta um `Room` (`types.ts`): céu, cores da cozinha (`Look`) e `build()`, que monta tudo que não é cozinha. `index.ts` lista todos.

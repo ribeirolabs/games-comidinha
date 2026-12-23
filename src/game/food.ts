@@ -12,11 +12,12 @@ import { makeCutCorn } from '../models/meals';
 import { makeSnack } from '../models/snack';
 import { makeCone } from '../models/cone';
 import { makeCakeDone, makeShake } from '../models/sweets';
+import { besides, type Drink } from './juice';
 import { makeCutVeg } from '../models/prep';
 import { biter } from './bite';
 import { BOX, friesBite } from './fries';
 import { makeFryBoxFull } from '../models/fries';
-import { FLAVORS, FROSTS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type FruitId, type SnackId, type SweetId, type Food, type FoodId, type MealId, type NoodleId, type ToppingId } from '../models/types';
+import { isJuice, FLAVORS, FROSTS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type FruitId, type SnackId, type SweetId, type Food, type JuiceId, type FoodId, type MealId, type NoodleId, type ToppingId } from '../models/types';
 
 /** Tamanho do bolo e do copo de milk-shake na bancada e no prato. */
 export const CAKE = 1.3, GLASS = 1.25;
@@ -60,7 +61,8 @@ export interface Bite { bite(k: number): void; v: number; at: [number, number]; 
 /** Só o prato, sem ninguém comendo: garfadas de 0 a 1 (vitrine). */
 const byFork = (f: Forkful) => (k: number) => { const n = k * FORKS.length + 1e-4, i = Math.floor(n); f.eat(i, n - i, 1); };
 /** Prato pronto, como sai da cozinha. */
-export function plated(items: { id: FoodId; v: number; sauce?: Uint8Array }[]): { obj: THREE.Group; bites: Bite[] } {
+export function plated(items: { id: FoodId; v: number; sauce?: Uint8Array }[]): { obj: THREE.Group; bites: Bite[]; drink?: Drink } {
+  const juice = items.find(i => isJuice(i.id)); if (juice) { const r = plated(items.filter(i => i !== juice)); return { ...r, ...besides(r.obj, juice.id as JuiceId) }; } // o suco fica fora do prato, ao lado
   const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id), got = (e: FoodId) => items.find(i => i.id === e)?.sauce; obj.add(makePlate(id === 'cone' ? 1.25 : 1.8, isNoodle(id) && isWhite(id) ? BLUE : undefined));
   if (id === 'icecream') { const c = makeIceCream(rest.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), got); c.obj.position.y = .14; c.obj.scale.setScalar(1.5); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'cone') { const c = makeCone(...coneOf(rest), got), n = c.count; c.obj.position.y = .13; c.obj.scale.setScalar(IN_HAND[n - 1]); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0], hold: { cone: c.cone, n, tall: c.tall } }); }

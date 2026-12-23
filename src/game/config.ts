@@ -1,6 +1,6 @@
 import type { RoomId } from '../models/rooms/types';
 import type { Menu } from './state';
-import { EXTRAS, FLAVORS, FROSTS, FILLS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type CandyId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
+import { JUICES, type JuiceId, EXTRAS, FLAVORS, FROSTS, FILLS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type CandyId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
 
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
 export const CFG = {
@@ -34,6 +34,10 @@ export const CFG = {
   ralar: 1.3,
   /** calabresa no fatiador: segundos com o dedo se mexendo até a meia calabresa acabar */
   fatiar: 1.6,
+  /** meia fruta no espremedor: segundos com o dedo se mexendo até o copo encher */
+  espremer: 1.6,
+  /** suco junto com o prato: o primeiro vem no terceiro pedido de cada modo; depois, com esta chance, nunca em dois seguidos */
+  chanceSuco: .45,
   /** cortador de batata: quanto do caminho ela precisa empurrar; o resto desce sozinho */
   empurrar: .8,
   /** chance de vir um macarrão, sempre sozinho, depois dos fáceis; o primeiro (molho vermelho, o mais simples) vem assim que eles acabam */
@@ -81,8 +85,14 @@ export function randomDessert(): FoodId[] {
 /** Depois do prato certo número `n`, o cliente fica para a sobremesa? */
 export const wantsDessert = (n: number) => n >= CFG.sobremesaDepois && (!nSweet || Math.random() < CFG.chanceSobremesa);
 const PASTAS: FoodId[] = [...NOODLES, 'carbonara'], noodle = bag<FoodId>(PASTAS, 'redpasta'); let before = '', sweets = 0;
-/** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve. */
+const juice = bag<JuiceId>(JUICES), hadJuice: Partial<Record<Menu, boolean>> = {};
+/** Pedido aleatório do modo escolhido, às vezes com suco: no lugar da terceira coisa, nunca com macarrão nem com batata frita. */
 export function randomOrder(menu: Menu, n: number): FoodId[] {
+  const o = dishOrder(menu, n), can = !hadJuice[menu] && !PASTAS.includes(o[0]) && !o.includes('fries');
+  hadJuice[menu] = can && (n === 2 || n > 2 && Math.random() < CFG.chanceSuco); return hadJuice[menu] ? [...o.slice(0, 2), juice()] : o;
+}
+/** O prato: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve. */
+function dishOrder(menu: Menu, n: number): FoodId[] {
   const more = n >= CFG.faceis && Math.random() < CFG.chanceTres;
   if (menu === 'meal' && !PASTAS.includes(before as FoodId) && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { const p = noodle(); before = p; return [p]; }
   if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && n > 0 && (!sweets && n >= CFG.doceAte - 1 || Math.random() < CFG.chanceDoce)) { before = 'sweet'; return ['sweetpizza', ...(!sweets++ || n < CFG.faceis || Math.random() < CFG.doceUm ? [fill()] : pair())]; }

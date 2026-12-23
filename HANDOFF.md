@@ -33,6 +33,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 - **Batata frita** (dentro de lanche, `src/game/fries.ts`): cortador de grade, óleo com cesta no fogão junto da carne, caixinha no prato. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceBatata`), nunca duas seguidas. Para testar: `?admin-pedido=burger,cheese,fries` ou `hotdog,fries`.
 
 - **Sobremesa** (qualquer modo): taça de sorvete de morango, chocolate ou creme, com granulado, calda ou cereja. O mesmo cliente pede depois do prato: a primeira vez no segundo prato certo, depois às vezes (`CFG.sobremesaDepois`, `CFG.chanceSobremesa`). Para testar: `?admin-sobremesa=icecream,vanilla,cherry` (já no primeiro cliente; vazio = sorteada) ou `?admin-pedido=icecream,chocolate,sprinkles` (direto como pedido).
+- **Suco** (`src/game/juice.ts`, `src/models/juice.ts`, vitrine `juice/...`): laranja, limão ou melancia, um item a mais no pedido, no lugar da terceira coisa. Etapa própria antes de cozinhar, com o gesto do ralador (`rub`). `kitchen()` separa o suco do pedido no começo e o devolve no fim; `plated()` põe o copo ao lado do prato. Teste: `?admin-pedido=egg,rice,orangejuice` (`limejuice`, `melonjuice`).
 - **Casquinha** (sobremesa; `src/game/cone.ts`, `src/models/cone.ts`): 1 a 3 bolas empilhadas na ordem do pedido, de baixo para cima, sobre a bancada genérica de `src/game/bench.ts`, e uma cobertura na bola de cima. Reveza com a taça; a primeira é a segunda ou terceira sobremesa e tem 2 bolas (`CFG.casquinhaLogo`, `CFG.bolas`). No pedido ela é um desenho só, em pé, com a pilha. O cliente segura e come de cima para baixo (`src/game/lick.ts`, pose `lick`). Para testar: `?admin-sobremesa=cone,strawberry,vanilla,chocolate,syrup` (já no primeiro cliente) ou `?admin-pedido=cone,chocolate,cherry` (direto como pedido): de 1 a 3 sabores, o primeiro embaixo, e `sprinkles`, `syrup` ou `cherry`. Vitrine: `cone/pilha`, `cone/coberturas`, `cone/comendo`, `cone/mao`.
 - **Bolo e milk-shake** (sobremesas; a primeira sobremesa é sempre sorvete): bolo = massa na forma, forno, cobertura com a espátula, enfeite; milk-shake = sorvete e leite no liquidificador, botão, copo, enfeite (`src/game/treats.ts`, sobre a bancada genérica de `src/game/bench.ts`). Para testar: `?admin-pedido=cake,pinkfrost,cherry` e `?admin-pedido=shake,strawberry,sprinkles`.
 
@@ -78,7 +79,7 @@ https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório públ
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador, leite, queijo no ralador, fatiador, batata (cortador e óleo), garfo girando e o sluuurp do macarrão.
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: espremedor e gole de suco, rolo, molho, bisnaga, batedor, creme, liquidificador, leite, queijo no ralador, fatiador, batata (cortador e óleo), garfo girando e o sluuurp do macarrão.
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.

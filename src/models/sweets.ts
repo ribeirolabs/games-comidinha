@@ -154,7 +154,7 @@ const FROST: Record<FrostId, { c: string; r: number; e: number; cut: string }> =
 interface Top extends ToppingObj { mat?: THREE.MeshPhysicalMaterial; tex?: THREE.DataTexture }
 const NEVER = 1e6, DRY = -.13, WET = 1.35;
 /** Fio caindo na vertical: xz, altura de baixo e de cima. */
-function stream(m: THREE.Material, r = .034) {
+export function stream(m: THREE.Material, r = .034) {
   const u: U<THREE.Vector4> = { value: new THREE.Vector4() }, k = m.clone(), o = quiet(mesh(share('fio' + r, () => tidy(new THREE.CylinderGeometry(r, r * .66, 1, 10, 7, true).translate(0, .5, 0))), k)); k.customProgramCacheKey = () => 'doce:fio'; o.visible = false;
   k.onBeforeCompile = s => { s.uniforms.uF = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uF;').replace('#include <begin_vertex>', 'float yy = mix(uF.z, uF.w, position.y), sw = 1. + .13 * sin(yy * 13.) + .5 * smoothstep(.14, 0., position.y); vec3 transformed = vec3(uF.x + position.x * sw, yy, uF.y + position.z * sw);'); };
   return { o, set(x: number, z: number, lo: number, hi: number) { o.visible = hi - lo > .01; u.value.set(x, z, lo, hi); touch(o); }, f: u.value };
@@ -303,7 +303,7 @@ export function makeCakeDone(frost: FrostId, sweets: SweetId[], v = 1, got?: Got
 
 // ---- massa e forma ----
 /** Interior de um recipiente de revolução: raio em cada altura. */
-interface Inside { key: string; p: number[][] }
+export interface Inside { key: string; p: number[][] }
 const glslIn = (z: Inside) => `float rin(float y) { ${z.p.slice(1).map((b, i) => { const a = z.p[i]; return `if (y < ${b[0].toFixed(4)}) return mix(${a[1].toFixed(4)}, ${b[1].toFixed(4)}, clamp((y - ${a[0].toFixed(4)}) / ${(b[0] - a[0]).toFixed(4)}, 0., 1.));`; }).join(' ')} return ${z.p[z.p.length - 1][1].toFixed(4)}; }`;
 const inAt = (z: Inside, y: number) => { for (let i = 1; i < z.p.length; i++) if (y < z.p[i][0]) return mix(z.p[i - 1][1], z.p[i][1], clamp((y - z.p[i - 1][0]) / (z.p[i][0] - z.p[i - 1][0]), 0, 1)); return z.p[z.p.length - 1][1]; };
 const liquidGeo = () => share('liquido', () => {
@@ -312,9 +312,9 @@ const liquidGeo = () => share('liquido', () => {
   for (let j = 0; j < N; j++) for (let i = 0; i < R - 1; i++) { const a = j * R + i, b = a + R; I.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g;
 });
-interface Liquid { o: THREE.Mesh; level: number; pour: number; u: { uY: U<number>; uSl: U<THREE.Vector2>; uMix: U<number>; uTw: U<number>; uVo: U<number>; uA: U<THREE.Color>; uB: U<THREE.Color>; uC: U<THREE.Color> } }
+export interface Liquid { o: THREE.Mesh; level: number; pour: number; u: { uY: U<number>; uSl: U<THREE.Vector2>; uMix: U<number>; uTw: U<number>; uVo: U<number>; uA: U<THREE.Color>; uB: U<THREE.Color>; uC: U<THREE.Color> } }
 /** Líquido cremoso dentro de um recipiente: fica na horizontal quando ele inclina, faz redemoinho e mistura de uA para uC. `ref` = quem inclina; `lip` = altura da borda. */
-function liquid(z: Inside, ref: THREE.Object3D, lip: number, rough = .4): Liquid {
+export function liquid(z: Inside, ref: THREE.Object3D, lip: number, rough = .4): Liquid {
   const y0 = z.p[0][0], y1 = z.p[z.p.length - 1][0], u = { uY: { value: y0 }, uSl: { value: new THREE.Vector2() }, uMix: { value: 0 }, uTw: { value: 0 }, uVo: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() } };
   const m = new THREE.MeshStandardMaterial({ roughness: rough }); m.customProgramCacheKey = () => 'doce:liquido' + z.key;
   const head = `varying vec3 vP; varying float vT; uniform float uY, uMix, uTw, uVo; uniform vec2 uSl; ${glslIn(z)}
@@ -395,15 +395,15 @@ export const makeShakeTop = (id: SweetId): ToppingObj => shakeTop(id, { value: 1
 // ---- copo alto ----
 const SHAKE: Record<FlavorId, [string, string]> = { strawberry: ['#e8667a', '#f7a5ab'], chocolate: ['#6b3d29', '#a06c4d'], vanilla: ['#f6bd58', '#ffd68c'] }, MILK = '#fdf8ec';
 /** vidro: quase invisível de frente e mais opaco no contorno, para a silhueta aparecer */
-const glassMat = () => memo('doce:vidro', () => { const m = new THREE.MeshPhysicalMaterial({ color: '#dcebe7', roughness: .14, transparent: true, opacity: 1, depthWrite: false, clearcoat: .8, clearcoatRoughness: .12 }); m.customProgramCacheKey = () => 'doce:vidro'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = mix(.2, .85, pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.5));\n#include <opaque_fragment>'); }; return m; });
-const glassRim = () => memo('doce:vidroGrosso', () => new THREE.MeshPhysicalMaterial({ color: '#d5e6e2', roughness: .2, transparent: true, opacity: .62, clearcoat: .6, clearcoatRoughness: .15 }));
-const clear = (o: THREE.Mesh, order = 3) => { quiet(o, order); o.receiveShadow = false; return o; };
+export const glassMat = () => memo('doce:vidro', () => { const m = new THREE.MeshPhysicalMaterial({ color: '#dcebe7', roughness: .14, transparent: true, opacity: 1, depthWrite: false, clearcoat: .8, clearcoatRoughness: .12 }); m.customProgramCacheKey = () => 'doce:vidro'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a = mix(.2, .85, pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.5));\n#include <opaque_fragment>'); }; return m; });
+export const glassRim = () => memo('doce:vidroGrosso', () => new THREE.MeshPhysicalMaterial({ color: '#d5e6e2', roughness: .2, transparent: true, opacity: .62, clearcoat: .6, clearcoatRoughness: .15 }));
+export const clear = (o: THREE.Mesh, order = 3) => { quiet(o, order); o.receiveShadow = false; return o; };
 const cupIn: Inside = { key: 'copo', p: [[.27, .14], [.33, .25], [.48, .315], [1.1, .405], [1.6, .475]] }, FULL = 1.6;
 const cup = () => cached('doce:copo', () => {
   const shell = tidy(lathe([[.11, .2], [.2, .235], [.29, .32], [.345, .47], [.435, 1.1], [.505, 1.6], [.51, 1.66]], 32)), foot = tidy(lathe([[0, .0], [.37, 0], [.395, .025], [.385, .05], [.22, .085], [.115, .125], [.1, .17], [.13, .215], [.2, .25], [0, .25]], 32)), rim = tidy(new THREE.TorusGeometry(.502, .021, 8, 36).rotateX(PI / 2).translate(0, 1.665, 0)), ring = tidy(new THREE.TorusGeometry(.352, .014, 6, 32).rotateX(PI / 2).translate(0, .475, 0)); weldNormals(shell); weldNormals(foot);
   return group(contact(.4, .4, .55), clear(mesh(shell, glassMat())), clear(mesh(mergeGeometries([foot, rim, ring])!, glassRim()), 2));
 });
-const straw = () => cached('doce:canudo', () => {
+export const straw = () => cached('doce:canudo', () => {
   const map = drawTex('doce:canudo', 64, 64, (g, w, h) => { g.fillStyle = '#fbf3e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#d4574c'; for (const o of [-h, 0, h]) { g.beginPath(); g.moveTo(0, o); g.lineTo(w, o + h); g.lineTo(w, o + h * 1.5); g.lineTo(0, o + h * .5); g.fill(); } }), t = memo('doce:canudoT', () => { const q = map.clone(); q.repeat.set(1, 9); q.needsUpdate = true; return q; });
   const g = tidy(new THREE.CylinderGeometry(.058, .058, 2.45, 14, 1, true).translate(0, 1.225, 0)), lip = tidy(new THREE.TorusGeometry(.052, .01, 5, 14).rotateX(PI / 2).translate(0, 2.45, 0)), hole = tidy(new THREE.CircleGeometry(.05, 14).rotateX(-PI / 2).translate(0, 2.43, 0));
   return group(mesh(g, memo('doce:canudoM', () => new THREE.MeshStandardMaterial({ map: t, roughness: .8 }))), mesh(lip, mat.paint('#fbf3e6')), mesh(hole, mat.paint('#5a2f28')));

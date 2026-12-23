@@ -41,6 +41,8 @@ export const sfx = {
   /** boleador raspando o sorvete */ scoop: () => noise(.32, .2, 900, .8, 0, 380),
   /** queijo no ralador: uma raspada para lá, outra para cá */ grate: (back: boolean) => { noise(.13, .15, back ? 2500 : 3300, 1.3, 0, back ? 3500 : 2100); note(back ? 940 : 820, .05, .03, 'triangle'); },
   /** uma rodela passando na lâmina: um risco curto e a rodela batendo na tigela */ thin: (n: number) => { noise(.07, .2, 3000, 1.5, 0, 5200); note(520 + (n % 3) * 60, .05, .09, 'triangle', .02, 300); },
+  /** meia fruta girando no espremedor: molhado e macio, uma torcida para lá, outra para cá */ juice: (back: boolean) => { noise(.19, .2, back ? 620 : 860, 2.4, 0, back ? 1050 : 480); note(back ? 230 : 280, .12, .1, 'sine', .02, back ? 330 : 170); noise(.05, .06, 2600, 2, .06); },
+  /** um gole pelo canudo; `end` = o copo acabando */ sip: (end = false) => { for (let i = 0; i < 3; i++) note(330 + i * 70, .12, .16, 'sine', .08 + i * .19, 560 + i * 90); noise(.6, .1, 700, 3, 0, 1500); if (end) for (let i = 0; i < 6; i++) { noise(.05, .22, 900 + (i % 2) * 500, 3, .45 + i * .06); note(180 + (i % 3) * 50, .05, .08, 'triangle', .45 + i * .06, 320); } },
   /** batata atravessando a grade */ crunch: () => { noise(.08, .3, 1300, 1.1, 0, 700); note(170, .06, .16, 'triangle', 0, 110); },
   /** batata entrando no óleo */ sizzle: () => { noise(.9, .3, 4600, .7, 0, 6200); note(260, .12, .25, 'sine', 0, 120); },
   /** garfo girando no prato */ twirl: () => { for (let i = 0; i < 3; i++) { noise(.12, .07, 1300, 1.6, i * .13, 800); note(2500 + i * 160, .06, .03, 'triangle', i * .13); } },

@@ -13,7 +13,7 @@ interface Src { id: FoodId; v: number; o: THREE.Object3D; home: [number, number,
 /** Montagem: põe no prato o que preparou e toca o sino. */
 export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked[]> {
   let fin!: () => void; const end = new Promise<void>(r => fin = r), src: Src[] = [], puffs: Puff[] = [], bell = makeBell(), halo = makeRing(1.98), BELL = side(3.35, 1.55);
-  await nextStage({ w: 9.4, h: 5.9, z: -.4 }, g => {
+  await nextStage({ w: 9.4, h: 5.9, z: -.4, juice: [-1.95, -1.5] }, g => {
     const p = makePlate(1.8); p.position.set(0, 0, .1); halo.position.set(0, .02, .1); halo.visible = false; g.add(p, halo);
     done.forEach((d, i) => { // tudo à esquerda; o sino fica sozinho à direita
       const z = [[.1], [-.95, 1.15], [-1.6, .25, 2.1]][done.length - 1][i], f = served(d.id, d.v), q = makePlate(done.length > 2 ? .86 : .95), s0 = d.id === 'fish' || d.id === 'steak' ? .72 : isVeg(d.id) ? .85 : .9;
