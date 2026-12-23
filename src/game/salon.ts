@@ -78,8 +78,9 @@ export async function leave(end = false) {
 const more = () => cust.length < 2 && P.day.length + cust.length < CFG.expediente;
 let era = 0; // muda a cada volta ao início: cliente atrasado da partida anterior não entra
 
+let lastSeat = -1; // mesa de quem acabou de sair: a chef ainda está lá, então o próximo senta em outra
 async function spawn() {
-  const free = [0, 1, 2].filter(i => !cust.some(c => c.i === i)); if (!free.length) return;
+  const free = [0, 1, 2].filter(i => i !== lastSeat && !cust.some(c => c.i === i)); if (!free.length) return;
   const i = free[Math.floor(Math.random() * free.length)], p = makePerson(nextLook()), x = TABLE_X[i];
   p.sitting = true; p.pose = 'table'; p.obj.position.set(x, 0, CHAIR_Z); p.obj.scale.setScalar(.01); world.scene.add(p.obj);
   const c: Customer = { i, x, p, st: 'in' }; cust.push(c); sfx.door(); await tween(.5, k => p.obj.scale.setScalar(Math.max(.01, k)), back);
@@ -154,7 +155,7 @@ async function deliver(c: Customer) {
     c.sweet = true; c.p.face = 'ok'; c.p.pose = 'table'; chef.pose = 'note'; order = { c, items: c.items = forcedSweet?.[0] ? [...forcedSweet] : randomDessert() }; say('Agora eu quero a sobremesa!'); await showOrder(c, order.items);
     ticket(order.items); chef.pose = 'idle'; await moveShot(SHOT.salon); S.mode = 'salon'; hint();
   } else if (j.ok) {
-    order = null; c.st = 'out'; say('Tchau! Obrigado!'); c.p.pose = 'wave'; c.p.face = 'ok'; await moveShot(SHOT.salon); await tween(.4, k => c.p.obj.scale.setScalar(Math.max(.01, 1 - k))); dispose(c.p.obj); cust.splice(cust.indexOf(c), 1);
+    order = null; c.st = 'out'; say('Tchau! Obrigado!'); c.p.pose = 'wave'; c.p.face = 'ok'; await moveShot(SHOT.salon); await tween(.4, k => c.p.obj.scale.setScalar(Math.max(.01, 1 - k))); dispose(c.p.obj); cust.splice(cust.indexOf(c), 1); lastSeat = c.i;
     paintDay(); if (dayOver()) { sfx.plim(); say('Acabou o dia! Muito bem!'); chef.pose = 'yay'; chef.face = 'yay'; await wait(1.4); return leave(true); }
     if (!cust.length) await spawn(); S.mode = 'salon'; hint(); if (S.served >= 2 && more()) { const e = era; void wait(4).then(() => { if (e === era && more()) return spawn(); }); }
   } else { c.p.face = 'ok'; c.p.pose = 'table'; await moveShot(SHOT.salon); ticket(order!.items); say('Vamos fazer de novo?'); S.mode = 'salon'; hint(); }

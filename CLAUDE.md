@@ -35,6 +35,7 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
 - **Macarrões** só depois dos primeiros pedidos, e vêm sozinhos, sem acompanhamento. O primeiro é o de molho vermelho, o mais simples. Molho branco vai sempre em louça azul.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.
+- **O próximo cliente nunca senta na mesa de quem acabou de sair:** a chef ainda está lá, e ela teria que sair e voltar.
 - **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe, ovo ou bife) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. Os primeiros pedidos de cada modo têm só 2 coisas.
 
 ## Técnica
