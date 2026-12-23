@@ -118,6 +118,9 @@ Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na b
 - `coneBall(i)` centro da bola i e `coneTop(n)` altura da pilha, no espaço do suporte
 - O sorvete é o da taça: `creamMat` e as coberturas recebem `eat` = 2 + (0..1) quando estão na casquinha: lambida por igual, e o fim é um restinho que assenta na bola de baixo
 
+## candy.ts (confeitos da pizza doce)
+- `makeCandyPile(): { obj, n, show(k) }` montinho no potinho de raio ≈.74; `candySpots(busy, n)` = onde caem na pizza, longe das frutas e dos riscos do cortador. Na pizza é o recheio `'candy'` de `makePizza`
+
 ## meals.ts (bife, feijão, milho)
 Mesmas medidas e origem do peixe, do arroz e da cenoura de foods.ts/prep.ts, para entrar nos mesmos lugares
 - `makeSteak(v = 1): Food` bife deitado, cabe na frigideira; 0 cru, 1 grelhado, 2 queimado
@@ -127,7 +130,7 @@ Mesmas medidas e origem do peixe, do arroz e da cenoura de foods.ts/prep.ts, par
 - `makeCorn(): Food` espiga inteira; `makeCutCorn(): Food` espiga na tábua, em 3 cortes, com `cut` completo e `serve`
 
 ## pizza.ts (novos)
-- `makeCutTopping` aceita também 'ham', 'olive', 'berry', 'banana'; `makePizza(tops, sweet = false)` aceita ToppingId e FruitId. Com `sweet`, `paint` espalha creme de chocolate e não há queijo
+- `makeCutTopping` aceita também 'ham', 'olive', 'berry', 'banana'; `makePizza(tops, sweet = false)` aceita ToppingId, FruitId e 'candy'. Com `sweet`, `paint` espalha creme de chocolate e não há queijo
 - `makeChocoBowl(): Group` tigela do creme de chocolate (par da makeSauceBowl)
 
 ## sweets.ts (bolo e milk-shake)

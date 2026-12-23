@@ -5,7 +5,8 @@ import { makeCheeseBlock } from '../models/grater';
 import { makeChocoBowl, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl, OVEN_IN, PIZZA_R, topCount } from '../models/pizza';
 import { makePile } from '../models/slicer';
 import { makeBell, makeBoard, makeBowl, makePlate, makeRing, makeSmoke } from '../models/props';
-import type { FruitId, Puff, ToppingId } from '../models/types';
+import { makeCandyPile } from '../models/candy';
+import type { CandyId, FruitId, Puff, ToppingId } from '../models/types';
 import { loop, sfx, stopLoop } from './audio';
 import { CFG } from './config';
 import { isSliced, served } from './food';
@@ -18,17 +19,17 @@ import { gauge, type Gauge } from './ui';
 const PZ = .1, tapped = (x: number, y: number) => Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14;
 
 /** `colors` = a cor da tigela de cada recheio, a mesma da tábua. Massa: abre com o rolo, espalha o molho com o dedo, rala o queijo por cima e vira as tigelas de recheio. */
-export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false, colors: string[] = []) {
+export async function pizzaStage(tops: (ToppingId | FruitId | CandyId)[], sweet = false, colors: string[] = []) {
   const dough = makeDough(), pin = makeRollingPin(), pizza = makePizza(tops, sweet), sauce = sweet ? makeChocoBowl() : makeSauceBowl(), ladle = makeLadle(sweet), halo = makeRing(PIZZA_R + .15);
-  const bowls: { id: ToppingId | FruitId; o: THREE.Group; home: Vec3; full: THREE.Object3D; on: boolean; pile?: ReturnType<typeof makePile> }[] = [], cheese = sweet ? null : makeCheeseBlock(), CH: Vec3 = [3.35, .07, 0]; let stage!: THREE.Group;
+  const bowls: { id: ToppingId | FruitId | CandyId; o: THREE.Group; home: Vec3; full: THREE.Object3D; on: boolean; pile?: { obj: THREE.Object3D; n: number; show(k: number): void } }[] = [], cheese = sweet ? null : makeCheeseBlock(), CH: Vec3 = [3.35, .07, 0]; let stage!: THREE.Group;
   await nextStage({ w: 9.4, h: 5.8, z: -.15 }, g => {
     stage = g; dough.obj.position.set(0, 0, PZ); dough.setOpen(0); pizza.obj.position.set(0, 0, PZ); pizza.obj.visible = false; halo.position.set(0, .02, PZ); halo.visible = false;
     pin.obj.position.set(0, .95, -1.5); sauce.position.set(-3.3, 0, .1); ladle.position.set(-3.3, .3, .1); g.add(dough.obj, pizza.obj, halo, pin.obj, sauce, ladle);
-    const list: ('cheese' | ToppingId | FruitId)[] = sweet ? tops : ['cheese', ...tops];
+    const list: ('cheese' | ToppingId | FruitId | CandyId)[] = sweet ? tops : ['cheese', ...tops];
     list.forEach((id, i) => {
       const home: Vec3 = [3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][list.length - 1])[i]], o = new THREE.Group();
       if (id === 'cheese') { const p = makePlate(.8); p.position.set(...home); CH[2] = home[2]; cheese!.obj.position.set(...CH); g.add(p, cheese!.obj); return; }
-      const pile = isSliced(id) ? makePile(id, topCount(tops, id)) : undefined, full = pile?.obj ?? served(id).obj; if (pile) pile.show(pile.n); /* as rodelas que saíram do fatiador */ else { full.position.y = .16; full.scale.setScalar(.8); } o.add(makeBowl(.74, .4, colors[tops.indexOf(id)] ?? '#70a99d'), full);
+      const pile = id === 'candy' ? makeCandyPile() : isSliced(id) ? makePile(id, topCount(tops, id)) : undefined, full = pile?.obj ?? served(id).obj; if (pile) pile.show(pile.n); /* as rodelas que saíram do fatiador, ou os confeitos */ else { full.position.y = .16; full.scale.setScalar(.8); } o.add(makeBowl(.74, .4, colors[tops.indexOf(id)] ?? '#70a99d'), full);
       o.position.set(...home); g.add(o); bowls.push({ id, o, home, full, on: false, pile });
     });
   });
@@ -80,7 +81,7 @@ export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false, c
       if (go) return void pour(b); void fly(b.o, b.home, undefined, .3, .3);
     },
   };
-  S.mode = 'drop'; say(sweet ? 'Agora a fruta!' : 'E agora o recheio!'); hintNow(); S.hint = hint; await dropEnd; sfx.plim(); await wait(.5); return pizza;
+  S.mode = 'drop'; say(sweet ? 'Agora o recheio!' : 'E agora o recheio!'); hintNow(); S.hint = hint; await dropEnd; sfx.plim(); await wait(.5); return pizza;
 }
 
 /** Forno: arrasta para dentro, espera o verde, arrasta para o prato e toca o sino. O bolo não tem sino: ainda falta enfeitar. */
