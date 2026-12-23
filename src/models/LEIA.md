@@ -132,6 +132,13 @@ Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na b
 ## candy.ts (confeitos da pizza doce)
 - `makeCandyPile(): { obj, n, show(k) }` montinho no potinho de raio ≈.74; `candySpots(busy, n)` = onde caem na pizza, longe das frutas e dos riscos do cortador. Na pizza é o recheio `'candy'` de `makePizza`
 
+## acai.ts (açaí na tigela)
+- `makeAcai(tops, got?, cheio?): AcaiObj` tigela de coco com o creme e as coberturas, o mesmo modelo na bancada e no prato. Raio ≈1.2, borda em `ACAI_RIM`; o jogo usa em escala `ACAI` (food.ts). Sem `got`, começa sem cobertura; com `got`, só onde ela passou; `cheio` = tudo (ícone, vitrine)
+  - `setFill(k)` creme caindo e assentando; `paint(id, x, z, dt)` a cobertura cai de `ACAI_NOZZLE` só perto do dedo e devolve quanto já tem; `got(id)` vai em `Cooked.sauce`; `update(dt)` uma vez por quadro na bancada (o que está no ar); `setEaten(k)` colheradas de cima para baixo
+  - `height(x, z)` = altura do creme. Calda e leite em pó são máscaras pintadas no material dele; banana, morango e confeitos são pedaços que assentam nessa altura, espalhados por `plans` sem encostar um no outro
+- `makeAcaiTub()` balde com `dig(k)`; `makeAcaiScoop()` colher com a bola; `makeAcaiSource(id)` potinho, jarrinha ou peneirinha de cada cobertura, com bico, inclinação e `left(k)`
+- As fatias de fruta são as da pizza doce (`fruitSlice`, em pizza.ts)
+
 ## meals.ts (bife, feijão, milho)
 Mesmas medidas e origem do peixe, do arroz e da cenoura de foods.ts/prep.ts, para entrar nos mesmos lugares
 - `makeSteak(v = 1): Food` bife deitado, cabe na frigideira; 0 cru, 1 grelhado, 2 queimado

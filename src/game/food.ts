@@ -13,7 +13,9 @@ import { makeSnack } from '../models/snack';
 import { makeCone } from '../models/cone';
 import { makeCakeDone, makeShake } from '../models/sweets';
 import { besides, type Drink } from './juice';
+import { makeAcai } from '../models/acai';
 import { makeCutVeg } from '../models/prep';
+import { ACAI_TOPS, type AcaiTopId } from '../models/types';
 import { biter } from './bite';
 import { BOX, friesBite } from './fries';
 import { makeFryBoxFull } from '../models/fries';
@@ -21,6 +23,10 @@ import { isJuice, FLAVORS, FROSTS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type 
 
 /** Tamanho do bolo e do copo de milk-shake na bancada e no prato. */
 export const CAKE = 1.3, GLASS = 1.25;
+/** Tamanho da tigela de açaí na bancada e no prato. */
+export const ACAI = 1.2;
+/** Coberturas de um pedido de açaí, na ordem em que ela põe. */
+export const acaiTops = (items: FoodId[]): AcaiTopId[] => ACAI_TOPS.filter(i => items.includes(i));
 export type Veg = 'tomato' | 'carrot' | 'broccoli' | 'corn';
 /** Comidas que ela corta na tábua, com a faca. */
 export type KnifeId = Exclude<Veg, 'tomato'> | KnifeTop;
@@ -73,6 +79,7 @@ export function plated(items: { id: FoodId; v: number; sauce?: Uint8Array }[]): 
   else if (id === 'cone') { const c = makeCone(...coneOf(rest), got), n = c.count; c.obj.position.y = .13; c.obj.scale.setScalar(IN_HAND[n - 1]); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0], hold: { cone: c.cone, n, tall: c.tall } }); }
   else if (id === 'cake') { const c = makeCakeDone(rest.find((i): i is FrostId => (FROSTS as FoodId[]).includes(i)) ?? 'whitefrost', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), v, got); c.obj.position.y = .13; c.obj.scale.setScalar(CAKE); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'shake') { const c = makeShake(rest.find((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)) ?? 'vanilla', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), got, rest.includes('whipped')); c.obj.position.y = .13; c.obj.scale.setScalar(GLASS); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
+  else if (id === 'acai') { const c = makeAcai(acaiTops(rest), got, !items.some(i => i.sauce)); c.obj.position.y = .14; c.obj.scale.setScalar(ACAI); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
   else if (isNoodle(id)) { const b = items[1]?.v ?? 1, c = makeNoodles(id, v, b); c.complete(items[0].sauce); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
   else if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza(rest as ToppingId[], id === 'sweetpizza'); p.complete(v, items[0].sauce); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }

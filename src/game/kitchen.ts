@@ -23,6 +23,7 @@ import { BOWL_C, cutStage } from './cut';
 import { dessertStage } from './dessert';
 import { coneExtras, coneStage } from './cone';
 import { cakeStage, shakeStage, treatExtras } from './treats';
+import { acaiExtras, acaiStage } from './acai';
 import { isNoodle, isSliced, isVeg, served, type CutId } from './food';
 import { friesExtras, friesStage } from './fries';
 import { grateExtras } from './grate';
@@ -59,6 +60,7 @@ function needs(items: FoodId[]): Part[] {
   if (m === 'pizza') return [base, board, vegs, tops, pizza, redTop, cheese, oven, ...(items.some(isSliced) ? [sliceExtras] : [])]; if (m === 'sweetpizza') return [base, ...(items.some(i => (FRUITS as FoodId[]).includes(i)) ? [board, fruits] : []), ...(items.includes('candy') ? [candy] : []), pizza, choco, oven];
   if (m === 'carbonara') return [base, stove, water, carb, cheese]; if (isNoodle(m)) return [base, stove, water, noodles, noodle[m], cheese, ...(m === 'meatpasta' ? [mince] : m === 'brocpasta' ? [board, vegs] : [])];
   if (m === 'icecream') return [base, scoops, cup, sweets]; if (m === 'cone') return [base, scoops, coneExtras, sweets]; if (m === 'cake') return [base, oven, scoops, sweets, treatExtras]; if (m === 'shake') return [base, scoops, sweets, treatExtras];
+  if (m === 'acai') return [base, acaiExtras];
   if (m === 'burger' || m === 'hotdog') return [base, grill, friesExtras, m === 'burger' ? bun : dog, ...(items.some(isSliced) ? [board, vegs, sliceExtras] : [])];
   return [base, stove, ...(items.includes('fish') || items.some(isVeg) ? [board] : []), ...(items.some(isVeg) ? [vegs] : []), ...(tomato ? [sliceExtras] : []), ...(items.includes('rice') || items.includes('beans') ? [water] : []), ...items.flatMap(i => [...((COOK as FoodId[]).includes(i) ? [cooked(i as MealId)] : []), ...(i === 'egg' ? [egg] : i === 'rice' ? [rice] : i === 'beans' ? [beans] : [])])];
 }
@@ -71,7 +73,7 @@ export async function prepareKitchen(items: FoodId[]) {
 /** A bancada mudou de restaurante: precisa ser preparada de novo. */
 const shell: Part = () => [];
 /** Todas as partes, para o `npm run assar` passar por todas as texturas. */
-export const allParts = () => [base, board, vegs, tops, fruits, candy, pizza, choco, redTop, cheese, oven, stove, grill, water, noodles, ...Object.values(noodle), carb, mince, scoops, cup, coneExtras, sweets, treatExtras, bun, dog, sliceExtras, friesExtras, juiceExtras, egg, rice, beans, ...COOK.map(cooked)].forEach(p => p());
+export const allParts = () => [base, board, vegs, tops, fruits, candy, pizza, choco, redTop, cheese, oven, stove, grill, water, noodles, ...Object.values(noodle), carb, mince, scoops, cup, coneExtras, sweets, treatExtras, acaiExtras, bun, dog, sliceExtras, friesExtras, juiceExtras, egg, rice, beans, ...COOK.map(cooked)].forEach(p => p());
 const fullBowl = () => { const b = makeMixBowl(); b.setEgg(1); b.setCheese(.6); b.setMix(.5); return b.obj; }, fullPan = () => { const p = makePanMix(1, 1); p.setPasta(1); p.setCream(.6); p.setMix(.5); return p.obj; };
 const readyPizza = (sweet = false) => { const p = makePizza(sweet ? FILLS : TOPPINGS, sweet); p.complete(1); return p.obj; };
 export const at = (x: number, y: number, z: number): Vec3 => [SX + x, y, z];
@@ -116,6 +118,7 @@ export async function kitchen(items: FoodId[]): Promise<Cooked[]> {
   else if (main === 'cone') out = await coneStage(items);
   else if (main === 'cake') out = await cakeStage(items);
   else if (main === 'shake') out = await shakeStage(items);
+  else if (main === 'acai') out = await acaiStage(items);
   else if (main === 'burger' || main === 'hotdog') {
     const cut = extras.filter(isSliced); if (cut.length) await cutStage(false, cut, bowlsFor(cut, SNACKS), { tomato: 3, onion: main === 'burger' ? 3 : HOT_N, burger: main === 'burger' }); /* tantas quantas vão no pão */
     const fries = extras.includes('fries'); if (fries) await friesStage(); // a carne primeiro: fica pronta antes, e a batata espera a vez

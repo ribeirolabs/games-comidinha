@@ -58,7 +58,7 @@ export async function juiceStage(id: JuiceId) {
 
 /** O canudo é ela que põe: arrasta do potinho até o copo (ou toca nele). Termina com ele na boca do copo, pronto para descer. */
 async function strawIn(stage: THREE.Group, g: THREE.Group) {
-  const jar = makeStrawJar(), o = straw(), [jx, jz] = either<[number, number]>([3.25, -.55], [2.55, 1.75]), home: Vec3 = [jx, .1, jz], to: Vec3 = [g.position.x + JUICE_STRAW.at[0] * K, g.position.y + JUICE_STRAW.at[1] * K, g.position.z + JUICE_STRAW.at[2] * K], size = JUICE_STRAW.s * K;
+  const jar = makeStrawJar(), o = straw(), [jx, jz] = either<[number, number]>([3.3, .05], [2.55, 1.75]), home: Vec3 = [jx, .1, jz], to: Vec3 = [g.position.x + JUICE_STRAW.at[0] * K, g.position.y + JUICE_STRAW.at[1] * K, g.position.z + JUICE_STRAW.at[2] * K], size = JUICE_STRAW.s * K;
   jar.position.set(jx, 0, jz); o.position.set(...home); o.scale.setScalar(size); stage.add(jar, o); await tween(.3, k => { jar.scale.setScalar(Math.max(.01, k)); o.scale.setScalar(Math.max(.01, k * size)); });
   const near = (x: number, y: number, h: number, [px, , pz]: Vec3) => { const q = local(x, y, h); return Math.hypot(q[0] - px, q[2] - pz); };
   S.mode = 'pick'; say('Agora o canudo!'); hintNow(); S.hint = () => ({ k: 'straw', a: project(at(jx, 1.2, jz)), b: project(at(g.position.x, 1.2, g.position.z)) });
