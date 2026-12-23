@@ -22,7 +22,7 @@ export const readyURL = (key: string) => baking ? undefined : files[`../assets/p
 /** Sem `room`: tudo que o jogo sempre usa. Com `room`: as texturas daquele restaurante (chave com `r-<restaurante>-`). */
 export async function loadTextures(room?: string) {
   if (baking) return; const mine = room ? new RegExp(`r-${room}-`) : /./;
-  await Promise.all(Object.entries(files).filter(([f]) => !f.includes('/icone_') && mine.test(f) && (!!room || !/r-(praia|fazenda|neve)-/.test(f)) && !ready.has(f.slice(f.lastIndexOf('/') + 1, -5))).map(async ([f, url]) => { const i = new Image(); i.src = url; await i.decode(); ready.set(f.slice(f.lastIndexOf('/') + 1, -5), i); }));
+  await Promise.all(Object.entries(files).filter(([f]) => !f.includes('/icone_') && mine.test(f) && (!!room || !/r-(praia|fazenda|neve|arvore|trem|castelo|mar|espaco)-/.test(f)) && !ready.has(f.slice(f.lastIndexOf('/') + 1, -5))).map(async ([f, url]) => { const i = new Image(); i.src = url; await i.decode(); ready.set(f.slice(f.lastIndexOf('/') + 1, -5), i); }));
 }
 function pre(key: string, srgb: boolean) {
   const i = ready.get(fileName(key)); if (!i) { if (!baking) console.info('textura sem versão pronta:', key); return; }

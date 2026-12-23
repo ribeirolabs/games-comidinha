@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { Build } from './kit';
 
 /** Restaurantes do jogo, na ordem em que abrem. */
-export type RoomId = 'casa' | 'praia' | 'fazenda' | 'neve';
+export type RoomId = 'casa' | 'praia' | 'fazenda' | 'neve' | 'arvore' | 'trem' | 'castelo' | 'mar' | 'espaco';
 
 /** Céu e sol, valem para o salão e para a bancada de preparo. `ambient` = força da luz de preenchimento. */
 export interface Sky { bg: string; sun: string; sunPower: number; ambient: number; /** cor do sol na bancada: quase branca, para a comida não mudar de cor */ bench: string }

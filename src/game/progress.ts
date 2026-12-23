@@ -30,7 +30,7 @@ export function paintRooms(go: (id: RoomId) => void) {
     return b;
   }));
 }
-const NAMES: Record<RoomId, string> = { casa: 'Casinha', praia: 'Praia', fazenda: 'Fazenda', neve: 'Chalé na neve' };
+const NAMES: Record<RoomId, string> = { casa: 'Casinha', praia: 'Praia', fazenda: 'Fazenda', neve: 'Chalé na neve', arvore: 'Casa na árvore', trem: 'Trem', castelo: 'Castelo', mar: 'Fundo do mar', espaco: 'Nave espacial' };
 
 /** Coração no canto, com a figura do próximo restaurante enchendo ao lado. */
 export function paintHearts() {
