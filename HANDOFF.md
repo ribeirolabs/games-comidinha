@@ -24,7 +24,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 
 ### O que dá para cozinhar hoje
 - **Comida:** peixe, ovo frito, arroz, tomate, cenoura e brócolis.
-- **Macarrão à carbonara** (dentro de comida): o primeiro vem no quarto pedido, depois aparece de vez em quando (`CFG.chanceMacarrao`). Para testar direto: `?pedido=carbonara`.
+- **Macarrão à carbonara** (dentro de comida): o primeiro vem no quarto pedido, depois aparece de vez em quando (`CFG.chanceMacarrao`). Para testar direto: `?admin-pedido=carbonara`.
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo e tomate conforme o pedido.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
 

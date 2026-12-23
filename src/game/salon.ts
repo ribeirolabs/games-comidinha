@@ -23,7 +23,7 @@ interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'order
 const cust: Customer[] = [], puffs = new Set<Puff>(), trail: THREE.Mesh[] = [];
 let world: World, room: Salon, chef: Person, ring: THREE.Object3D, ringS = [1, 1], spot = '';
 let order: { c: Customer; items: FoodId[] } | null = null, carry: Cooked[] | null = null, dish: THREE.Group | null = null, eat: Bite[] = []; const nOrd: Record<Menu, number> = { meal: 0, pizza: 0, snack: 0 };
-const forced = new URLSearchParams(location.search).get('pedido')?.split(',') as FoodId[] | undefined; // ?pedido=egg,rice,tomato fixa o pedido (testes)
+const forced = new URLSearchParams(location.search).get('admin-pedido')?.split(',') as FoodId[] | undefined; // ?admin-pedido=egg,rice,tomato fixa o pedido (testes)
 const nextLook = bag([1, 2, 3, 4, 5]);
 
 export function initSalon() {
