@@ -28,7 +28,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeBell()` sino de balcão, raio .62; `makeSteam(): Puff`, `makeSmoke(): Puff`; `makeBadge(ok)` selo de certinho/X 3D, raio .62, de frente para +z; `makeRing(r)` anel de destino no chão
 
 ## prep.ts (preparo: cortar legume e quebrar ovo)
-- `makeCutVeg(id: 'tomato' | 'carrot' | 'broccoli'): Food` mesmo tamanho e aparência da versão inteira de foods.ts, mas em pedaços com miolo, com `cut` preenchido. 3 cortes cada. Com gaps 0 e serve(0) parece inteiro. Cenoura ao longo de x; brócolis deitado, cabo em +x
+- `makeCutVeg(id: 'carrot' | 'broccoli'): Food` mesmo tamanho e aparência da versão inteira de foods.ts, mas em pedaços com miolo, com `cut` preenchido. 3 cortes cada. Com gaps 0 e serve(0) parece inteiro. Cenoura ao longo de x; brócolis deitado, cabo em +x
 - `makeEggBreak(): { obj, setTime(k) }`, animação inteira com k 0..1 (o jogo leva ~2,2 s). Origem = centro do fundo interno da frigideira (borda da frigideira: raio 1.12, .3 acima do fundo). Começa com o ovo inteiro em (0, 1.4, 0); termina igual a `makeFood('egg', 0)`, para a troca não aparecer
 - `EGG_CUES: { knock: number[], open: number, plop: number }` valores de k para os sons
 
@@ -40,7 +40,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 
 ## pizza.ts (modo pizza)
 - `PIZZA_R = 1.55` raio da pizza pronta. Tudo apoiado em y=0, centro em x,z
-- `makeCutTopping(id: KnifeTop): Food` com `cut` e `serve`, mesmas regras de `makeCutVeg` (3 cortes, inteiro com gaps 0 e serve(0); servido cabe em raio .7). A calabresa não passa pela faca: ver slicer.ts. Cogumelo: champignon deitado, ≈.9
+- `makeCutTopping(id: KnifeTop): Food` com `cut` e `serve`, mesmas regras de `makeCutVeg` (3 cortes, inteiro com gaps 0 e serve(0); servido cabe em raio .7). Calabresa e tomate não passam pela faca: ver slicer.ts. Cogumelo: champignon deitado, ≈.9
 - `makeDough(): { obj, setOpen(k) }` k=0 bola de massa (raio ≈.7), k=1 disco com borda do tamanho da pizza; farinha em volta
 - `makeRollingPin(): { obj, roll(d) }` rolo ao longo de x, corpo ≈3.2 e raio ≈.28, origem no eixo; `roll(d)` gira como se tivesse andado d em z
 - `makeSauceBowl()`, `makeCheeseBowl(): Group` tigelas de raio ≈.7; `makeLadle(): Group` colher com molho, origem no fundo da concha, cabo para +x -z e para cima
@@ -48,7 +48,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
   - `paint(x, z): number` passa molho em volta do ponto (espaço da pizza) e devolve quanto já cobriu (0..1); `fillSauce(k)` completa o que falta
   - `setCheese(k)` queijo caindo de y≈1.5 e cobrindo; `setTopping(id, k)` pedaços caindo e pousando espalhados, sem esconder os outros recheios
   - `setDone(v)` 0 cru, 1 assado e derretido, 2 queimado; `setEaten(k)` fatias somem uma a uma
-  - `complete(v)` pronta de uma vez (para o prato, o ícone e o salão)
+  - `complete(v, sauce?)` pronta de uma vez (para o prato, o ícone e o salão)
 - `makeOven(): { obj, setFire(on), update(dt, t) }` forno de bancada, ≈4.8 de largura, com chama. `OVEN_IN: [x, y, z]` onde a pizza assa (relativo ao forno), em escala .8. Com a câmera da cozinha (pitch .84), a pizza assando tem que continuar bem visível
 
 ## snack.ts (modo lanche)
@@ -83,10 +83,11 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeCheeseBlock(): { obj, setLeft(k) }` pedaço de queijo com furinhos, 1 x .68 x .72, apoiado em y=0; `setLeft` gasta por baixo
 - `makeShreds(): { obj, emit(x, y, z, tx, tz, floor), update(dt) }` fiapos no ar, do ralador até (tx, tz)
 
-## slicer.ts (calabresa no fatiador)
+## slicer.ts (calabresa e tomate no fatiador)
 - `makeSlicer(): Group` rampa com uma lâmina; medidas em `SLICER` (inclinação, altura da lâmina)
-- `makeHalfPep(): { obj, setLeft(k) }` meia calabresa com pegador; `setLeft` gasta pela ponta que encosta na lâmina
-- `makePepPile(n, a?, b?)` as rodelas: `drop()` solta mais uma, que cai de `a` até a tigela; `update(dt)`; `show(k)` mostra só as que sobraram. `n` = `topCount(tops, 'pepperoni')`, quantas a pizza leva
+- `makeHalf(id, burger?): { obj, setLeft(k), setGrip(k) }` meia calabresa ou meio tomate com pegador; `setLeft` gasta pela ponta que encosta na lâmina
+- `makePile(id, n, burger?, a?, b?)` as rodelas (`burger` = as grossas, do pão): `drop()` solta mais uma, que cai de `a` até a tigela; `update(dt)`; `show(k)` mostra só as que sobraram. `n` = `topCount(tops, 'pepperoni')`, quantas a pizza leva
+- `makeTomatoSlices(): Group` as `TOMATO_N` rodelas do prato de comida
 - `makePepIcon(): Group` meia calabresa com rodelas, para o pedido
 
 ## fries.ts (batata frita)

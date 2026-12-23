@@ -251,7 +251,7 @@ export const pepHalfG = () => share('pepMeia', () => {
 /** Face cortada, virada para baixo. */
 export const pepFaceG = () => share('pepFace', () => { const g = new THREE.CircleGeometry(PEP.r * .99, 28).rotateX(PI / 2); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; });
 /** A rodela da pizza e o material da calabresa: os mesmos no fatiador, na tigela e em cima da pizza. */
-export const pepSliceG = () => TOPG.pepperoni(), pepM = () => topM('pepperoni');
+export const pepSliceG = () => TOPG.pepperoni(), pepM = () => topM('pepperoni'), tomSliceG = () => TOPG.tomato(), tomM = () => topM('tomato');
 
 // ---- cogumelo ----
 /** perfil [raio, eixo]: do topo do chapéu ao pé */

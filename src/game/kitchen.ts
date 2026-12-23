@@ -78,7 +78,7 @@ function bowlsFor(want: CutId[], all: readonly CutId[]): CutId[] {
 /** Prepara o pedido inteiro e devolve o que ficou pronto, com o ponto de cada coisa. */
 export async function kitchen(items: FoodId[]): Promise<Cooked[]> {
   SX = 0; stage = null; let out: Cooked[]; const [main] = items, extras = items.slice(1);
-  if (main === 'pizza' || main === 'sweetpizza') { const sweet = main === 'sweetpizza', tops = extras as (ToppingId | FruitId)[], bowls = bowlsFor(tops, sweet ? FRUITS : TOPPINGS); await cutStage(false, tops, bowls, topCount(tops, 'pepperoni')); const v = await ovenStage(await pizzaStage(tops, sweet, tops.map(id => BOWL_C[bowls.indexOf(id)])), main); out = [{ id: main, v }, ...tops.map(id => ({ id, v: 1 }))]; }
+  if (main === 'pizza' || main === 'sweetpizza') { const sweet = main === 'sweetpizza', tops = extras as (ToppingId | FruitId)[], bowls = bowlsFor(tops, sweet ? FRUITS : TOPPINGS); await cutStage(false, tops, bowls, { pepperoni: topCount(tops, 'pepperoni'), tomato: topCount(tops, 'tomato') }); const v = await ovenStage(await pizzaStage(tops, sweet, tops.map(id => BOWL_C[bowls.indexOf(id)])), main); out = [{ id: main, v }, ...tops.map(id => ({ id, v: 1 }))]; }
   else if (main === 'carbonara') { await mixStage(); const c = await stoveStage(['bacon', 'pasta']), v = (id: FoodId) => c.find(x => x.id === id)!.v; out = await joinStage(v('pasta'), v('bacon')); }
   else if (isNoodle(main)) {
     if (main === 'brocpasta') await cutStage(false, ['broccoli'], ['broccoli']);
@@ -88,7 +88,7 @@ export async function kitchen(items: FoodId[]): Promise<Cooked[]> {
   else if (main === 'cake') out = await cakeStage(items);
   else if (main === 'shake') out = await shakeStage(items);
   else if (main === 'burger' || main === 'hotdog') {
-    if (extras.includes('tomato')) await cutStage(false, ['tomato'], bowlsFor(['tomato'], VEGS));
+    if (extras.includes('tomato')) await cutStage(false, ['tomato'], bowlsFor(['tomato'], VEGS), { tomato: 3, burger: true }); /* três, como as que vão no pão */
     const fries = extras.includes('fries'); if (fries) await friesStage(); // a carne primeiro: fica pronta antes, e a batata espera a vez
     const c = await stoveStage(fries ? [main, 'fries'] : [main]), v = (id: FoodId) => c.find(x => x.id === id)?.v; out = await snackStage(main, v(main)!, extras.filter((i): i is ExtraId => i !== 'fries'), v('fries'));
   } else {

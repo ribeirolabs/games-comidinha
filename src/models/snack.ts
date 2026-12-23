@@ -244,12 +244,14 @@ const tomatoTex = () => drawTex('snack:tomate', 256, 256, (g, w) => {
     g.restore();
   }
 });
+const tomatoM = () => memo('snack:tomateM', () => new THREE.MeshPhysicalMaterial({ map: tomatoTex(), roughness: .4, clearcoat: .4, clearcoatRoughness: .3, normalMap: bumps.soft(), normalScale: N2(.2), emissive: '#5a0c04', emissiveIntensity: .25 }));
+const tomSlice = (S: number) => round([[0, 0], [S - .05, 0], [S - .01, .025], [S, TM / 2], [S - .01, TM - .025], [S - .045, TM], [S * .5, TM - .004], [0, TM - .004]], 32, S + .015, (x, y, z, o) => { const q = Math.atan2(z, x), k = 1 - .025 * (1 + Math.cos(q * 5 + .4)) * .5; o.set(x * k, y, z * k); });
+/** Uma rodela do hambúrguer sozinha, com raio `r`, para sair do fatiador igual à que vai no pão. */
+export const burgerTomato = (r: number) => ({ g: share('tomateSo' + r, () => tomSlice(.5).scale(r / .5, r / .5, r / .5)), m: tomatoM() });
 const makeTomato = () => {
-  const m = memo('snack:tomateM', () => new THREE.MeshPhysicalMaterial({ map: tomatoTex(), roughness: .4, clearcoat: .4, clearcoatRoughness: .3, normalMap: bumps.soft(), normalScale: N2(.2), emissive: '#5a0c04', emissiveIntensity: .25 }));
   return mesh(share('tomate', () => mergeGeometries(TOM.map((a, i) => { // três rodelas, cada uma saindo do pão de um lado
-    const S = .5 - i * .008, g = round([[0, 0], [S - .05, 0], [S - .01, .025], [S, TM / 2], [S - .01, TM - .025], [S - .045, TM], [S * .5, TM - .004], [0, TM - .004]], 32, S + .015, (x, y, z, o) => { const q = Math.atan2(z, x), k = 1 - .025 * (1 + Math.cos(q * 5 + .4)) * .5; o.set(x * k, y, z * k); });
-    return g.rotateY(i * 1.9 + .4).translate(Math.cos(a) * .7, 0, Math.sin(a) * .7);
-  }))!), m);
+    return tomSlice(.5 - i * .008).rotateY(i * 1.9 + .4).translate(Math.cos(a) * .7, 0, Math.sin(a) * .7);
+  }))!), tomatoM());
 };
 
 // ---- cachorro-quente ----

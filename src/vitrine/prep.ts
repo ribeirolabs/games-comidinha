@@ -34,10 +34,10 @@ const ovo = (ks: number[], shot: Shot) => (): View => {
   return { world: w, shot };
 };
 export const views: Record<string, () => View> = {
-  tomate: game('tomato'), cenoura: game('carrot'), brocolis: game('broccoli'),
-  tomatePerto: near('tomato'), cenouraPerto: near('carrot', .9), brocolisPerto: near('broccoli', .9),
-  meio: () => { const w = bench(4); (['tomato', 'carrot', 'broccoli'] as VegId[]).forEach((id, j) => [.25, .5, .75].forEach((k, i) => put(w, veg(id, .13, k).obj, (i - 1) * 1.9, 0, (j - 1) * 1.4))); return { world: w, shot: { t: [0, .2, 0], w: 6.4, h: 4.4, pitch: .82 } }; },
-  pratos: () => { const w = bench(4); (['tomato', 'carrot', 'broccoli'] as VegId[]).forEach((id, i) => { put(w, makePlate(1), (i - 1) * 2.4, 0, 0); put(w, veg(id, 0, 1).obj, (i - 1) * 2.4, .08, 0); }); return { world: w, shot: { t: [0, .2, 0], w: 12, h: 5, pitch: .3 } }; },
+  cenoura: game('carrot'), brocolis: game('broccoli'),
+  cenouraPerto: near('carrot', .9), brocolisPerto: near('broccoli', .9),
+  meio: () => { const w = bench(4); (['carrot', 'broccoli'] as VegId[]).forEach((id, j) => [.25, .5, .75].forEach((k, i) => put(w, veg(id, .13, k).obj, (i - 1) * 1.9, 0, (j - 1) * 1.4))); return { world: w, shot: { t: [0, .2, 0], w: 6.4, h: 4.4, pitch: .82 } }; },
+  pratos: () => { const w = bench(4); (['carrot', 'broccoli'] as VegId[]).forEach((id, i) => { put(w, makePlate(1), (i - 1) * 2.4, 0, 0); put(w, veg(id, 0, 1).obj, (i - 1) * 2.4, .08, 0); }); return { world: w, shot: { t: [0, .2, 0], w: 12, h: 5, pitch: .3 } }; },
   ovo: ovo([.08, .2, .4, .5, .57, .62, .66, .72], { t: [0, .4, .1], w: 12.8, h: 7.4, pitch: .82 }),
   ovo2: ovo([.33, .5, .55, .6, .68, .74, .88, 1], { t: [0, .4, .1], w: 12.8, h: 7.4, pitch: .82 }),
   ovoFim: () => { const w = bench(4), e = makeEggBreak(), a = makeEggBreak(), r = makeRawEgg(); e.setTime(1); put(w, makePan(), -1.5, 0, .4); put(w, e.obj, -1.5, .12, .4); put(w, makePan(), 1.3, 0, .4); put(w, makeFood('egg', 0).obj, 1.3, .12, .4); put(w, a.obj, -1.2, -1.4, -1.6); put(w, r, 1.2, 0, -1.6); return { world: w, shot: { t: [0, .3, -.2], w: 6, h: 4.4, pitch: .82 } }; },

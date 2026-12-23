@@ -26,7 +26,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 - **Comida:** peixe, ovo frito, bife, arroz, feijão, tomate, cenoura, brócolis e milho. Arroz e feijão podem vir juntos (`CFG.arrozFeijao`): o fogão tem quatro bocas, frigideira na frente à esquerda e até duas panelas à direita, e a jarra enche as duas num arrasto só. Para testar: `?admin-pedido=egg,rice,beans`.
 - **Macarrões** (dentro de comida): molho vermelho, vermelho com carne moída, branco, branco com brócolis e carbonara. O primeiro, no quarto pedido, é sempre o vermelho; depois aparece um de vez em quando (`CFG.chanceMacarrao`), sem repetir até passar por todos. Para testar: `?admin-pedido=redpasta`, `meatpasta`, `whitepasta`, `brocpasta` ou `carbonara`.
 - **Queijo ralado na hora** na pizza salgada, na carbonara e nos macarrões (`src/game/grate.ts`, `CFG.ralar`): o ralador fica em cima da comida e os fiapos já caem nela.
-- **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido. A calabresa vai no **fatiador** (`src/game/slice.ts`, `CFG.fatiar`); as outras, na faca. Para testar: `?admin-pedido=pizza,pepperoni`.
+- **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido. Calabresa e tomate vão no **fatiador** (`src/game/slice.ts`, `CFG.fatiar`), também na comida e no hambúrguer; o resto, na faca. Para testar: `?admin-pedido=pizza,pepperoni,tomato`.
 - **Pizza doce** (dentro de pizza): creme de chocolate, morango e banana. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceDoce`). Para testar: `?admin-pedido=sweetpizza,berry`.
 - **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
 - **Batata frita** (dentro de lanche, `src/game/fries.ts`): cortador de grade, óleo com cesta no fogão junto da carne, caixinha no prato. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceBatata`), nunca duas seguidas. Para testar: `?admin-pedido=burger,cheese,fries` ou `hotdog,fries`.
@@ -50,7 +50,7 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 - A mãozinha sugere o arroz antes do peixe ou do ovo, porque ele demora mais.
 - No lanche, o que não está no pedido balança e volta, sem contar como erro.
 - Batata frita sem sal, para não somar mais um gesto.
-- Cogumelo, azeitona, presunto, morango e banana ainda são cortados em 4 pedaços e viram 8 fatias ao cair na tigela (a banana perde a casca sozinha). Tomate, cenoura, brócolis e milho não têm esse salto grande.
+- Cogumelo, azeitona, presunto, morango e banana ainda são cortados em 4 pedaços e viram 8 fatias ao cair na tigela (a banana perde a casca sozinha). Cenoura, brócolis e milho não têm esse salto grande.
 
 ## Endereço do jogo
 https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.

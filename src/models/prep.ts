@@ -13,7 +13,7 @@ import type { CutParts, Food } from './types';
  */
 type Geo = THREE.BufferGeometry;
 type V3 = [number, number, number];
-export type VegId = 'tomato' | 'carrot' | 'broccoli';
+export type VegId = 'carrot' | 'broccoli';
 
 // ---- fatiador ----
 const ATTR = ['position', 'normal', 'uv', 'color'] as const, SIZE = [3, 3, 2, 3], STEP = 11;
@@ -101,40 +101,6 @@ function assemble(id: VegId, plan: Plan, look: Record<Look, THREE.Material>): Fo
 }
 const parts = (id: VegId) => makeFood(id).obj.children as THREE.Mesh[];
 
-// ---- tomate ----
-/** Corte do tomate: casca, polpa, gomos com gelatina e sementes. */
-const tomatoTex = () => drawTex('prep:tomate', 512, 512, (g, w) => {
-  const r = rng(9), R = w / 2; g.fillStyle = '#c12d18'; g.fillRect(0, 0, w, w); g.translate(R, R); g.scale(R, R);
-  const f = g.createRadialGradient(0, 0, .1, 0, 0, .96); f.addColorStop(0, '#ef8f6e'); f.addColorStop(.45, '#e86f50'); f.addColorStop(.85, '#dd4b30'); f.addColorStop(1, '#d23a22');
-  g.fillStyle = f; g.beginPath(); g.arc(0, 0, .955, 0, 7); g.fill();
-  // fibras claras saindo do centro
-  for (let i = 0; i < 90; i++) { const a = r() * 7, k = .1 + r() * .5; g.strokeStyle = `rgba(255,214,190,${.1 + r() * .16})`; g.lineWidth = .008 + r() * .012; g.beginPath(); g.moveTo(Math.cos(a) * k, Math.sin(a) * k); g.lineTo(Math.cos(a + .05) * (k + .3), Math.sin(a + .05) * (k + .3)); g.stroke(); }
-  const L = 5; let a0 = .35;
-  for (let i = 0; i < L; i++) {
-    const wd = 2 * PI / L * (.9 + (i % 2) * .22 - (i === 4 ? .1 : 0)), a = a0 + .14, b = a0 + wd - .14; a0 += wd; const I = .3, O = .76, m = (a + b) / 2;
-    const path = (k: number) => { const q = k / .5, p = (t: number, d: number) => [Math.cos(t) * d, Math.sin(t) * d] as const; g.beginPath(); g.moveTo(...p(m, I + k)); g.quadraticCurveTo(...p(a + q * .5, I + .02 + k), ...p(a + q, (I + O) / 2 + .05)); g.quadraticCurveTo(...p(a + q * .5, O - k), ...p(m - (b - a) * .22, O - k)); g.quadraticCurveTo(...p(m, O + .025 - k), ...p(m + (b - a) * .22, O - k)); g.quadraticCurveTo(...p(b - q * .5, O - k), ...p(b - q, (I + O) / 2 + .05)); g.quadraticCurveTo(...p(b - q * .5, I + .02 + k), ...p(m, I + k)); };
-    path(-.012); g.fillStyle = '#f7b596'; g.fill(); path(.012); const G = g.createRadialGradient(0, 0, I, 0, 0, O); G.addColorStop(0, '#e8803a'); G.addColorStop(.5, '#dc5626'); G.addColorStop(1, '#c93a1c'); g.fillStyle = G; g.fill();
-    // sementes em gota, apontando para o centro
-    for (const [n, d] of [[3, .47], [4, .63]]) for (let j = 0; j < n; j++) {
-      const t = mix(a + .17, b - .17, (j + .5) / n) + (r() - .5) * .05, k = d + (r() - .5) * .05; g.save(); g.translate(Math.cos(t) * k, Math.sin(t) * k); g.rotate(t + (r() - .5) * .7);
-      g.fillStyle = 'rgba(240,160,70,.75)'; g.beginPath(); g.ellipse(0, 0, .072, .05, 0, 0, 7); g.fill();
-      g.fillStyle = '#f6dc9a'; g.beginPath(); g.ellipse(.004, 0, .046, .028, 0, 0, 7); g.fill(); g.fillStyle = '#fff3cd'; g.beginPath(); g.ellipse(.012, -.006, .022, .011, 0, 0, 7); g.fill(); g.restore();
-    }
-  }
-});
-function tomatoPlan(): Plan {
-  const [body, cal] = parts('tomato'), cuts = [-.29, -.165, -.04], e = [-9, ...cuts, 9], size: Plan['size'] = [], units: Unit[] = [];
-  // três rodelas e uma metade com o cabinho
-  const pose = [
-    { x: .36, z: .28, face: [.15, 1, .3], side: 1, lift: .0 }, { x: .07, z: .36, face: [-.12, 1, .3], side: 1, lift: .03 }, { x: -.31, z: .22, face: [-.2, 1, .3], side: 1, lift: .06 }, { x: .08, z: -.3, face: [-.1, .62, .8], side: -1, spin: 0 },
-  ] as const;
-  for (let i = 0; i < 4; i++) {
-    const s = slab(body.geometry, e[i], e[i + 1]), c = slab(cal.geometry, e[i], e[i + 1]).g, k: Geo[] = []; if (i) k.push(cap(s.lo, -1)); if (i < 3) { k.push(cap(s.hi, 1)); size.push(measure(s.hi)); }
-    units.push({ piece: i, g: { body: s.g!, cap: mergeGeometries(k), ...(c ? { extra: c } : {}) }, at: [0, 0, 0], ...pose[i], face: [...pose[i].face] });
-  }
-  settle(units); return { cuts, size, units };
-}
-
 // ---- cenoura ----
 /** Corte da cenoura: casca, polpa, anel claro e miolo em raios. */
 const carrotTex = () => drawTex('prep:cenoura', 256, 256, (g, w) => {
@@ -220,10 +186,10 @@ const flat = (g: Geo) => { for (const k of Object.keys(g.attributes)) if (!(ATTR
 
 /** Legume que se corta: por fora é o de foods.ts, por dentro tem miolo. 3 cortes. */
 export function makeCutVeg(id: VegId): Food {
-  const plan = memo('prep:' + id, { tomato: tomatoPlan, carrot: carrotPlan, broccoli: broccoliPlan }[id]), src = memo('prep:mat' + id, () => parts(id).map(m => m.material as THREE.Material));
+  const plan = memo('prep:' + id, { carrot: carrotPlan, broccoli: broccoliPlan }[id]), src = memo('prep:mat' + id, () => parts(id).map(m => m.material as THREE.Material));
   const inside = memo('prep:miolo' + id, () => {
-    if (id === 'broccoli') return src[0]; const map = id === 'tomato' ? tomatoTex() : carrotTex(), wet = id === 'tomato';
-    return new THREE.MeshPhysicalMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: wet ? .3 : .28, roughness: wet ? .34 : .55, clearcoat: wet ? .45 : .12, clearcoatRoughness: .3, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.18, .18) });
+    if (id === 'broccoli') return src[0]; const map = carrotTex();
+    return new THREE.MeshPhysicalMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .28, roughness: .55, clearcoat: .12, clearcoatRoughness: .3, normalMap: bumps.soft(), normalScale: new THREE.Vector2(.18, .18) });
   });
   return assemble(id, plan, { body: src[0], extra: src[1], cap: inside });
 }

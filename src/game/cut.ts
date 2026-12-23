@@ -5,17 +5,18 @@ import { ball } from '../core/shapes';
 import { clamp, dispose, mesh, mix } from '../core/util';
 import { makeFood } from '../models/foods';
 import { makeBoard, makeBowl, makeKnifeHand, makePlate } from '../models/props';
-import type { CutParts } from '../models/types';
+import { TOMATO_N, type SliceId } from '../models/slicer';
+import { NAME, type CutParts } from '../models/types';
 import { sfx } from './audio';
 import { CFG } from './config';
-import { makeCut, whole, type CutId, type KnifeId } from './food';
+import { isSliced, makeCut, whole, type CutId, type KnifeId } from './food';
 import { at, fly, local, nextStage } from './kitchen';
 import { setSlicer } from './slice';
 import { did, helping, hintNow, S, say, teach, type Hint } from './state';
 
 const FY = .26, FZ = .1, BX = -4.1;
 /** Escala de cada um na tábua, onde fica maior que na tigela. */
-const BIG: Record<KnifeId, number> = { tomato: 2.3, carrot: 2.5, broccoli: 2.2, mushroom: 2.5, corn: 2.4, ham: 2.4, olive: 2.5, berry: 2.1, banana: 2.4 };
+const BIG: Record<KnifeId, number> = { carrot: 2.5, broccoli: 2.2, mushroom: 2.5, corn: 2.4, ham: 2.4, olive: 2.5, berry: 2.1, banana: 2.4 };
 const BOWL_Z = [-1.1, .45, 2];
 /** cor da tigela de cada lugar; a mesma na bancada da pizza */
 export const BOWL_C = ['#e58560', '#70a99d', '#edb947'];
@@ -24,10 +25,11 @@ export const BOWL_C = ['#e58560', '#70a99d', '#edb947'];
  * Tábua: corta o peixe e depois cada item do pedido, que ela mesma busca na tigela (`bowls` = o que tem em cada uma).
  * Um gesto só: passar o dedo ao longo da linha, de cima para baixo. A faca anda junto com o dedo e corta enquanto passa.
  * Chegou ao fim, o corte abre e a faca vai para a próxima linha, onde ela repete. De baixo para cima também vale, então dá para ir e voltar sem soltar.
- * A calabresa não passa pela faca: a tábua dá lugar ao fatiador (slice.ts), que solta `slices` rodelas.
+ * Calabresa e tomate não passam pela faca: a tábua dá lugar ao fatiador (slice.ts), que solta `slices[id]` rodelas; `burger` = as rodelas grossas do pão.
  */
-export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[], slices = 0) {
-  const first = !withFish && todo[0] === 'pepperoni', board = makeBoard(), dishes = {} as Record<CutId, THREE.Group>, knife = makeKnifeHand(), dots: THREE.Mesh[] = [], full = {} as Record<CutId, THREE.Object3D>, home = {} as Record<CutId, [number, number, number]>;
+export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[], slices: Partial<Record<SliceId, number>> & { burger?: boolean } = {}) {
+  const thin = todo.filter(isSliced), rest = todo.filter(i => !isSliced(i)); todo = withFish ? [...rest, ...thin] : [...thin, ...rest]; // o que vai no fatiador fica junto, para ele entrar uma vez só
+  const first = !withFish && !!thin.length, board = makeBoard(), dishes = {} as Record<CutId, THREE.Group>, knife = makeKnifeHand(), dots: THREE.Mesh[] = [], full = {} as Record<CutId, THREE.Object3D>, home = {} as Record<CutId, [number, number, number]>;
   const fish = withFish ? makeFood('fish', 0) : null; let food: THREE.Object3D | null = null, c: CutParts | null = null, Q = 1;
   let stage!: THREE.Group;
   await nextStage({ w: 9.6, h: 5.7, x: -.75, z: -.2 }, g => {
@@ -36,7 +38,7 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[],
     const dm = mat.glow('#ffd84a').clone(); dm.depthTest = false; const dg = ball(.066, 12, 8);
     for (let i = 0; i < 9; i++) { const d = mesh(dg, dm); d.renderOrder = 5; d.visible = d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
     if (first) knife.position.set(3, 2.6, 7); else knife.position.set(4.5, 2.6, 1.2); g.add(knife);
-    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id), z = BOWL_Z[bowls.length < 2 ? 1 : i]; b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; dishes[id] = b; });
+    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id, slices.burger), z = BOWL_Z[bowls.length < 2 ? 1 : i]; b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; dishes[id] = b; });
   });
 
   // pos = onde a faca está na linha (0 = longe, 1 = perto); lo..hi = o trecho já percorrido neste corte
@@ -87,8 +89,9 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[],
   }
   let onBoard = !first; const slide = async (inn: boolean) => { if (inn === onBoard) return; onBoard = inn; if (inn) board.visible = true; sfx.whoosh(); await fly(board, [0, 0, inn ? .05 : -9], undefined, .4, 0); board.visible = inn; };
   if (first) board.visible = false;
+  let tool: Awaited<ReturnType<typeof setSlicer>> | null = null, left = thin.length;
   for (const id of todo) {
-    if (id === 'pepperoni') { await slide(false); const s = await setSlicer(stage, slices), held = await choose(id, s.over, s.hint(home[id])); await s.run(full[id], dishes[id], held); continue; }
+    if (isSliced(id)) { await slide(false); const s = tool ??= await setSlicer(stage), held = await choose(id, s.over, s.hint(home[id])); await s.run(id, slices[id] ?? TOMATO_N, full[id], dishes[id], held, slices.burger); dispose(full[id]); if (!--left) await s.away(); continue; }
     await slide(true); await choose(id); const f = makeCut(id), o = f.obj; o.scale.copy(full[id].scale); o.position.copy(full[id].position); stage.add(o); dispose(full[id]);
     await cutAll(o, f.cut!, BIG[id]); const parts = c!; c = null; await tween(.35, k => parts.serve?.(k)); await wait(.25);
     await fly(o, [home[id][0], .16, home[id][2]], .8, .5, 1); sfx.plop();
@@ -100,7 +103,7 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[],
    * `over` = o dedo já está em cima do fatiador: a comida encaixa ali e o arrasto continua, sem soltar. Devolve se o dedo ainda está segurando.
    */
   function choose(want: CutId, over?: (x: number, y: number) => boolean, guide?: () => Hint) {
-    let held: CutId | null = null; S.mode = 'pick'; say(over ? 'Agora pega a calabresa e passa no fatiador!' : 'Agora pega o que está no pedido!'); hintNow();
+    let held: CutId | null = null; S.mode = 'pick'; say(over ? `Agora pega ${NAME[want]} e passa no fatiador!` : 'Agora pega o que está no pedido!'); hintNow();
     const h = home[want], hint = guide ?? ((): Hint => ({ k: 'pick', a: project(at(h[0], .5, h[2])), b: project(at(0, .4, .1)) })), key = guide ? 'slice' : 'pick'; S.hint = hint;
     return new Promise<boolean>(done => {
       S.handlers.pick = {
