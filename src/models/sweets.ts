@@ -21,7 +21,7 @@ export interface CakePanObj { obj: THREE.Group; setFill(k: number): void; setDon
 export interface CakeObj { obj: THREE.Group; setFrost(id: FrostId): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; got(): Uint8Array; /** onde há creme, para o enfeite assentar no bolo onde falta */ cream: THREE.Texture; top: number }
 export interface EatObj { obj: THREE.Group; setEaten(k: number): void }
 export interface BlenderObj { obj: THREE.Group; jug: THREE.Group; setBall(f: FlavorId, k: number): void; setMilk(k: number): void; setMix(k: number): void; setLevel(k: number): void; setPour(k: number): void; setPress(k: number): void; lid: THREE.Object3D; button: Vec }
-export interface GlassObj { obj: THREE.Group; setFill(f: FlavorId, k: number): void; setWhip(k: number): void }
+export interface GlassObj { obj: THREE.Group; setFill(f: FlavorId, k: number): void; setWhip(k: number): void; setStraw(k: number): void; /** onde o canudo começa a descer (k = 0), no espaço do copo, e a inclinação dele */ strawAt: Vec; tilt: Vec }
 const TAU = PI * 2;
 const share = (key: string, make: () => Geo) => memo('doce:g:' + key, () => { const g = make(); g.userData.shared = true; return g; });
 const col = (c: string) => new THREE.Color(c), v2 = (k: number) => new THREE.Vector2(k, k), frac = (v: number) => v - Math.floor(v);
@@ -124,9 +124,13 @@ const last = [9, 9, 9, 0]; // o mesmo ponto é pedido duas vezes seguidas
 const sinkAt = (x: number, y: number) => FT * smoothstep(0, .2, -capF(x, y)) * (.72 + .5 * swirl(x, y));
 const near = (x: number, y: number) => { if (last[0] === x && last[1] === y) return [last[2], last[3]]; let d = 9, h = 0; for (let i = 1; i < zig.length; i++) { const a = zig[i - 1], b = zig[i], X = b[0] - a[0], Y = b[1] - a[1], t = clamp(((x - a[0]) * X + (y - a[1]) * Y) / (X * X + Y * Y), 0, 1), q = Math.hypot(x - a[0] - X * t, y - a[1] - Y * t); if (q < d) { d = q; h = mix(a[2], b[2], t); } } last[0] = x; last[1] = y; last[2] = d; last[3] = h; return [d, h]; };
 const WN = 1.0, whipF = memo('doce:caldaChantilly', () => blob(.24, drips(12, 7, .4, .8, .05, .068), .07));
-const style = (key: 'frost' | 'cakeSyrup' | 'whipSyrup'): Style => memo('doce:estilo' + key, () => key === 'frost'
+/** milk-shake sem chantilly: o enfeite boia na bebida, e a calda faz um caracol */
+const flatS: Surf = { key: 'raso', su: .5, smax: .47, cols: 38, rows: Array.from({ length: 15 }, (_, i) => i / 14 * .47), slope: 9, reach: () => true, kOf: s => clamp(1 - s, 0, 1), pos: (s, a, o) => o.set(Math.cos(a) * s, 1.605, Math.sin(a) * s) };
+const curl = (x: number, y: number) => { const q = Math.hypot(x, y), P = .165, n = frac(q / P - Math.atan2(y, x) / TAU); return Math.max(Math.abs(n - .5) * P - .034 - .012 * noise3(x * 9 + 9, y * 9 + 9), q - .4); };
+const style = (key: 'frost' | 'cakeSyrup' | 'whipSyrup' | 'flatSyrup'): Style => memo('doce:estilo' + key, () => key === 'frost'
   ? { key, surf: cakeS, f: capF, hour: (x, y) => Math.hypot(x, y) / 1.6, k: .12, w: .2, thick: FT, geo: () => surfGeo(cakeS, 'capa', () => FLIFT), brush: .64, speed: 12, goalS: 1.0 }
   : key === 'cakeSyrup' ? { key, surf: cakeS, f: (x, y) => near(x, y)[0] - .05 - .014 * noise3(x * 5 + 9, y * 5 + 9), hour: (x, y) => near(x, y)[1], k: .1, w: .05, thick: 0, geo: () => { const g = surfGeo(cakeS, 'fio', (s, a) => frostH(s, a) + .012 + .03 * Math.exp(-((s / .1) ** 2))); if (!g.attributes.aS) { const u = g.attributes.uv, k = cakeS.su * 2; g.setAttribute('aS', new THREE.Float32BufferAttribute(Array.from({ length: u.count }, (_, i) => sinkAt((u.getX(i) - .5) * k, (u.getY(i) - .5) * k)), 1)); } return g; }, brush: .72, speed: 12, goalS: 1.0 }
+  : key === 'flatSyrup' ? { key, surf: flatS, f: curl, hour: (x, y) => Math.hypot(x, y) / .4, k: .02, w: .03, thick: .016, geo: () => surfGeo(flatS, 'calda', () => .004), brush: .42, speed: 9, goalS: .4 }
   : { key, surf: whipS, f: whipF, hour: (x, y) => Math.hypot(x, y) / .85, k: .05, w: .06, thick: .022, geo: () => surfGeo(whipS, 'calda', () => .014), brush: .3, speed: 10, goalS: .55 });
 const FN = 160;
 const field = (z: Style) => memo('doce:campo' + z.key, () => {
@@ -180,7 +184,7 @@ function coat(z: Style, m: THREE.MeshPhysicalMaterial, uKeep: U<number>, live: b
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * emissive.r;');
   };
   const o = quiet(mesh(z.geo(), m)), obj = group(o); if (px) obj.userData.free = () => tex.dispose();
-  const fio = live && flow ? stream(streamMat(), z.surf === whipS ? .024 : .034) : null; if (fio) { obj.add(fio.o); fio.o.onBeforeRender = () => { if (!auto) fio.f.w = mix(nozzle, low, clamp((T - last - .05) / .16, 0, 1)); touch(fio.o); }; }
+  const fio = live && flow ? stream(streamMat(), z.surf === cakeS ? .034 : .024) : null; if (fio) { obj.add(fio.o); fio.o.onBeforeRender = () => { if (!auto) fio.f.w = mix(nozzle, low, clamp((T - last - .05) / .16, 0, 1)); touch(fio.o); }; }
   const self: Top = {
     obj, nozzle, mat: m, tex, got: () => px!.slice(),
     setTime(k) {
@@ -389,8 +393,10 @@ function whip(uKeep: U<number>) {
   const o = mesh(whipGeo(), m); o.frustumCulled = false; o.onBeforeRender = () => { o.castShadow = uKeep.value > .5; touch(o); }; return o;
 }
 const underWhip = (x: number, z: number) => { const r = Math.hypot(x, z); return r < .5 ? WY + WH * (1 - (r / .5) ** 1.39) + .02 : .1; }, WNOZ = 2.85;
-const shakeTop = (id: SweetId, uKeep: U<number>, live: boolean, got?: Uint8Array): Top => id === 'cherry' ? cherries([[.03, WY + WH + .1, 0, .3, .95]], uKeep, WNOZ, 1) : id === 'syrup' ? coat(style('whipSyrup'), sauceMat(), uKeep, live, WNOZ, underWhip, true, got) : rain(grains(whipS, 64, .86, 1, () => .006), uKeep, live, WNOZ, .4, underWhip, got);
-export const makeShakeTop = (id: SweetId): ToppingObj => shakeTop(id, { value: 1 }, true);
+const underFlat = (x: number, z: number) => Math.hypot(x, z) < .47 ? 1.61 : .1, FNOZ = 2.25;
+const shakeTop = (id: SweetId, uKeep: U<number>, live: boolean, whip: boolean, got?: Uint8Array): Top => !whip ? id === 'cherry' ? cherries([[-.13, 1.67, .13, .3, .95]], uKeep, FNOZ, 1) : id === 'syrup' ? coat(style('flatSyrup'), sauceMat(), uKeep, live, FNOZ, underFlat, true, got) : rain(grains(flatS, 46, .4, .9, () => .002), uKeep, live, FNOZ, .38, underFlat, got) : id === 'cherry' ? cherries([[.03, WY + WH + .1, 0, .3, .95]], uKeep, WNOZ, 1) : id === 'syrup' ? coat(style('whipSyrup'), sauceMat(), uKeep, live, WNOZ, underWhip, true, got) : rain(grains(whipS, 64, .86, 1, () => .006), uKeep, live, WNOZ, .4, underWhip, got);
+/** `whip` = em cima do chantilly; sem ele, na própria bebida */
+export const makeShakeTop = (id: SweetId, whip = true): ToppingObj => shakeTop(id, { value: 1 }, true, whip);
 
 // ---- copo alto ----
 const SHAKE: Record<FlavorId, [string, string]> = { strawberry: ['#e8667a', '#f7a5ab'], chocolate: ['#6b3d29', '#a06c4d'], vanilla: ['#f6bd58', '#ffd68c'] }, MILK = '#fdf8ec';
@@ -403,23 +409,42 @@ const cup = () => cached('doce:copo', () => {
   const shell = tidy(lathe([[.11, .2], [.2, .235], [.29, .32], [.345, .47], [.435, 1.1], [.505, 1.6], [.51, 1.66]], 32)), foot = tidy(lathe([[0, .0], [.37, 0], [.395, .025], [.385, .05], [.22, .085], [.115, .125], [.1, .17], [.13, .215], [.2, .25], [0, .25]], 32)), rim = tidy(new THREE.TorusGeometry(.502, .021, 8, 36).rotateX(PI / 2).translate(0, 1.665, 0)), ring = tidy(new THREE.TorusGeometry(.352, .014, 6, 32).rotateX(PI / 2).translate(0, .475, 0)); weldNormals(shell); weldNormals(foot);
   return group(contact(.4, .4, .55), clear(mesh(shell, glassMat())), clear(mesh(mergeGeometries([foot, rim, ring])!, glassRim()), 2));
 });
-const straw = () => cached('doce:canudo', () => {
+export const straw = () => cached('doce:canudo', () => {
   const map = drawTex('doce:canudo', 64, 64, (g, w, h) => { g.fillStyle = '#fbf3e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#d4574c'; for (const o of [-h, 0, h]) { g.beginPath(); g.moveTo(0, o); g.lineTo(w, o + h); g.lineTo(w, o + h * 1.5); g.lineTo(0, o + h * .5); g.fill(); } }), t = memo('doce:canudoT', () => { const q = map.clone(); q.repeat.set(1, 9); q.needsUpdate = true; return q; });
   const g = tidy(new THREE.CylinderGeometry(.058, .058, 2.45, 14, 1, true).translate(0, 1.225, 0)), lip = tidy(new THREE.TorusGeometry(.052, .01, 5, 14).rotateX(PI / 2).translate(0, 2.45, 0)), hole = tidy(new THREE.CircleGeometry(.05, 14).rotateX(-PI / 2).translate(0, 2.43, 0));
   return group(mesh(g, memo('doce:canudoM', () => new THREE.MeshStandardMaterial({ map: t, roughness: .8 }))), mesh(lip, mat.paint('#fbf3e6')), mesh(hole, mat.paint('#5a2f28')));
 });
-const STRAW: Vec = [-.1, .42, .02];
+const STRAW: Vec = [-.1, .42, .02], TILT: Vec = [-.12, 0, -.235];
 function glass(uKeep: U<number>) {
-  const obj = group(cup()), q = liquid(cupIn, obj, 1.62), w = whip(uKeep), s = straw(); s.rotation.set(-.12, 0, -.235); obj.add(q.o, w, s); let id: FlavorId | null = null; q.u.uMix.value = 1; w.visible = s.visible = false;
+  const obj = group(cup()), q = liquid(cupIn, obj, 1.62), w = whip(uKeep), s = straw(); s.rotation.set(...TILT); obj.add(q.o, w, s); let id: FlavorId | null = null; q.u.uMix.value = 1; w.visible = s.visible = false;
   const drop = (k: number) => { s.visible = k > 0; const f = 1 - k * k; s.position.set(STRAW[0], STRAW[1], STRAW[2]).addScaledVector(T3.set(.232, .965, -.12), f * 1.6); };
   return { obj, w, drop, fill(f: FlavorId, k: number) { if (f !== id) { id = f; q.u.uA.value.set(MILK); q.u.uB.value.set(SHAKE[f][0]); q.u.uC.value.set(SHAKE[f][1]); } q.o.visible = k > .004; q.level = mix(cupIn.p[0][0], FULL, clamp(k, 0, 1)); } };
 }
-/** Copo alto. No fim do chantilly entra o canudo. */
-export function makeGlass(): GlassObj { const u = { value: 0 }, g = glass(u); return { obj: g.obj, setFill: g.fill, setWhip(k) { k = clamp(k, 0, 1); u.value = clamp(k / .7, 0, 1); g.w.visible = k > .01; g.drop(clamp((k - .68) / .32, 0, 1)); } }; }
-export function makeShake(flavor: FlavorId, sweets: SweetId[], got?: Got): EatObj {
-  const u = { value: 1 }, g = glass(u), tops = group(...sweets.map(s => shakeTop(s, u, false, got?.(s)).obj)); g.obj.add(tops); g.fill(flavor, 1); g.w.visible = true; g.drop(1);
-  return { obj: g.obj, setEaten(k) { k = clamp(k, 0, 1); u.value = 1 - clamp(k / .42, 0, 1); g.w.visible = tops.visible = u.value > .02; g.fill(flavor, 1 - clamp((k - .3) / .68, 0, 1)); } };
+/** Copo alto. O chantilly e o canudo entram quando ela põe. */
+export function makeGlass(): GlassObj { const u = { value: 0 }, g = glass(u); return { obj: g.obj, setFill: g.fill, strawAt: [STRAW[0] + .232 * 1.6, STRAW[1] + .965 * 1.6, STRAW[2] - .12 * 1.6], tilt: TILT, setWhip(k) { u.value = clamp(k, 0, 1); g.w.visible = k > .01; }, setStraw: k => g.drop(clamp(k, 0, 1)) }; }
+export function makeShake(flavor: FlavorId, sweets: SweetId[], got?: Got, whip = true): EatObj {
+  const u = { value: 1 }, g = glass(u), tops = group(...sweets.map(s => shakeTop(s, u, false, whip, got?.(s)).obj)); g.obj.add(tops); g.fill(flavor, 1); g.w.visible = whip; g.drop(1);
+  return { obj: g.obj, setEaten(k) { k = clamp(k, 0, 1); u.value = 1 - clamp(k / .42, 0, 1); tops.visible = u.value > .02; g.w.visible = whip && tops.visible; g.fill(flavor, 1 - clamp((k - .3) / .68, 0, 1)); } };
 }
+
+/** Altura do chantilly com `k` já posto, no espaço do copo. */
+export const whipTop = (k: number) => WY + WH * clamp(k, 0, 1);
+/** Garrafa de chantilly, em pé, bico para cima: ela vira de ponta-cabeça. O desenho na frente é um montinho de chantilly. */
+export const SIPHON_LIP: Vec = [0, 1.79, 0];
+export const makeSiphon = (): THREE.Group => cached('doce:sifao', () => {
+  const body = tidy(lathe([[0, 0], [.3, 0], [.335, .02], [.345, .07], [.345, .92], [.325, 1.02], [.25, 1.13], [.17, 1.19], [.16, 1.22]], 40)), band = tidy(lathe([[.346, .16], [.352, .165], [.352, .86], [.346, .865]], 40)), head = tidy(lathe([[.16, 1.2], [.205, 1.21], [.21, 1.235], [.205, 1.36], [.16, 1.4], [.07, 1.42]], 32)), nib = tidy(lathe([[.07, 1.4], [.085, 1.43], [.08, 1.55], [.06, 1.68], [.046, 1.78], [.03, 1.79], [.02, 1.74]], 20)), lever = tidy(tube([[.12, 1.33, 0], [.3, 1.37, 0], [.42, 1.28, 0], [.47, 1.08, 0]], t => .036 + .012 * smoothstep(.7, 1, t), 18, 8));
+  for (const g of [body, band, head, nib, lever]) weldNormals(g);
+  const draw = drawTex('doce:rotuloChantilly', 256, 256, (g, w) => {
+    g.fillStyle = '#5f9c92'; g.fillRect(0, 0, w, w); g.translate(w / 2, w / 2); g.scale(w / 2, w / 2); const puff = (x: number, y: number, a: number, b: number) => { g.fillStyle = '#e9d6bd'; g.beginPath(); g.ellipse(x, y + .05, a, b, -.12, 0, 7); g.fill(); g.fillStyle = '#fff8ea'; g.beginPath(); g.ellipse(x, y, a, b, -.12, 0, 7); g.fill(); };
+    puff(0, .42, .62, .2); puff(.02, .16, .47, .18); puff(-.01, -.09, .32, .16); puff(.02, -.31, .18, .13); g.fillStyle = '#fff8ea'; g.beginPath(); g.moveTo(-.12, -.33); g.quadraticCurveTo(.0, -.5, .1, -.66); g.quadraticCurveTo(.14, -.45, .17, -.31); g.fill();
+  }), n = 16, P: number[] = [], U: number[] = [], I: number[] = []; for (let i = 0; i <= n; i++) for (const v of [0, 1]) { const a = (i / n - .5) * 1.9; P.push(Math.sin(a) * .356, .2 + v * .62, Math.cos(a) * .356); U.push(i / n, v); if (i && v) { const k = i * 2; I.push(k - 2, k, k - 1, k - 1, k, k + 1); } }
+  const tag = new THREE.BufferGeometry(); tag.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); tag.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); tag.setIndex(I); tag.computeVertexNormals();
+  return group(contact(.36, .36, .55), mesh(body, mat.steel('#cdd1d0', .38)), mesh(band, mat.enamel('#5f9c92')), mesh(tag, memo('doce:rotuloChantillyM', () => new THREE.MeshStandardMaterial({ map: draw, roughness: .7 }))), mesh(mergeGeometries([head, lever])!, mat.enamel('#d9654a')), mesh(nib, mat.enamel('#f3e8d6')));
+});
+/** Potinho com os canudos. O que ela pega fica por conta do jogo (`straw`). */
+export const makeStrawJar = (): THREE.Group => { const g = group(cached('doce:potinhoCanudo', () => { const j = tidy(lathe([[0, .0], [.27, 0], [.3, .02], [.33, .4], [.345, .78], [.33, .8], [.31, .78], [.29, .3], [0, .06]], 36)); weldNormals(j); return group(contact(.34, .34, .55), mesh(j, mat.enamel('#e8b04a'))); })); for (const [x, z, a, b] of [[-.1, -.09, -.05, .09], [.1, -.1, -.06, -.1]]) { const s = straw(); s.position.set(x, .06, z); s.rotation.set(a, 0, b); s.scale.setScalar(.95); g.add(s); } return g; };
+/** Para o desenho do pedido: a garrafa e um montinho de chantilly. */
+export function makeWhipIcon(): THREE.Group { const g = whip({ value: 1 }), s = makeSiphon(); g.position.set(.62, -WY + .02, .42); g.scale.setScalar(1); s.position.set(-.3, 0, -.1); return group(s, g); }
 
 // ---- liquidificador ----
 const JY = .76, jugIn: Inside = { key: 'jarra', p: [[.1, .345], [.2, .385], [1.26, .545]] }, MIXED = .98;

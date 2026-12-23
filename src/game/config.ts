@@ -28,6 +28,8 @@ export const CFG = {
   bisnaga: { min: 1.5, basta: .85 },
   /** calda, granulado, cobertura do bolo e molho do macarrão ficam só onde ela passou. Com `basta` está pronto, ao soltar ou depois de `espera` segundos sem cair nada novo */
   calda: { basta: .7, espera: .8 },
+  /** milk-shake: chance de o cliente pedir chantilly, e por quantos segundos ela segura a garrafa até ele ficar inteiro */
+  chantilly: { chance: .6, segundos: 1.7 },
   /** quanto o dedo passeia para misturar (unidades do jogo; uma volta tem uns 4) */
   mexer: 7,
   /** ralar o queijo: segundos com o dedo se mexendo */
@@ -64,7 +66,7 @@ export function bag<T>(all: readonly T[], first?: T) { // `first` = o primeiro d
 }
 const protein = bag<FoodId>(['fish', 'egg', 'steak']), sideDish = bag<FoodId>(['rice', 'beans', ...VEG]), pot = bag<FoodId>(['rice', 'beans']), veg = bag<FoodId>(VEG);
 const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) }, fill = bag<FruitId | CandyId>(FILLS, 'candy'), pair = bag<(FruitId | CandyId)[]>([['berry', 'candy'], ['banana', 'candy'], ['berry', 'banana']]);
-const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'mayo', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
+const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'mayo', 'lettuce', 'pepperoni', 'onion', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
 const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS); type Kind = 'icecream' | 'cake' | 'shake'; let nSweet = 0, cones = 0, wasCone = false, line: Kind[] = [], lastKind: Kind = 'icecream';
 const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** Sorvete, bolo e milk-shake, sem repetir até passar pelos três. Na primeira volta o sorvete (que será a casquinha) vem em primeiro ou em segundo. */
@@ -72,9 +74,9 @@ function kind(): Kind {
   if (!line.length) { line = shuffle<Kind>(['icecream', 'cake', 'shake']); if (!cones) { line = line.filter(k => k !== 'icecream'); line.splice(Math.random() < CFG.casquinhaLogo ? 0 : 1, 0, 'icecream'); } else if (line[0] === lastKind) line.push(line.shift()!); }
   return lastKind = line.shift()!;
 }
-/** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: na taça, uma bola (duas depois dos fáceis) e uma cobertura; na casquinha, bolas empilhadas, sem repetir sabor, na ordem do pedido (de baixo para cima). Bolo: cobertura e enfeite. Milk-shake: sabor e enfeite. */
+/** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: na taça, uma bola (duas depois dos fáceis) e uma cobertura; na casquinha, bolas empilhadas, sem repetir sabor, na ordem do pedido (de baixo para cima). Bolo: cobertura e enfeite. Milk-shake: sabor, chantilly às vezes, e enfeite. */
 export function randomDessert(): FoodId[] {
-  const k = nSweet ? kind() : 'icecream'; if (k !== 'icecream') { nSweet++; return [k, k === 'cake' ? frost() : flavor(), sweet()]; }
+  const k = nSweet ? kind() : 'icecream'; if (k !== 'icecream') { nSweet++; return [k, k === 'cake' ? frost() : flavor(), ...(k === 'shake' && Math.random() < CFG.chantilly.chance ? ['whipped' as const] : []), sweet()]; }
   if (nSweet && !wasCone) { nSweet++; wasCone = true; const r = Math.random(), n = !cones++ ? 2 : r < CFG.bolas[0] ? 1 : r < CFG.bolas[0] + CFG.bolas[1] ? 2 : 3; return ['cone', ...shuffle([...FLAVORS]).slice(0, n), sweet()]; }
   wasCone = false; const o: FoodId[] = ['icecream', flavor()]; if (nSweet++ >= CFG.faceis - 1 && Math.random() < CFG.chanceTres) o.push(flavor()); return [...o, sweet()];
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onionM, onionSliceG } from './onion';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contact, mat } from '../core/materials';
 import { lathe, paint, tube } from '../core/shapes';
@@ -413,10 +414,10 @@ function oliveRings() {
 /** a rodela usa só a metade esquerda da textura */
 const leftHalf = (g: Geo) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .01 + u.getX(i) * .48, .01 + u.getY(i) * .98); return g; };
 
-const LOOK: Record<Exclude<TopId, CandyId>, { map?: () => THREE.Texture; rough: number }> = { pepperoni: { map: pepTex, rough: .46 }, mushroom: { map: musTex, rough: .62 }, tomato: { map: tomTex, rough: .34 }, ham: { map: hamTex, rough: .5 }, olive: { rough: .36 }, berry: { map: berryTex, rough: .36 }, banana: { map: banTex, rough: .5 } };
-const topM = (id: TopId): THREE.MeshStandardMaterial => id === 'candy' ? candyMat() : memo('pizza:rec:' + id, () => new THREE.MeshStandardMaterial({ map: LOOK[id].map?.() ?? null, vertexColors: true, roughness: LOOK[id].rough }));
-/** o que passa pela faca: a calabresa vai no fatiador (slicer.ts) */
-export type KnifeTop = Exclude<TopId, 'tomato' | 'pepperoni' | CandyId>;
+const LOOK: Record<Exclude<TopId, CandyId>, { map?: () => THREE.Texture; rough: number }> = { pepperoni: { map: pepTex, rough: .46 }, mushroom: { map: musTex, rough: .62 }, tomato: { map: tomTex, rough: .34 }, ham: { map: hamTex, rough: .5 }, olive: { rough: .36 }, onion: { rough: .42 }, berry: { map: berryTex, rough: .36 }, banana: { map: banTex, rough: .5 } };
+const topM = (id: TopId): THREE.MeshStandardMaterial => id === 'candy' ? candyMat() : id === 'onion' ? onionM() : memo('pizza:rec:' + id, () => new THREE.MeshStandardMaterial({ map: LOOK[id].map?.() ?? null, vertexColors: true, roughness: LOOK[id].rough }));
+/** o que passa pela faca: calabresa, tomate e cebola vão no fatiador (slicer.ts) */
+export type KnifeTop = Exclude<TopId, 'tomato' | 'pepperoni' | 'onion' | CandyId>;
 const PLANS: Record<KnifeTop, () => Plan> = { mushroom: mushPlan, ham: hamPlan, olive: olivePlan, berry: berryPlan, banana: bananaPlan };
 export function makeCutTopping(id: KnifeTop): Food {
   return assemble(id, memo('pizza:plano:' + id, PLANS[id]), topM(id));
@@ -435,7 +436,7 @@ const TOPG: Record<TopId, () => Geo> = {
   mushroom: () => share('mus', () => mushSlab([-.02, .055], true, true).translate(0, 0, -.055).rotateZ(PI / 2).rotateY(PI / 2).scale(.64, 1, .64)),
   // fatia quadrada de presunto, com duas pontas levantadas
   ham: () => share('pres', () => { const g = leftHalf(round([[0, .05], [.5, .05], [.85, .054], [1, .046], [1, .0], [.98, -.02], [0, -.02]], .245, 28, '#d8b8a8', sq)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getX(i) + p.getZ(i); p.setY(i, p.getY(i) + k * k * .22); } weldNormals(g); return g; }),
-  olive: () => share('azei', oliveRings), candy: candyGeo,
+  olive: () => share('azei', oliveRings), onion: onionSliceG, candy: candyGeo,
   berry: () => share('mora', () => berrySlab([-.03, .05], true, true).translate(0, 0, -.05).rotateZ(PI / 2).rotateY(PI / 2).scale(.66, 1, .66)),
   banana: () => share('bana', () => leftHalf(round([[0, .07], [.55, .072], [.9, .068], [1, .045], [1.01, .01], [.97, -.02], [0, -.02]], .255, 20, '#ecd49a'))),
 };
@@ -535,7 +536,7 @@ export function makePizza(tops: TopId[], sweet = false): PizzaObj {
   obj.userData.free = () => tex.dispose(); // chamado por dispose()
   return self;
 }
-const BAKED: Record<TopId, V3> = { candy: CANDY_BAKED, ham: [.95, .8, .74], olive: [.8, .74, .55], berry: [.86, .64, .6], banana: [.95, .74, .42], pepperoni: [.86, .72, .66], mushroom: [.74, .48, .26], tomato: [.95, .82, .7] };
+const BAKED: Record<TopId, V3> = { candy: CANDY_BAKED, ham: [.95, .8, .74], olive: [.8, .74, .55], onion: [.96, .84, .74], berry: [.86, .64, .6], banana: [.95, .74, .42], pepperoni: [.86, .72, .66], mushroom: [.74, .48, .26], tomato: [.95, .82, .7] };
 
 // ---- utensílios ----
 export interface PinObj { obj: THREE.Group; roll(d: number): void }

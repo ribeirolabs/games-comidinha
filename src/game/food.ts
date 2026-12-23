@@ -23,18 +23,18 @@ export const CAKE = 1.3, GLASS = 1.25;
 export type Veg = 'tomato' | 'carrot' | 'broccoli' | 'corn';
 /** Comidas que ela corta na tábua, com a faca. */
 export type KnifeId = Exclude<Veg, 'tomato'> | KnifeTop;
-/** Comidas que ela busca na tigela: as da faca e as do fatiador (calabresa e tomate). */
+/** Comidas que ela busca na tigela: as da faca e as do fatiador (calabresa, tomate e cebola). */
 export type CutId = KnifeId | SliceId;
-export const isSliced = (id: FoodId): id is SliceId => id === 'pepperoni' || id === 'tomato';
-const isTop = (id: FoodId): id is KnifeTop => id !== 'tomato' && id !== 'pepperoni' && ([...TOPPINGS, ...FRUITS] as FoodId[]).includes(id);
+export const isSliced = (id: FoodId): id is SliceId => id === 'pepperoni' || id === 'tomato' || id === 'onion';
+const isTop = (id: FoodId): id is KnifeTop => !isSliced(id) && ([...TOPPINGS, ...FRUITS] as FoodId[]).includes(id);
 export const isNoodle = (id: FoodId): id is NoodleId => (NOODLES as FoodId[]).includes(id);
 export const isVeg = (id: FoodId): id is Veg => (VEG as FoodId[]).includes(id);
 export const makeCut = (id: KnifeId): Food => isTop(id) ? makeCutTopping(id) : id === 'corn' ? makeCutCorn() : makeCutVeg(id);
 /** Inteira, na tigela. */
 export const whole = (id: CutId, burger = false): THREE.Object3D => isSliced(id) ? halfInBowl(id, burger) : isTop(id) ? makeCutTopping(id).obj : makeFood(id).obj;
-/** Meia calabresa ou meio tomate, deitados na tigela com a face cortada à vista. Em `userData.half`, o modelo que o fatiador gasta. */
-export const LYING: Record<SliceId, { x: number; y: number; z: number; dx: number; dy: number; dz: number }> = { pepperoni: { x: 0, y: .95, z: -1.25, dx: -.38, dy: .24, dz: .44 }, tomato: { x: 0, y: 1.05, z: -1.9, dx: -.16, dy: .47, dz: .26 } };
-function halfInBowl(id: SliceId, burger: boolean) { const h = makeHalf(id, burger && id === 'tomato'), g = new THREE.Group(); g.add(h.obj); const l = LYING[id]; h.obj.rotation.set(l.x, l.y, l.z, 'YXZ'); h.obj.position.set(l.dx, l.dy, l.dz); g.userData.half = h; return g; }
+/** Meia calabresa, meio tomate ou meia cebola, deitados na tigela com a face cortada à vista. Em `userData.half`, o modelo que o fatiador gasta. */
+export const LYING: Record<SliceId, { x: number; y: number; z: number; dx: number; dy: number; dz: number }> = { pepperoni: { x: 0, y: .95, z: -1.25, dx: -.38, dy: .24, dz: .44 }, tomato: { x: 0, y: 1.05, z: -1.9, dx: -.16, dy: .47, dz: .26 }, onion: { x: 0, y: 1.05, z: -1.9, dx: -.16, dy: .48, dz: .26 } };
+function halfInBowl(id: SliceId, burger: boolean) { const h = makeHalf(id, burger), g = new THREE.Group(); g.add(h.obj); const l = LYING[id]; h.obj.rotation.set(l.x, l.y, l.z, 'YXZ'); h.obj.position.set(l.dx, l.dy, l.dz); g.userData.half = h; return g; }
 /** A comida como ela vai no prato: peixe em postas, legumes e recheios cortados. */
 export function served(id: FoodId, v = 1): Food {
   if (id === 'tomato') return { obj: makeTomatoSlices(), id, done: 1, setDone() { /* não vai ao fogo */ } };
@@ -65,7 +65,7 @@ export function plated(items: { id: FoodId; v: number; sauce?: Uint8Array }[]): 
   if (id === 'icecream') { const c = makeIceCream(rest.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), got); c.obj.position.y = .14; c.obj.scale.setScalar(1.5); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'cone') { const c = makeCone(...coneOf(rest), got), n = c.count; c.obj.position.y = .13; c.obj.scale.setScalar(IN_HAND[n - 1]); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0], hold: { cone: c.cone, n, tall: c.tall } }); }
   else if (id === 'cake') { const c = makeCakeDone(rest.find((i): i is FrostId => (FROSTS as FoodId[]).includes(i)) ?? 'whitefrost', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), v, got); c.obj.position.y = .13; c.obj.scale.setScalar(CAKE); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
-  else if (id === 'shake') { const c = makeShake(rest.find((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)) ?? 'vanilla', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), got); c.obj.position.y = .13; c.obj.scale.setScalar(GLASS); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
+  else if (id === 'shake') { const c = makeShake(rest.find((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)) ?? 'vanilla', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), got, rest.includes('whipped')); c.obj.position.y = .13; c.obj.scale.setScalar(GLASS); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
   else if (isNoodle(id)) { const b = items[1]?.v ?? 1, c = makeNoodles(id, v, b); c.complete(items[0].sauce); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
   else if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza(rest as ToppingId[], id === 'sweetpizza'); p.complete(v, items[0].sauce); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }

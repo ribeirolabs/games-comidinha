@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeWorld, photo, type Shot } from '../core/engine';
 import { makeKitchenRoom, makeKitchenWorld, makePlate } from '../models/props';
 import { makeOven, OVEN_IN } from '../models/pizza';
-import { BLENDER_LIP, makeBatterBowl, makeBlender, makeCake, makeCakeDone, makeCakePan, makeCakeTop, makeFrostBowl, makeGlass, makeMilkJug, makeShake, makeShakeTop, makeSpatula } from '../models/sweets';
+import { BLENDER_LIP, makeBatterBowl, makeBlender, makeCake, makeCakeDone, makeCakePan, makeCakeTop, makeFrostBowl, makeGlass, makeMilkJug, makeShake, makeShakeTop, makeSiphon, makeSpatula, makeStrawJar, makeWhipIcon } from '../models/sweets';
 import { FLAVORS, FROSTS, SWEETS, type FlavorId, type FrostId, type SweetId } from '../models/types';
 import type { View } from '../vitrine';
 
@@ -17,7 +17,7 @@ const row = (w: W, l: THREE.Object3D[], d = 3.2, s = 1.3, z = .2, dish = 1.55) =
 /** montado em pedaços, como na partida */
 const built = (f: FrostId | null, sw: SweetId[] = [], v = 1, k = 1) => { const c = makeCake(v), g = new THREE.Group(); g.add(c.obj); if (f) { c.setFrost(f); c.fill(1); } for (const s of sw) { const t = makeCakeTop(s); t.setTime(k); g.add(t.obj); } return g; };
 const done = (f: FrostId, sw: SweetId[], e = 0, v = 1) => { const c = makeCakeDone(f, sw, v); c.setEaten(e); return c.obj; };
-const glass = (f: FlavorId, k: number, w: number, sw: SweetId[] = [], q = 1) => { const c = makeGlass(), g = new THREE.Group(); c.setFill(f, k); c.setWhip(w); g.add(c.obj); for (const s of sw) { const t = makeShakeTop(s); t.setTime(q); g.add(t.obj); } return g; };
+const glass = (f: FlavorId, k: number, w: number, sw: SweetId[] = [], q = 1) => { const c = makeGlass(), g = new THREE.Group(); c.setFill(f, k); c.setWhip(w / .7); c.setStraw((w - .7) / .3); g.add(c.obj); for (const s of sw) { const t = makeShakeTop(s); t.setTime(q); g.add(t.obj); } return g; };
 const shake = (f: FlavorId, sw: SweetId[], e = 0) => { const c = makeShake(f, sw); c.setEaten(e); return c.obj; };
 /** dedo passando em meio segundo */
 type P = { g: THREE.Object3D; paint(x: number, z: number, dt: number): number; fill(k: number): void; way: number[][]; stop?: number; fillAt?: boolean };
@@ -57,6 +57,8 @@ export const views: Record<string, () => View> = {
   servir: scene(K, w => { [0, .35, .7].forEach((k, i) => { const b = blender('strawberry', 1, 1, 1), x = (i - 1) * 3.6, a = .5 + k; b.jug.rotation.z = a; b.jug.scale.setScalar(1.2 / 1.2); b.setPour(k + .1); put(w, b.obj, x + .6, 0, .2, 1.2); const c = Math.cos(a), n = Math.sin(a); b.jug.position.set(-.5 - (BLENDER_LIP[0] * c - BLENDER_LIP[1] * n), 2.3 - (BLENDER_LIP[0] * n + BLENDER_LIP[1] * c), 0); b.obj.children[0].visible = b.obj.children[1].visible = false; put(w, glass('strawberry', k + .1, 0), x, 0, .2, 1.2); }); }),
   copos: scene(K, w => [glass('strawberry', .5, 0), glass('chocolate', 1, .35), glass('vanilla', 1, 1), glass('chocolate', 1, 1)].forEach((g, i) => put(w, g, (i - 1.5) * 2.2, 0, .8, 1.5))),
   coposTopo: scene(K, w => [glass('strawberry', 1, 1, ['syrup']), glass('chocolate', 1, 1, ['sprinkles']), glass('vanilla', 1, 1, ['cherry', 'syrup'])].forEach((g, i) => put(w, g, (i - 1) * 2.8, 0, .8, 1.5))),
+  semChantilly: scene(N(4.6, [.1, 1.5, 0], .6), w => (['syrup', 'sprinkles', 'cherry'] as const).forEach((s, i) => put(w, makeShake((['strawberry', 'vanilla', 'chocolate'] as const)[i], [s], undefined, false).obj, i * 1.6 - 1.6, 0, 0, 1.2))),
+  garrafa: scene(N(3.6, [0, 1, 0], .5), w => { put(w, makeSiphon(), -1.5, 0, 0); put(w, makeStrawJar(), 0, 0, 0); put(w, makeWhipIcon(), 1.7, 0, 0); }),
   copoPerto: scene(N(4.6, [.1, 1.5, 0], .5), w => [shake('strawberry', ['cherry', 'syrup']), glass('strawberry', 1, 1, ['cherry', 'syrup'])].forEach((g, i) => put(w, g, i * 1.9 - .95, 0, 0, 1.2))),
   copoDedo: finger(K, () => [whipped('strawberry', 'syrup', [[-.5, 0], [0, 0]]), whipped('strawberry', 'syrup', [[-.5, 0], [.5, 0]]), whipped('chocolate', 'sprinkles', [[-.5, 0], [.4, 0]])], 2.8, 1.5, 0),
   bebido: scene(K, w => [.2, .38, .7, 1].forEach((k, i) => put(w, shake((['strawberry', 'chocolate', 'vanilla', 'strawberry'] as const)[i], ['cherry', 'syrup'], k), (i - 1.5) * 2.2, 0, .8, 1.5))),

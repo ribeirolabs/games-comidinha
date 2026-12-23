@@ -26,7 +26,7 @@ export const BOWL_C = ['#e58560', '#70a99d', '#edb947'];
  * Tábua: corta o peixe e depois cada item do pedido, que ela mesma busca na tigela (`bowls` = o que tem em cada uma).
  * Um gesto só: passar o dedo ao longo da linha, de cima para baixo. A faca anda junto com o dedo e corta enquanto passa.
  * Chegou ao fim, o corte abre e a faca vai para a próxima linha, onde ela repete. De baixo para cima também vale, então dá para ir e voltar sem soltar.
- * Calabresa e tomate não passam pela faca: a tábua dá lugar ao fatiador (slice.ts), que solta `slices[id]` rodelas; `burger` = as rodelas grossas do pão.
+ * Calabresa, tomate e cebola não passam pela faca: a tábua dá lugar ao fatiador (slice.ts), que solta `slices[id]` rodelas; `burger` = as rodelas grossas do pão.
  */
 export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[], slices: Partial<Record<SliceId, number>> & { burger?: boolean } = {}) {
   const thin = todo.filter(isSliced), rest = todo.filter(i => !isSliced(i)); todo = withFish ? [...rest, ...thin] : [...thin, ...rest]; // o que vai no fatiador fica junto, para ele entrar uma vez só

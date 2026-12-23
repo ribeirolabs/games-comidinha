@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ball, lathe, paint } from '../core/shapes';
 import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex, rep, tileNoise } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
+import { makeBurgerOnion, makeHotOnion, OH } from './onion';
 import { tidy, weldNormals } from './leve';
 import type { ExtraId, SnackId } from './types';
 
@@ -15,7 +16,7 @@ type RGB = [number, number, number];
 type V3 = [number, number, number];
 type Three<T> = [T, T, T];
 type Geo = THREE.BufferGeometry;
-export type PartId = 'bunBottom' | 'bunTop' | 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'hotbun' | 'sausage';
+export type PartId = 'bunBottom' | 'bunTop' | 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'onion' | 'hotonion' | 'hotbun' | 'sausage';
 export interface Part {
   obj: THREE.Group;
   /** quanto sobe a pilha */
@@ -306,6 +307,7 @@ export function makePart(id: PartId, done = 1): Part {
   }
   if (id === 'cheese' || id === 'lettuce') { const o = id === 'cheese' ? makeCheese() : makeLettuce(); return { obj: group(o), h: id === 'cheese' ? CH : LH, setDone: still, fit(k) { o.morphTargetInfluences![0] = k; } }; }
   if (id === 'tomato') return { obj: group(makeTomato()), h: TM, setDone: still };
+  if (id === 'onion') return { obj: group(makeBurgerOnion()), h: OH, setDone: still }; if (id === 'hotonion') { const o = makeHotOnion(); return { obj: o.obj, h: 0, setDone: still, fit: o.fit }; }
   return { obj: id === 'bunTop' ? makeBunTop() : id === 'bunBottom' ? makeBunBottom() : makeHotbun(), h: id === 'bunTop' ? TOP_H : id === 'bunBottom' ? .3 : .46, setDone: still };
 }
 
@@ -386,7 +388,7 @@ export function makeSnack(id: SnackId, extras: (ExtraId | 'patty')[], v = 1, sau
   const g = group();
   if (id === 'hotdog') {
     const s = makePart('sausage', v).obj; s.position.y = SAUSAGE_Y; g.add(makePart('hotbun').obj, s);
-    for (const e of extras) if (isSauce(e)) { const q = makeSquirt(e), s = sauce?.(e); if (s) q.show(s); else q.setTime(1); g.add(q.obj); }
+    for (const e of extras) if (e === 'onion') { const o = makePart('hotonion'); o.fit!(1); o.obj.position.y = SAUSAGE_Y; g.add(o.obj); } else if (isSauce(e)) { const q = makeSquirt(e), s = sauce?.(e); if (s) q.show(s); else q.setTime(1); g.add(q.obj); }
     return g;
   }
   const mid = extras.filter(e => !isSauce(e)) as PartId[]; let y = 0;

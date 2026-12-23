@@ -10,8 +10,8 @@ import { at, fly, local } from './kitchen';
 import { S, say, type Hint } from './state';
 
 /**
- * Calabresa e tomate no fatiador: um arrasto só, da tigela até a rampa e para lá e para cá em cima da lâmina (o mesmo gesto do ralador, `rub`).
- * As rodelas caem uma a uma na tigela de onde a metade saiu. São as mesmas que depois vão para a pizza, o prato ou o pão, na mesma conta. Com os dois no pedido, o fatiador fica e só troca o alimento.
+ * Calabresa, tomate e cebola no fatiador: um arrasto só, da tigela até a rampa e para lá e para cá em cima da lâmina (o mesmo gesto do ralador, `rub`).
+ * As rodelas caem uma a uma na tigela de onde a metade saiu. São as mesmas que depois vão para a pizza, o prato ou o pão, na mesma conta. Com mais de um no pedido, o fatiador fica e só troca o alimento.
  */
 const K = 1.2, /** altura e lugar da lâmina */ Y = SLICER.y * K, Z = -.35, /** tamanho da calabresa e da tigela embaixo do fatiador */ BIG = 1.32 * K, BOWL: Vec3 = [0, 0, 1.55], RUN = .62 * K, LIFT = Y + .8;
 const TOP = Y - .12, SLOPE = Math.tan(SLICER.tilt);
@@ -41,4 +41,4 @@ export async function setSlicer(stage: THREE.Group) {
   };
 }
 /** O que esta etapa usa, para preparar no carregamento. */
-export function sliceExtras(): THREE.Object3D[] { return [makeSlicer(), ...([['pepperoni', false], ['tomato', false], ['tomato', true]] as const).flatMap(([id, b]) => { const p = makePile(id, 8, b), h = makeHalf(id, b); p.show(8); h.setGrip(.5); return [h.obj, p.obj]; })]; }
+export function sliceExtras(): THREE.Object3D[] { return [makeSlicer(), ...([['pepperoni', false], ['tomato', false], ['tomato', true], ['onion', false], ['onion', true]] as const).flatMap(([id, b]) => { const p = makePile(id, 8, b), h = makeHalf(id, b); p.show(8); h.setGrip(.5); return [h.obj, p.obj]; })]; }

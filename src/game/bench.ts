@@ -61,7 +61,7 @@ export async function bench(b: Bench, tools: Tool[]) {
   const stop = onTick(dt => {
     if (S.mode === 'plate') bell.obj.scale.setScalar(ready() ? 1 + Math.abs(Math.sin(T * 5)) * .1 : 1); halo.visible = !!drag; if (!drag || !pours(drag)) return;
     const t = drag, p = t.pour!, o = t.o, e = 1 - Math.exp(-dt * 18); turn += ((over ? 1 : 0) - turn) * e; o.rotation.z = p.tip * turn; o.position.set(o.position.x + (aim[0] - o.position.x) * e, o.position.y + (aim[1] - o.position.y) * e, o.position.z + (aim[2] - o.position.z) * e);
-    if (!over || turn < .8) return; const a = p.paint(tx, tz - b.z, dt); still = a > (amt.get(t) ?? 0) ? 0 : still + dt; amt.set(t, a); if (T - tick > .22) { tick = T; p.sound(); } if (a > .97 || a >= CFG.calda.basta && still > CFG.calda.espera) { drag = null; void endPour(t); }
+    if (over) aim[1] = p.y - (p.lip[0] * Math.sin(p.tip) + p.lip[1] * Math.cos(p.tip)); /* o bico sobe junto com o que cresce (chantilly) */ if (!over || turn < .8) return; const a = p.paint(tx, tz - b.z, dt); still = a > (amt.get(t) ?? 0) ? 0 : still + dt; amt.set(t, a); if (T - tick > .22) { tick = T; p.sound(); } if (a > .97 || a >= CFG.calda.basta && still > CFG.calda.espera) { drag = null; void endPour(t); }
   });
   S.handlers.plate = {
     down(x, y) {

@@ -7,6 +7,7 @@ import { clamp, fbm, group, mesh, mix, PI, rng, smooth, smoothstep } from '../co
 import { share } from './carbonara';
 import { makeFood } from './foods';
 import { worn } from './grater';
+import { burgerOnion, ONI, onionFaceG, onionHalfG, onionM, onionSliceG } from './onion';
 import { cached, cbox, coin, weldNormals } from './leve';
 import { PEP, pepFaceG, pepHalfG, pepM, pepSliceG, tomM, tomSliceG } from './pizza';
 import { burgerTomato } from './snack';
@@ -31,13 +32,16 @@ export const makeSlicer = (): THREE.Group => cached('fatiador', () => {
   return group(ramp, mesh(mergeGeometries(legs)!, mat.wood('claro')));
 });
 
-/** O que vai no fatiador. `burger` = o tomate do hambúrguer, com a rodela dele. */
-export type SliceId = 'pepperoni' | 'tomato';
+/** O que vai no fatiador. `burger` = o tomate e a cebola do hambúrguer, com a rodela grossa deles. */
+export type SliceId = 'pepperoni' | 'tomato' | 'onion';
 /** meio tomate comprido: raio, altura e quanto dele vira rodela */
 const TOM = { r: .322, l: .74, cut: .64 };
+const key = (id: SliceId, burger: boolean) => !burger || id === 'pepperoni' ? id : id === 'onion' ? 'onionBurger' : 'burger';
 const LOOK = {
   pepperoni: () => ({ half: pepHalfG(), skin: pepM(), face: pepFaceG(), faceM: pepM(), g: pepSliceG(), m: pepM(), ...PEP, grip: PEP.l - .2, gripS: 1, ring: 5, d: .31 }),
   tomato: () => ({ half: tomHalfG(), skin: memo('fatiador:tomateM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .36 })), face: tomFaceG(), faceM: tomM(), g: tomSliceG(), m: tomM(), ...TOM, grip: .715, gripS: .7, ring: 4, d: .33 }),
+  onion: () => ({ half: onionHalfG(), skin: onionM(), face: onionFaceG(), faceM: onionM(), g: onionSliceG(), m: onionM(), ...ONI, grip: .69, gripS: .72, ring: 4, d: .33 }),
+  onionBurger: () => ({ ...LOOK.onion(), ...burgerOnion(.335) }),
   burger: () => { const b = burgerTomato(.335); return { ...LOOK.tomato(), faceM: b.m, ...b }; },
 };
 /** casca do meio tomate, com os gomos aparecendo perto do cabinho */
@@ -50,11 +54,11 @@ const tomFaceG = () => share('tomFace', () => { const g = new THREE.CircleGeomet
 
 /**
  * Meia calabresa ou meio tomate em pé. Origem na face cortada. `setLeft(k)`: gasta por baixo, na inclinação da rampa (1 = metade inteira, 0 = só o que cabe no pegador).
- * `setGrip(k)` = o pegador aparecendo: a calabresa já vem com ele; no tomate ele encaixa em cima do cabinho, já no fatiador.
+ * `setGrip(k)` = o pegador aparecendo: a calabresa já vem com ele; no tomate e na cebola ele encaixa em cima do cabinho, já no fatiador.
  */
 export function makeHalf(id: SliceId, burger = false): { obj: THREE.Group; setLeft(k: number): void; setGrip(k: number): void } {
-  const L = LOOK[burger ? 'burger' : id](), { u, m } = worn(L.skin.clone() as THREE.MeshStandardMaterial, 0, -Math.tan(SLICER.tilt)), body = mesh(L.half, m), face = mesh(L.face, L.faceM, [0, .004, 0]), grip = holder(), all = group(body, grip), leaf = id === 'tomato' ? makeFood('tomato').obj.children[1] : null; grip.position.y = L.grip; grip.scale.setScalar(L.gripS); face.castShadow = false; if (leaf) { leaf.position.y = .405; leaf.scale.set(1.25, .52, 1.25); all.add(leaf); grip.visible = false; }
-  return { obj: group(all, face), setGrip(k) { if (!leaf) return; grip.visible = k > 0; grip.scale.setScalar(L.gripS * Math.max(.01, k)); grip.position.y = L.grip + (1 - k) * .5; },
+  const L = LOOK[key(id, burger)](), late = id !== 'pepperoni', { u, m } = worn(L.skin.clone() as THREE.MeshStandardMaterial, 0, -Math.tan(SLICER.tilt)), body = mesh(L.half, m), face = mesh(L.face, L.faceM, [0, .004, 0]), grip = holder(), all = group(body, grip), leaf = id === 'tomato' ? makeFood('tomato').obj.children[1] : null; grip.position.y = L.grip; grip.scale.setScalar(L.gripS); face.castShadow = false; if (leaf) { leaf.position.y = .405; leaf.scale.set(1.25, .52, 1.25); all.add(leaf); } if (late) grip.visible = false;
+  return { obj: group(all, face), setGrip(k) { if (!late) return; grip.visible = k > 0; grip.scale.setScalar(L.gripS * Math.max(.01, k)); grip.position.y = L.grip + (1 - k) * .5; },
     setLeft(k) { const c = (1 - clamp(k, 0, 1)) * L.cut, t = Math.min(1, c / .1); u.value = c > 0 ? c : -9; all.position.y = -c; face.rotation.x = SLICER.tilt * t; face.scale.z = mix(1, 1 / Math.cos(SLICER.tilt), t); } };
 }
 /** Pegador: copinho com aba, que cobre a ponta e protege o dedo, e uma bolinha de segurar. */
@@ -70,7 +74,7 @@ const FALL = .52, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new 
  * `drop()` solta a próxima: desliza por baixo da rampa, de `a` até `b`, e cai no lugar dela. `show(k)` = só as `k` primeiras, já pousadas.
  */
 export function makePile(id: SliceId, n: number, burger = false, a: V3 = [0, 1, -1], b: V3 = [0, .8, -.4]) {
-  const K = LOOK[burger ? 'burger' : id](), o = new THREE.InstancedMesh(K.g, K.m, n), L = lay(n, K.ring, K.d), t = new Float32Array(n).fill(-1); let next = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const K = LOOK[key(id, burger)](), o = new THREE.InstancedMesh(K.g, K.m, n), L = lay(n, K.ring, K.d), t = new Float32Array(n).fill(-1); let next = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const put = (i: number) => {
     const { p, e } = L[i], k = clamp(t[i], 0, 1), s = clamp(k / .28, 0, 1), f = clamp((k - .28) / .72, 0, 1), y0 = mix(a[1], b[1], s), q = clamp(f * 1.15, 0, 1), x = mix(a[0], b[0], s), z = mix(a[2], b[2], s);
     P.set(mix(x, p[0], q), f < .87 ? mix(y0, p[1], (f / .87) ** 2) : p[1] + Math.sin((f - .87) / .13 * PI) * .03, mix(z, p[2], q)); Q.setFromEuler(E.set(SLICER.tilt, 0, 0)).slerp(Q2.setFromEuler(E.set(e[0], e[1], e[2])), smooth(q)); if (f > 0 && f < .87) Q.multiply(Q2.setFromEuler(E.set(Math.sin(f / .87 * PI) * .9, 0, 0)));
@@ -92,3 +96,8 @@ export function makePepIcon(): THREE.Group {
   for (const [x, y, z, rx, rz] of [[-.52, .1, .12, .5, .35], [-.3, .13, .42, .55, .1], [.12, .1, .5, .6, -.15]]) { const s = mesh(pepSliceG(), pepM(), [x, y, z], [rx, 0, rz]); g.add(s); } h.obj.children[0].children[1].removeFromParent(); return g;
 }
 
+/** Meia cebola deitada, com a face cortada à vista, e duas rodelas. */
+export function makeOnionIcon(): THREE.Group {
+  const h = makeHalf('onion'), g = group(h.obj); h.obj.rotation.set(0, 1.05, -1.95, 'YXZ'); h.obj.position.set(-.1, .47, .1); h.obj.scale.setScalar(1.25);
+  for (const [x, y, z, rx, rz] of [[-.5, .06, .62, .25, .1], [.12, .1, .74, .4, -.2]]) g.add(mesh(onionSliceG(), onionM(), [x, y, z], [rx, 0, rz])); return g;
+}

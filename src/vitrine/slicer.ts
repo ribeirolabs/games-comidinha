@@ -3,8 +3,9 @@ import { whole } from '../game/food';
 import { thumb } from '../game/ui';
 import { makePizza } from '../models/pizza';
 import { makeBowl, makePlate } from '../models/props';
-import { makeHalf, makePepIcon, makePile, makeSlicer, makeTomatoSlices, SLICER, type SliceId } from '../models/slicer';
+import { makeHalf, makeOnionIcon, makePepIcon, makePile, makeSlicer, makeTomatoSlices, SLICER, type SliceId } from '../models/slicer';
 import type { FoodId } from '../models/types';
+import { makeSnack } from '../models/snack';
 import type { View } from '../vitrine';
 import { grid } from './carbonara';
 
@@ -17,6 +18,11 @@ export const views: Record<string, () => View> = {
   tomate: () => grid(3, (g, i) => work(g, [0, .5, 1][i], [-.6, .1, .5][i], 'tomato'), 3.6, 1, 3), tomateFim: () => grid(3, (g, i) => work(g, [.7, .85, 1][i], [-.3, .1, .5][i], 'tomato'), 3.6, 1, 3), tomatePerto: () => grid(1, g => work(g, .5, .1, 'tomato', 14), 0, 0, 1, near(4.6, .9)), tomatePao: () => grid(1, g => work(g, .7, .1, 'tomato', 3, true), 0, 0, 1, near(4.6, .9)),
   tomates: () => grid(4, (g, i) => { if (i === 3) { g.add(makePlate(.95)); return void put(g, makeTomatoSlices(), 0, .08); } g.add(makeBowl(.74, .4, '#70a99d')); if (!i) return void put(g, whole('tomato'), .04, .2, .04); const p = makePile('tomato', i > 1 ? 14 : 6); p.show(p.n); g.add(p.obj); }, 1.9, 1, 4, near(4.6, .2)),
   pizza: () => grid(2, (g, i) => { const p = makePizza(i ? ['pepperoni', 'mushroom'] : ['pepperoni']); p.complete(1); g.add(makePlate(1.8)); put(g, p.obj, 0, .15); }, 4, 1, 2, near(5, .1)),
+  cebola: () => grid(3, (g, i) => work(g, [0, .5, 1][i], [-.6, .1, .5][i], 'onion'), 3.6, 1, 3), cebolaPao: () => grid(1, g => work(g, .7, .1, 'onion', 3, true), 0, 0, 1, near(4.6, .9)),
+  cebolas: () => grid(4, (g, i) => { if (i === 3) return void g.add(makeOnionIcon()); g.add(makeBowl(.74, .4, '#70a99d')); if (!i) return void put(g, whole('onion'), .04, .2, .04); const p = makePile('onion', i > 1 ? 14 : 6); p.show(p.n); g.add(p.obj); }, 1.9, 1, 4, near(4.6, .2)),
+  cebolaPizza: () => grid(3, (g, i) => { const p = makePizza((i ? i > 1 ? ['onion', 'pepperoni', 'olive'] : ['pepperoni', 'onion'] : ['onion']) as 'onion'[]); p.complete(1); g.add(makePlate(1.8)); put(g, p.obj, 0, .15); }, 3.8, 1, 3, near(7.5, .1)),
+  cebolaLanche: () => grid(2, (g, i) => { g.add(makePlate(1.45)); put(g, makeSnack('burger', i ? ['tomato', 'onion', 'lettuce'] : ['cheese', 'onion']), 0, .12); }, 3.1, .5, 2, near(4.4, .3)),
+  cebolaCachorro: () => grid(2, (g, i) => { g.add(makePlate(1.45)); put(g, makeSnack('hotdog', i ? ['ketchup', 'mustard', 'mayo', 'onion'] : ['onion']), 0, .12); }, 3.1, .5, 2, near(4.4, .3)),
   icone: () => grid(1, g => { g.add(makePepIcon()); }, 0, 0, 1, near(1.6, .2)),
-  icones: () => { const v = grid(1, () => { /* só os desenhos */ }), box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#fff8ea;display:flex;gap:14px;place-content:center;align-items:center;z-index:9'; document.body.append(box); for (const id of ['pepperoni', 'mushroom', 'ham', 'olive'] as FoodId[]) for (const w of [180, 70]) { const i = new Image(); i.src = thumb(id); i.width = w; box.append(i); } return v; },
+  icones: () => { const v = grid(1, () => { /* só os desenhos */ }), box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#fff8ea;display:flex;gap:14px;place-content:center;align-items:center;z-index:9'; document.body.append(box); for (const id of ['pepperoni', 'onion', 'mushroom', 'ham', 'olive'] as FoodId[]) for (const w of [180, 70]) { const i = new Image(); i.src = thumb(id); i.width = w; box.append(i); } return v; },
 };

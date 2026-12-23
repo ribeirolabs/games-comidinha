@@ -28,12 +28,13 @@ export async function snackStage(kind: SnackId, v: number, want: ExtraId[], frie
     const addFries = (x: number, z: number) => { if (!basket) return; basket.obj.scale.setScalar(.88); add('fries', basket.obj, x, z, 0, .86); card.position.set(BX, .13, BZ); card.scale.setScalar(BOX); g.add(card); if (fries! > 1.35) { const s = makeSmoke(); s.obj.position.y = .6; basket.obj.add(s.obj); puffs.push(s); } };
     const meat = makePart(burger ? 'patty' : 'sausage', v); meat.obj.scale.setScalar(MEAT);
     if (burger) {
-      const list = ['cheese', 'lettuce', ...(want.includes('tomato') ? ['tomato'] : [])] as ('cheese' | 'lettuce' | 'tomato')[], zs = list.length > 2 ? [-1.95, -.62, .71, 2.04] : [-1.6, .2, 2], big = list.length < 3; meat.obj.scale.setScalar(big ? .72 : .56);
+      const list = (['cheese', 'lettuce', 'tomato', 'onion'] as const).filter(i => i[0] === 'c' || i[0] === 'l' || want.includes(i)); while (list.length > 3 && list.some(i => !want.includes(i))) list.splice(list.findIndex(i => !want.includes(i)), 1); // no máximo três louças, tirando antes o que não está no pedido
+      const zs = list.length < 3 ? [-1.6, .2, 2] : [-1.95, ...list.map((_, i) => -1.95 + 3.99 * (i + 1) / list.length)], big = list.length < 3; meat.obj.scale.setScalar(big ? .72 : .56);
       add('meat', meat.obj, -3.35, zs[0], meat.h, big ? .84 : .63); list.forEach((id, i) => { const q = makePart(id); q.obj.scale.setScalar(big ? .66 : .52); add(id, q.obj, -3.35, zs[i + 1], q.h, big ? .84 : .63, q.fit); });
       addFries(3.4, -.15); const t = makePart('bunTop'); t.obj.scale.setScalar(basket ? .9 : .95); add('top', t.obj, 3.35, basket ? -2.1 : -.9, t.h, 0);
       add('mayo', makeBottle('mayo'), 2.05, -2.35, MAYO_H, 0); if (tall()) { const m = src.at(-1)!; m.home = [2.62, 0, -.9]; m.o.position.set(...m.home); } // em pé, ao lado do prato: a fileira de baixo já está cheia
       src.unshift(src.pop()!); // vai no pão de baixo: na dica, vem antes da carne
-    } else { add('meat', meat.obj, -3.35, basket ? -.9 : .1, 0, 1.15); addFries(-3.35, 1.55); (['ketchup', 'mustard', 'mayo'] as const).forEach((id, i) => add(id, makeBottle(id), 2.32 + i * 1.06, -1.1, 0, 0)); }
+    } else { add('meat', meat.obj, -3.35, basket ? -.9 : .1, 0, 1.15); addFries(-3.35, 1.55); (['ketchup', 'mustard', 'mayo'] as const).forEach((id, i) => add(id, makeBottle(id), 2.32 + i * 1.06, -1.1, 0, 0)); if (want.includes('onion')) { const o = makePart('hotonion'); add('onion', o.obj, 3.35, .2, 0, .74, o.fit); } }
     if (v > 1.35) { const s = makeSmoke(); s.obj.position.y = .4; meat.obj.add(s.obj); puffs.push(s); }
     bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(bell.obj);
   });

@@ -8,11 +8,11 @@ import { isWhite, makeMince, makeNoodles } from '../models/noodles';
 import { makeBall, makeCup, makeSweet } from '../models/icecream';
 import { makeCone } from '../models/cone';
 import { makeCandyPile } from '../models/candy';
-import { makeCakeDone, makeFrostBowl, makeShake } from '../models/sweets';
+import { makeCakeDone, makeFrostBowl, makeShake, makeWhipIcon } from '../models/sweets';
 import { makePizza } from '../models/pizza';
 import { makeFryBoxFull } from '../models/fries';
 import { BLUE, makeBowl, makePlate } from '../models/props';
-import { makePepIcon } from '../models/slicer';
+import { makeOnionIcon, makePepIcon } from '../models/slicer';
 import { makeBottle, makePart, makeSnack } from '../models/snack';
 import { COOK, FLAVORS, FROSTS, NAME, NOODLES, type FlavorId, type FoodId, type MealId } from '../models/types';
 import { sfx } from './audio';
@@ -24,7 +24,7 @@ export const $ = (id: string) => document.getElementById(id)!;
 // ---- miniaturas das comidas ----
 const thumbs: Record<string, string> = {};
 /** Inclinação de cada uma, para a foto ficar reconhecível: [pitch, giro x, giro y]. */
-const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], carbonara: [.55, 0, 0], redpasta: [.7, 0, 0], meatpasta: [.7, 0, 0], whitepasta: [.7, 0, 0], brocpasta: [.7, 0, 0], mince: [.7, 0, 0], bacon: [.7, 0, 0], icecream: [.4, 0, 0], cone: [.12, 0, 0], candy: [.8, 0, 0], strawberry: [.4, 0, 0], chocolate: [.4, 0, 0], vanilla: [.4, 0, 0], sprinkles: [.35, 0, 0], syrup: [.85, 0, 0], cherry: [.6, 0, 0], steak: [.7, .2, .2], beans: [.6, 0, 0], corn: [.7, 0, .5], ham: [.6, 0, .5], olive: [.6, 0, .5], sweetpizza: [.9, .1, .3], berry: [.85, 0, .25], banana: [.8, 0, .2], cake: [.45, 0, .3], shake: [.25, 0, 0], pinkfrost: [.75, 0, 0], chocofrost: [.75, 0, 0], whitefrost: [.75, 0, 0], burger: [.3, 0, .2], hotdog: [.7, 0, .35], fries: [.35, 0, .3], pepperoni: [.75, 0, 0], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], mayo: [.15, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
+const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], carbonara: [.55, 0, 0], redpasta: [.7, 0, 0], meatpasta: [.7, 0, 0], whitepasta: [.7, 0, 0], brocpasta: [.7, 0, 0], mince: [.7, 0, 0], bacon: [.7, 0, 0], icecream: [.4, 0, 0], cone: [.12, 0, 0], candy: [.8, 0, 0], strawberry: [.4, 0, 0], chocolate: [.4, 0, 0], vanilla: [.4, 0, 0], sprinkles: [.35, 0, 0], syrup: [.85, 0, 0], cherry: [.6, 0, 0], steak: [.7, .2, .2], beans: [.6, 0, 0], corn: [.7, 0, .5], ham: [.6, 0, .5], olive: [.6, 0, .5], onion: [.7, 0, 0], sweetpizza: [.9, .1, .3], berry: [.85, 0, .25], banana: [.8, 0, .2], cake: [.45, 0, .3], shake: [.25, 0, 0], whipped: [.3, 0, 0], pinkfrost: [.75, 0, 0], chocofrost: [.75, 0, 0], whitefrost: [.75, 0, 0], burger: [.3, 0, .2], hotdog: [.7, 0, .35], fries: [.35, 0, .3], pepperoni: [.75, 0, 0], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], mayo: [.15, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
 /** Foto do objeto inteiro, bem enquadrado. */
 function snap(o: THREE.Object3D, pitch: number, px: number) {
   const g = new THREE.Group(); g.add(o); g.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverseVisible(m => { if ((m as THREE.Mesh).isMesh && !m.userData.noShadow) b.expandByObject(m, true); });
@@ -38,11 +38,11 @@ function portrait(id: FoodId, v: number): THREE.Object3D {
   if (id === 'icecream') return makeCup(); if (id === 'strawberry' || id === 'chocolate' || id === 'vanilla') return makeBall(id); if (id === 'sprinkles' || id === 'syrup' || id === 'cherry') return makeSweet(id);
   if (isNoodle(id)) { const n = makeNoodles(id, v); if (v === 1) n.complete(); /* cru e queimado: sem molho, para o macarrão aparecer */ n.obj.position.y = .11; const g = new THREE.Group(); g.add(makePlate(1.5, isWhite(id) ? BLUE : undefined), n.obj); return g; } if (id === 'mince') return makeMince(v).obj;
   if (id === 'bacon') return makeBacon(v).obj; if (id === 'carbonara') return makeCarbonara(v).obj;
-  if (id === 'cake') { const c = makeCakeDone(FROSTS[v - 3] ?? 'whitefrost', [], v < 3 ? v : 1); c.setEaten(.13); return c.obj; } if (id === 'shake') return makeShake(FLAVORS[v - 3] ?? 'vanilla', []).obj; if (id === 'pinkfrost' || id === 'chocofrost' || id === 'whitefrost') return makeFrostBowl(id);
+  if (id === 'cake') { const c = makeCakeDone(FROSTS[v - 3] ?? 'whitefrost', [], v < 3 ? v : 1); c.setEaten(.13); return c.obj; } if (id === 'shake') return makeShake(FLAVORS[v - 3] ?? 'vanilla', [], undefined, false).obj; if (id === 'whipped') return makeWhipIcon(); if (id === 'pinkfrost' || id === 'chocofrost' || id === 'whitefrost') return makeFrostBowl(id);
   if (id === 'ham' || id === 'olive' || id === 'berry' || id === 'banana') return whole(id);
   if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza([], id === 'sweetpizza'); p.complete(v); return p.obj; }
   if (id === 'burger') return v === 1 ? makeSnack('burger', []) : makePart('patty', v).obj; if (id === 'hotdog') return v === 1 ? makeSnack('hotdog', []) : makePart('sausage', v).obj;
-  if (id === 'fries') return makeFryBoxFull(v).obj; if (id === 'pepperoni') return makePepIcon(); if (id === 'mushroom') return makeCut(id).obj; if (id === 'cheese' || id === 'lettuce') return makePart(id).obj; if (id === 'ketchup' || id === 'mustard' || id === 'mayo') return makeBottle(id);
+  if (id === 'fries') return makeFryBoxFull(v).obj; if (id === 'pepperoni') return makePepIcon(); if (id === 'onion') return makeOnionIcon(); if (id === 'mushroom') return makeCut(id).obj; if (id === 'cheese' || id === 'lettuce') return makePart(id).obj; if (id === 'ketchup' || id === 'mustard' || id === 'mayo') return makeBottle(id);
   return makeFood(id as MealId, v).obj;
 }
 export function thumb(id: FoodId, v = 1) {
