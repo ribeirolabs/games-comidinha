@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tween, wait, type Vec3 } from '../core/engine';
-import { makeBall, makeScooper, makeSweet, makeTub, JUG_LIP } from '../models/icecream';
+import { makeBall, makeScooper, makeSweet, makeTub, JUG_LIP, type ToppingObj } from '../models/icecream';
 import { makePlate } from '../models/props';
 import { BATTER_FROM, BLENDER_LIP, MILK_FROM, GLASS_TOP, makeBatterBowl, makeBlender, makeCake, makeCakePan, makeCakeTop, makeFrostBowl, makeGlass, makeMilkJug, makeShakeTop, makeSpatula, MILK_LIP } from '../models/sweets';
 import { FLAVORS, FROSTS, SWEETS, type FlavorId, type FoodId, type FrostId, type SweetId } from '../models/types';
@@ -15,7 +15,7 @@ import type { Cooked } from './state';
 const PZ = .1, Y0 = .14, ZL = [-1.35, .25, 1.9], ZR = [-1.85, -.65, .55];
 const BELL = () => side(3.35, 2.05);
 const of = <T extends FoodId>(want: FoodId[], all: readonly T[]) => want.filter((i): i is T => (all as readonly FoodId[]).includes(i));
-type Top = { obj: THREE.Group; setTime(k: number): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; nozzle: number };
+type Top = ToppingObj;
 
 /** Granulado, calda e cereja, à direita. `s` = escala do que está no meio. `at` = outro lugar para a cobertura (casquinha): a altura e o fundo do zero dela, o raio do alvo e quem a recebe. */
 export function sweetTools(stage: THREE.Group, want: SweetId[], s: number, make: (id: SweetId) => Top, at?: { y: number; z: number; r: number; put(t: Top): void }): Tool[] {
@@ -25,9 +25,12 @@ export function sweetTools(stage: THREE.Group, want: SweetId[], s: number, make:
     if (top) { top.setTime(0); if (at) at.put(top); else { top.obj.position.set(0, Y0, PZ); top.obj.scale.setScalar(s); stage.add(top.obj); } }
     const base = { o, home, on: false, want: on, say: id === 'sprinkles' ? 'Agora o granulado!' : id === 'syrup' ? 'Agora a calda!' : 'Agora a cereja!' }, y = (at?.y ?? Y0) + (top?.nozzle ?? 1.8) * s;
     if (id === 'cherry') return { ...base, kind: 'drop', k: 'dessert', async drop() { await fly(o, [.75, y, Z], undefined, .35, .3); await tween(.9, k => { o.rotation.z = 1.2 * Math.min(1, k * 4); top!.setTime(k); }, k => k); sfx.plop(); await Promise.all([fly(o, home, undefined, .4, .5), tween(.35, k => { o.rotation.z = 1.2 * (1 - k); })]); } };
-    return { ...base, kind: 'pour', k: 'pour', pour: { tip: id === 'syrup' ? 1.2 : 2.1, lip: id === 'syrup' ? JUG_LIP : [0, .66, 0], y, r: at?.r, paint: (x, z, dt) => top!.paint(x / s, z / s, dt), fill: k => top!.fill(k), sound: id === 'syrup' ? sfx.squeeze : sfx.grains } };
+    return { ...base, kind: 'pour', k: 'pour', pour: { tip: id === 'syrup' ? 1.2 : 2.1, lip: id === 'syrup' ? JUG_LIP : [0, .66, 0], y, r: at?.r, paint: (x, z, dt) => top!.paint(x / s, z / s, dt), got: () => top!.got(), sound: id === 'syrup' ? sfx.squeeze : sfx.grains } };
   });
 }
+
+/** Os enfeites prontos, cada um só onde ela passou. `t` = o que `sweetTools` devolveu. */
+export const sweetsDone = (t: Tool[], want: SweetId[]): Cooked[] => want.map(id => ({ id, v: 1, sauce: t[SWEETS.indexOf(id)].pour?.got?.() }));
 
 /** O que estas etapas usam, para preparar no carregamento. */
 export function treatExtras(): THREE.Object3D[] {
@@ -46,12 +49,12 @@ export async function cakeStage(want: FoodId[]): Promise<Cooked[]> {
 
   const cake = makeCake(v), plate = makePlate(1.8), Y = Y0 - .01; cake.setFrost(frost);
   await nextStage({ w: 9.6, h: 6, z: -.55 }, g => { stage = g; plate.position.set(0, 0, PZ); cake.obj.position.set(0, Y, PZ); cake.obj.scale.setScalar(CAKE); g.add(plate, cake.obj); });
-  const frosts = FROSTS.map((id, i): Tool => { // a espátula mora na tigela e sai com o creme
+  const tops = sweetTools(stage, sweets, CAKE, id => makeCakeTop(id)), frosts = FROSTS.map((id, i): Tool => { // a espátula mora na tigela e sai com o creme
     const b = makeFrostBowl(id), o = makeSpatula(), home = side3(-3.35, .35, ZL[i]); b.position.set(home[0], 0, home[2]); o.position.set(...home); o.scale.setScalar(.9); stage.add(b, o);
     return { o, home, body: b, on: false, want: id === frost, kind: 'pour', k: 'frost', say: 'Agora espalha a cobertura!', pour: { tip: 0, lip: [0, 0, 0], y: Y + cake.top * CAKE + .08, paint: (x, z, dt) => cake.paint(x / CAKE, z / CAKE, dt), fill: k => cake.fill(k), sound: sfx.spread } };
   });
-  await bench({ stage, bell: BELL(), z: PZ, r: 1.55, top: Y + cake.top * CAKE }, [...frosts, ...sweetTools(stage, sweets, CAKE, id => makeCakeTop(id))]);
-  return [{ id: 'cake', v }, { id: frost, v: 1 }, ...sweets.map(id => ({ id, v: 1 }))];
+  await bench({ stage, bell: BELL(), z: PZ, r: 1.55, top: Y + cake.top * CAKE }, [...frosts, ...tops]);
+  return [{ id: 'cake', v }, { id: frost, v: 1 }, ...sweetsDone(tops, sweets)];
 }
 
 /** Milk-shake: sorvete e leite no liquidificador, aperta o botão, serve no copo e enfeita o chantilly. */
@@ -78,6 +81,6 @@ export async function shakeStage(want: FoodId[]): Promise<Cooked[]> {
   const cup = makeGlass(), plate = makePlate(1.4); cup.setFill(flavor, 1); cup.setWhip(0);
   await nextStage({ w: 9.6, h: 6, z: -.85 }, g => { stage = g; plate.position.set(0, 0, PZ); cup.obj.position.set(0, Y0, PZ); cup.obj.scale.setScalar(GLASS); g.add(plate, cup.obj); });
   sfx.cream(); await tween(.9, k => cup.setWhip(k)); await wait(.15);
-  await bench({ stage, bell: BELL(), z: PZ, r: 1.2, top: Y0 + GLASS_TOP * GLASS }, sweetTools(stage, sweets, GLASS, id => makeShakeTop(id)));
-  return [{ id: 'shake', v: 1 }, { id: flavor, v: 1 }, ...sweets.map(id => ({ id, v: 1 }))];
+  const tops = sweetTools(stage, sweets, GLASS, id => makeShakeTop(id)); await bench({ stage, bell: BELL(), z: PZ, r: 1.2, top: Y0 + GLASS_TOP * GLASS }, tops);
+  return [{ id: 'shake', v: 1 }, { id: flavor, v: 1 }, ...sweetsDone(tops, sweets)];
 }

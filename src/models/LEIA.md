@@ -112,8 +112,8 @@ Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na b
 - `makeBall(id: FlavorId): Group` bola de raio ≈.46 com textura de sorvete e barrinha irregular embaixo, origem no centro. A forma é a mesma nos três sabores: as coberturas são moldadas nela, então não gire a bola na taça
 - `ballAt(i, n): [x, y, z]` centro da bola i, de n (1 ou 2), dentro da taça
 - `makeSweet(id: SweetId): Group` de onde ela pega a cobertura: vidrinho de granulado, jarrinha de calda (bico para -x, ponta em `JUG_LIP`), potinho com cerejas. Raio ≤ .55
-- `makeTopping(id: SweetId, n): { obj, setTime(k), paint(x, z, dt), fill(k), nozzle }` a cobertura sobre as n bolas, no espaço da taça
-  - `paint`: chamado a cada quadro com o dedo em cima da taça; cai só ali (raio ≈.3), fica, e a calda escorre pela ladeira. Mostra o fio ou os grãos no ar, que acabam sozinhos quando ela para. Devolve quanto já cobriu, 0..1 (uma passada calma pelo meio dá ≈.8). Na cereja devolve 0
+- `makeTopping(id: SweetId, n): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` a cobertura sobre as n bolas, no espaço da taça
+  - `paint`: chamado a cada quadro com o dedo em cima da taça; cai só ali (raio ≈.3), fica, e a calda escorre pela ladeira. Mostra o fio ou os grãos no ar, que acabam sozinhos quando ela para. Devolve quanto já cobriu, 0..1 (uma passada calma pelo meio dá ≈.8). Na cereja devolve 0. `got()` = o que ela já pôs; vai em `Cooked.sauce` e a sobremesa pronta (`makeIceCream`, `makeCone`, `makeCakeDone`, `makeShake`, último parâmetro) repete igual. `fill` é só para vitrine
   - `fill(k)`: completa só o que falta, até ficar igual a `setTime(1)`. `setTime(k)`: a animação inteira sem dedo; 0 limpa, 1 completa
   - `nozzle`: altura do bico. O tempo da queda segue o relógio do jogo (`T`)
 - `makeIceCream(flavors: FlavorId[], sweets: SweetId[]): { obj, setEaten(k) }` taça pronta, igual à que ela montou; `setEaten` tira o sorvete às colheradas (a cereja vai inteira na primeira, depois uma bola e a outra; nada encolhe) e deixa a taça vazia
@@ -147,7 +147,7 @@ Bolo:
 - `makeCakePan(): { obj, setFill(k), setDone(v) }` forma redonda de raio ≈1.15, cabe na boca do forno; massa caindo de `BATTER_FROM` (com o fio), depois crescendo e dourando (0 cru, 1 assado, 2 queimado). Assado, tem a mesma forma do bolo desenformado, .03 acima
 - `makeCake(v = 1): { obj, setFrost(id), paint(x, z, dt): number, fill(k), top: number }` bolo desenformado, raio ≈1.05; a cobertura aparece onde o dedo passa (raio ≈.64) e escorre na lateral sozinha. Uma passada pelo meio dá ≈.6. `top` = altura do topo já com cobertura, onde anda a espátula
 - `makeFrostBowl(id: FrostId): Group` raio .66, `makeSpatula(): Group` (ponta na origem, cabo para +x -z e para cima)
-- `makeCakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), nozzle }` enfeite sobre o bolo coberto, no espaço dele; mesmas regras do makeTopping do sorvete (granulado; fio de calda em vai e volta; oito cerejas, uma por fatia, que caem em sequência com setTime)
+- `makeCakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` enfeite sobre o bolo coberto, no espaço dele; mesmas regras do makeTopping do sorvete (granulado; fio de calda em vai e volta; oito cerejas, uma por fatia, que caem em sequência com setTime)
 - `makeCakeDone(frost: FrostId, sweets: SweetId[], v = 1): { obj, setEaten(k) }` igual ao que ela montou; some em 8 fatias, a primeira de frente para a câmera, mostrando o miolo. Para ícone, `setEaten(.13)` tira uma fatia
 Milk-shake:
 - `makeBlender(): { obj, jug, setBall(flavor, k), setMilk(k), setMix(k), setLevel(k), setPour(k), setPress(k), lid, button }` liquidificador ≈2.3 de altura
@@ -156,7 +156,7 @@ Milk-shake:
   - `button` = [x, y, z] do botão, `setPress(k)` afunda o botão, `lid.visible` controla a tampa
 - `makeMilkJug(): Group` leiteira de raio ≈.45, `MILK_LIP: [x, y, z]` bico, para -x
 - `makeGlass(): { obj, setFill(flavor, k), setWhip(k) }` copo alto ≈1.7, enchendo (o fio é do liquidificador); chantilly subindo em espiral e, no fim (k > .68), o canudo entrando; `GLASS_TOP` = altura do chantilly pronto
-- `makeShakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), nozzle }` enfeite sobre o chantilly, no espaço do copo
+- `makeShakeTop(id: SweetId): { obj, setTime(k), paint(x, z, dt), fill(k), got(), nozzle }` enfeite sobre o chantilly, no espaço do copo
 - `makeShake(flavor: FlavorId, sweets: SweetId[]): { obj, setEaten(k) }` pronto, com canudo, igual ao que ela montou; primeiro some o chantilly (até k ≈ .42), depois o nível desce
 
 ## Restaurantes (`src/models/rooms`)

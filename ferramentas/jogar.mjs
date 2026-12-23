@@ -1,6 +1,7 @@
 // Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url] [pedido, ex.: egg,rice,tomato | pizza,mushroom | burger,cheese,fries | hotdog,ketchup] [menu: meal|pizza|snack]
 // COMENDO=1 fotografa o cliente comendo, passo a passo. Na casquinha, `raw` tenta antes uma bola fora da vez.
 // Usa dist/index.html: rode npm run build antes.
+// CALDA=parcial passa a calda ou o granulado só de um lado e solta, para ver que o resto não aparece sozinho.
 // RESTAURANTE=praia joga em outro restaurante; SOBREMESA=icecream,vanilla,cherry pede sobremesa depois do prato.
 // FOTOS=garfada,reacao fotografa só essas etapas (mais rápido).
 // Com LEVE=1, joga na versão de celular (texturas menores, materiais mais simples). Tela em pé: 390 844; deitada: 844 390.
@@ -82,6 +83,8 @@ try {
       else if (s.m === 'plate' && (process.env.MOLHO === 'carneantes' && s.h.k === 'squirt' || process.env.MOLHO === 'intruso') && !fora++) { // a carne antes da maionese; ou a maionese sem estar no pedido, que só balança e volta
         const [a, c] = await p.evaluate(i => game.out(i), process.env.MOLHO === 'intruso' ? 'p:mayo' : 'p:meat'); await drag(a, c); await rest(900); await shot(process.env.MOLHO); }
       else if (s.h.k === 'squirt') await bisnaga(s.h);
+      else if (s.h.k === 'pour' && process.env.CALDA === 'parcial' && !fora++) { // só um lado, e tira o dedo: o resto não pode aparecer sozinho
+        const { a, via, b } = s.h; await drag(a, [(via[0] + b[0]) / 2 + (via[0] - b[0]) * .22, via[1]], via); await rest(500); await shot('soltou'); await rest(2500); await shot('depois'); const h = (await st()).h; if (h?.k !== 'pour' || Math.hypot(h.a[0] - a[0], h.a[1] - a[1]) > 2) console.log('metade já valeu como pronto'); }
       else if (mode === 'veg' && s.m === 'plate' && s.h.b && put++ >= 100) { await tap(await p.evaluate(() => game.bell())); await rest(900); }
       else if (mode === 'raw' && pedido.startsWith('cone') && s.h.k === 'dessert' && put++ === 1) { // a segunda bola: tenta o pote vizinho; tem que voltar sem mudar a pilha
         const { a, b } = s.h; await p.mouse.move(a[0], a[1] + H * (a[1] > H * .55 ? -.17 : .17)); await p.mouse.down(); await p.mouse.move(...b, { steps: 6 }); await shot('foraDaVez'); await p.mouse.up(); await rest(500); await shot('volta'); await rest(900); const q = (await st()).h; if (Math.hypot(q.a[0] - a[0], q.a[1] - a[1]) > 2) throw Error('aceitou bola fora da vez'); }

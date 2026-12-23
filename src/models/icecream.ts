@@ -146,8 +146,10 @@ export function makeCup(): THREE.Group {
 }
 
 // ---- coberturas: pintura com o dedo ----
-/** paint: cai só onde o dedo passa e devolve o quanto das bolas já cobriu (0..1). fill: completa o que falta. nozzle: altura do bico, no espaço da taça. */
-export interface ToppingObj { obj: THREE.Group; setTime(k: number): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; nozzle: number }
+/** paint: cai só onde o dedo passa e devolve o quanto das bolas já cobriu (0..1). fill: completa o que falta (só vitrine). got: o que já caiu, para a sobremesa pronta repetir igual. nozzle: altura do bico, no espaço da taça. */
+export interface ToppingObj { obj: THREE.Group; setTime(k: number): void; paint(x: number, z: number, dt: number): number; fill(k: number): void; got(): Uint8Array; nozzle: number }
+/** o que ela passou de cada cobertura (`ToppingObj.got`); sem isso, cobertura em toda parte (ícone, vitrine) */
+export type Got = (id: SweetId) => Uint8Array | undefined;
 export interface Top extends ToppingObj { setEaten(k: number): void }
 const BRUSH = .3, RAIN = .36;
 /** altura do que está embaixo do dedo: bola, taça ou prato */
@@ -194,14 +196,14 @@ function sprinkleMat(u: Fall, uE: U<THREE.Vector2>) {
   };
   return m;
 }
-function sprinkleTop(n: number, uE: U<THREE.Vector2>, live: boolean): Top {
+function sprinkleTop(n: number, uE: U<THREE.Vector2>, live: boolean, got?: Uint8Array): Top {
   const s = sprinkles(n), u: Fall = { uT: { value: 1 }, uNow: { value: 0 }, uHand: { value: new THREE.Vector4() } }, k = s.n - LOOSE, at = (s.g.attributes.aI as THREE.BufferAttribute).array, pos = s.mtx.array; let g = s.g, start: THREE.InstancedBufferAttribute | null = null, count = 0, last = -9;
-  if (live) { g = new THREE.BufferGeometry(); for (const a of Object.keys(s.g.attributes)) g.setAttribute(a, s.g.attributes[a]); g.setIndex(s.g.index); start = new THREE.InstancedBufferAttribute(new Float32Array(s.n * 3).fill(NEVER), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', start); g.userData.shared = true; }
+  if (live || got) { g = new THREE.BufferGeometry(); for (const a of Object.keys(s.g.attributes)) g.setAttribute(a, s.g.attributes[a]); g.setIndex(s.g.index); start = new THREE.InstancedBufferAttribute(new Float32Array(s.n * 3).fill(NEVER), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', start); g.userData.shared = true; }
   let goal = 0; for (let i = 0; i < k; i++) if (at[i * 4 + 1] > TOP) goal++; // para a nota contam os de cima
-  const wait = new Float32Array(live ? k : 0), o = instanced(g, sprinkleMat(u, uE), s), obj = group(o); if (!live) { u.uT.value = 1; o.count = k; }
+  const wait = new Float32Array(live ? k : 0), o = instanced(g, sprinkleMat(u, uE), s), obj = group(o); if (!live) { u.uT.value = got ? 0 : 1; o.count = k; if (got && start) for (let i = 0; i < k; i++) if (got[i]) start.array[i * 3] = -9; }
   o.onBeforeRender = () => { u.uNow.value = T; if (T - last > .1) u.uHand.value.w = 0; (o.material as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
   return {
-    obj, nozzle: NOZZLE, setEaten() { /* o shader cuida */ }, fill(q) { u.uT.value = Math.max(u.uT.value, clamp(q, 0, 1)); if (q > 0) obj.visible = true; },
+    obj, nozzle: NOZZLE, setEaten() { /* o shader cuida */ }, got: () => Uint8Array.from({ length: k }, (_, i) => start && start.array[i * 3] < NEVER ? 1 : 0), fill(q) { u.uT.value = Math.max(u.uT.value, clamp(q, 0, 1)); if (q > 0) obj.visible = true; },
     setTime(q) { u.uT.value = clamp(q, 0, 1); obj.visible = q > 0; if (start) { start.array.fill(NEVER); start.needsUpdate = true; } wait.fill(0); count = 0; last = -9; },
     paint(x, z, dt) {
       if (!start) return 1; obj.visible = true; last = T; u.uHand.value.set(x, z, under(x, z, n), 1); let hit = false;
@@ -265,8 +267,8 @@ function syrupMat(n: number, uE: U<THREE.Vector2>, uP: U<THREE.Vector2>, tM: THR
 }
 export const streamMat = () => memo('sorv:fioM', () => new THREE.MeshPhysicalMaterial({ color: SAUCE, roughness: .2, clearcoat: .6, clearcoatRoughness: .12 }));
 const DRY = -.12, WET = 1.3;
-function syrupTop(n: number, uE: U<THREE.Vector2>, live: boolean): Top {
-  const uP = { value: v2(WET) }, W = MK * n, px = live ? new Uint8Array(W * MK) : null, wet = new Float32Array(live ? W * MK : 0), tex = px ? new THREE.DataTexture(px, W, MK, THREE.RedFormat) : dry(); let painted = false, last = -9;
+function syrupTop(n: number, uE: U<THREE.Vector2>, live: boolean, got?: Uint8Array): Top {
+  const uP = { value: v2(WET) }, W = MK * n, px = got ? got.slice() : live ? new Uint8Array(W * MK) : null, wet = new Float32Array(live ? W * MK : 0), tex = px ? new THREE.DataTexture(px, W, MK, THREE.RedFormat) : dry(); let painted = false, last = -9;
   if (px) { tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.unpackAlignment = 1; tex.needsUpdate = true; }
   const coat = mesh(syrupGeo(n), syrupMat(n, uE, uP, tex)), obj = group(coat); coat.castShadow = false; coat.frustumCulled = false; if (px) obj.userData.free = () => tex.dispose();
   // fio caindo do bico; quando o dedo sai, a ponta de cima desce e ele acaba
@@ -277,7 +279,7 @@ function syrupTop(n: number, uE: U<THREE.Vector2>, live: boolean): Top {
     fio.onBeforeRender = () => { if (!auto) uF.value.w = mix(NOZZLE, low, clamp((T - last - .05) / .16, 0, 1)); (fm as unknown as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
   }
   const self: Top = {
-    obj, nozzle: NOZZLE, setEaten() { /* o shader cuida */ },
+    obj, nozzle: NOZZLE, setEaten() { /* o shader cuida */ }, got: () => px!.slice(),
     setTime(k) {
       k = clamp(k, 0, 1); obj.visible = k > 0; if (n < 2) uP.value.set(mix(DRY, WET, clamp((k - .1) / .88, 0, 1)), 0); else uP.value.set(mix(DRY, WET, clamp((k - .1) / .56, 0, 1)), mix(DRY, WET, clamp((k - .46) / .52, 0, 1)));
       if (painted && px) { wet.fill(0); px.fill(0); tex.needsUpdate = true; painted = false; }
@@ -298,7 +300,7 @@ function syrupTop(n: number, uE: U<THREE.Vector2>, live: boolean): Top {
       tex.needsUpdate = true; return done / c.goal;
     },
   };
-  self.setTime(1); return self;
+  if (got) uP.value.set(DRY, DRY); else self.setTime(1); return self; // `got`: só onde ela passou
 }
 
 // ---- cereja ----
@@ -318,16 +320,16 @@ function cherryTop(n: number): Top {
     k = now = clamp(k, 0, 1); c.visible = k > 0; const f = clamp(k / .55, 0, 1), b = clamp((k - .55) / .45, 0, 1), w = Math.sin(b * PI * 3) * (1 - b) ** 2; // cai, quica de leve e balança até parar
     c.position.y = at[1] + 1.2 * (1 - f * f) + Math.abs(Math.sin(b * PI * 2)) * (1 - b) * .09 - .015 * smoothstep(.5, 1, b); c.rotation.set(.16 + w * .25, .3, -.12 + w * .4 + (1 - f) * .5);
   };
-  setTime(1); return { obj: group(c), nozzle: NOZZLE, setTime, paint: () => 0, fill(k) { if (k > now) setTime(k); }, setEaten(k) { c.visible = k < .05; } }; // vai inteira, na primeira colherada
+  setTime(1); return { obj: group(c), nozzle: NOZZLE, setTime, paint: () => 0, got: () => new Uint8Array(0), fill(k) { if (k > now) setTime(k); }, setEaten(k) { c.visible = k < .05; } }; // vai inteira, na primeira colherada
 }
 
-export const topping = (id: SweetId, n: number, uE: U<THREE.Vector2>, live: boolean): Top => id === 'sprinkles' ? sprinkleTop(n, uE, live) : id === 'syrup' ? syrupTop(n, uE, live) : cherryTop(n);
+export const topping = (id: SweetId, n: number, uE: U<THREE.Vector2>, live: boolean, got?: Uint8Array): Top => id === 'sprinkles' ? sprinkleTop(n, uE, live, got) : id === 'syrup' ? syrupTop(n, uE, live, got) : cherryTop(n);
 export const makeTopping = (id: SweetId, n: number): ToppingObj => topping(id, n < 2 ? 1 : 2, { value: new THREE.Vector2() }, true);
 
 // ---- taça pronta ----
-export function makeIceCream(flavors: FlavorId[], sweets: SweetId[]): { obj: THREE.Group; setEaten(k: number): void } {
+export function makeIceCream(flavors: FlavorId[], sweets: SweetId[], got?: Got): { obj: THREE.Group; setEaten(k: number): void } {
   const l = flavors.slice(0, 2), n = l.length, uE = { value: new THREE.Vector2() }, us = l.map(() => ({ value: 0 })), food = group();
-  const balls = l.map((f, i) => { const o = mesh(ballGeo(), creamMat(f, us[i], ballAt(i, n))); o.position.set(...ballAt(i, n)); food.add(o); return o; }), tops = n ? sweets.map(s => { const t = topping(s, n, uE, false); food.add(t.obj); return t; }) : [];
+  const balls = l.map((f, i) => { const o = mesh(ballGeo(), creamMat(f, us[i], ballAt(i, n))); o.position.set(...ballAt(i, n)); food.add(o); return o; }), tops = n ? sweets.map(s => { const t = topping(s, n, uE, false, got?.(s)); food.add(t.obj); return t; }) : [];
   return { obj: group(makeCup(), food), setEaten(k) {
     k = clamp(k, 0, 1); food.visible = k < 1; if (n < 2) uE.value.set(clamp((k - .06) / .93, 0, 1), 0); else uE.value.set(clamp((k - .06) / .56, 0, 1), clamp((k - .42) / .57, 0, 1));
     for (let i = 0; i < n; i++) { const e = us[i].value = i ? uE.value.y : uE.value.x; balls[i].visible = e < 1; balls[i].castShadow = e < .3; } for (const t of tops) t.setEaten(k);

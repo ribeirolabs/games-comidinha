@@ -9,7 +9,7 @@ import { coneOf } from './food';
 import { fly, local, nextStage } from './kitchen';
 import type { Cooked } from './state';
 import { side, side3, tall } from './tall';
-import { sweetTools } from './treats';
+import { sweetsDone, sweetTools } from './treats';
 
 /** Casquinha na bancada: tamanho, lugar e o plano, na frente dela, por onde anda o que está na mão. */
 const S = 1.12, ZL = [-1.55, .1, 1.8];
@@ -46,8 +46,7 @@ export async function coneStage(want: FoodId[]): Promise<Cooked[]> {
         await tween(.42, k => { const q = Math.sin(k * Math.PI) * (1 - k) * 1.7; for (let j = 0; j <= i; j++) c.squash(j, q * (j === i ? .2 : .07)); }, k => k);
       } };
   };
-  const top = coneBall(n - 1);
-  await bench(b, [...flavors.map(scoop), ...FLAVORS.filter(f => !flavors.includes(f)).map(f => scoop(f, -1)),
-    ...sweetTools(stage, sweets, S, id => makeTopping(id, 1), { y: (top[1] - .87) * S, z: CZ, r: .4 * S, put: t => c.top(t) })]);
-  stop(); return [{ id: 'cone', v: 1 }, ...[...flavors, ...sweets].map(id => ({ id, v: 1 }))];
+  const top = coneBall(n - 1), tops = sweetTools(stage, sweets, S, id => makeTopping(id, 1), { y: (top[1] - .87) * S, z: CZ, r: .4 * S, put: t => c.top(t) });
+  await bench(b, [...flavors.map(scoop), ...FLAVORS.filter(f => !flavors.includes(f)).map(f => scoop(f, -1)), ...tops]);
+  stop(); return [{ id: 'cone', v: 1 }, ...flavors.map(id => ({ id, v: 1 })), ...sweetsDone(tops, sweets)];
 }

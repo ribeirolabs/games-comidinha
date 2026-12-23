@@ -38,7 +38,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 
 Lanche: chapa com fritadeirinha no lugar do fogão, no preparo e no salão. Maionese (`mayo`) nos dois lanches; no hambúrguer, no pão de baixo. Para testar: `?admin-pedido=burger,mayo,fries`. Falta ouvir a chapa no tablet (usa o chiado da frigideira).
 
-Molhos (ketchup, mostarda, maionese, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica. Ketchup, mostarda e maionese (`CFG.bisnaga`) não se completam; calda, granulado, coberturas e concha do macarrão ainda se completam depois de uma boa passada (`CFG.risco`, `CFG.passada`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
+Molhos (ketchup, mostarda, maionese, calda e granulado do sorvete): ela segura a bisnaga e passa por cima; o molho aparece conforme passa, no desenho do jogo. Soltou no meio, o que caiu fica. Ketchup, mostarda e maionese (`CFG.bisnaga`), calda e granulado (`CFG.calda`, em todas as sobremesas) não se completam, e o que falta continua faltando na mesa (`Cooked.sauce`); a cobertura do bolo, na espátula, e a concha do macarrão ainda se completam depois de uma boa passada (`CFG.risco`, `CFG.passada`). O cliente come em pedaços que somem (`src/game/bite.ts`), nunca encolhendo; para conferir: vitrine `comer/lanche` e `comer/pizza`.
 
 ### Tela inicial
 - Pedido do Igor: uma tela com o personagem e um botão de jogar. Lógica em `src/game/inicio.ts`, enquadramento e botão em `src/models/inicio.ts`, vitrine `inicio/<restaurante>` (a proporção da foto escolhe deitado ou em pé).

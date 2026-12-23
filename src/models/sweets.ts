@@ -5,7 +5,7 @@ import { contact, mat } from '../core/materials';
 import { ball, lathe, paint, tube, wobble } from '../core/shapes';
 import { colorTex, drawTex, hex, memo, mixRGB, normalTex } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
-import { CANDY, cherryGeo, cherryMat, china, glazed, makeBall, SAUCE, sprinkleGeo, streamMat, type ToppingObj, type Vec } from './icecream';
+import { CANDY, cherryGeo, cherryMat, china, glazed, makeBall, SAUCE, sprinkleGeo, streamMat, type Got, type ToppingObj, type Vec } from './icecream';
 import { cached, cbox, coin, tidy, weldNormals } from './leve';
 import { makeBowl } from './props';
 import type { FlavorId, FrostId, SweetId } from './types';
@@ -157,8 +157,8 @@ function stream(m: THREE.Material, r = .034) {
   return { o, set(x: number, z: number, lo: number, hi: number) { o.visible = hi - lo > .01; u.value.set(x, z, lo, hi); touch(o); }, f: u.value };
 }
 /** Cobertura ou calda sobre uma superfície. `live` = pode ser pintada com o dedo. */
-function coat(z: Style, m: THREE.MeshPhysicalMaterial, uKeep: U<number>, live: boolean, nozzle: number, under: (x: number, y: number) => number, flow: boolean): Top {
-  const uP = { value: WET }, S = z.surf.su, px = live ? new Uint8Array(MK * MK) : null, wet = new Float32Array(live ? MK * MK : 0), tex = px ? new THREE.DataTexture(px, MK, MK, THREE.RedFormat) : flatTex(); let painted = false, last = -9, low = 0, auto = false;
+function coat(z: Style, m: THREE.MeshPhysicalMaterial, uKeep: U<number>, live: boolean, nozzle: number, under: (x: number, y: number) => number, flow: boolean, got?: Uint8Array): Top {
+  const uP = { value: got ? DRY : WET }, S = z.surf.su, px = got ? got.slice() : live ? new Uint8Array(MK * MK) : null, wet = new Float32Array(live ? MK * MK : 0), tex = px ? new THREE.DataTexture(px, MK, MK, THREE.RedFormat) : flatTex(); let painted = false, last = -9, low = 0, auto = false;
   if (px) { tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.unpackAlignment = 1; tex.needsUpdate = true; }
   const fn = `uniform sampler2D tF, tM; uniform float uP, uKeep;
     float edge(vec2 uv) { vec2 f = texture2D(tF, uv).rg; float m = texture2D(tM, uv).r, b = max(-.2, min((f.y - uP) * 1.5, (.5 - m) * .4)), h = clamp(.5 + .5 * (f.x - b) / ${z.k.toFixed(3)}, 0., 1.); return mix(b, f.x, h) + ${z.k.toFixed(3)} * h * (1. - h); }
@@ -178,7 +178,7 @@ function coat(z: Style, m: THREE.MeshPhysicalMaterial, uKeep: U<number>, live: b
   const o = quiet(mesh(z.geo(), m)), obj = group(o); if (px) obj.userData.free = () => tex.dispose();
   const fio = live && flow ? stream(streamMat(), z.surf === whipS ? .024 : .034) : null; if (fio) { obj.add(fio.o); fio.o.onBeforeRender = () => { if (!auto) fio.f.w = mix(nozzle, low, clamp((T - last - .05) / .16, 0, 1)); touch(fio.o); }; }
   const self: Top = {
-    obj, nozzle, mat: m,
+    obj, nozzle, mat: m, got: () => px!.slice(),
     setTime(k) {
       k = clamp(k, 0, 1); obj.visible = k > 0; uP.value = mix(DRY, WET, clamp((k - .08) / .9, 0, 1)); touch(o); if (painted && px) { wet.fill(0); px.fill(0); tex.needsUpdate = true; painted = false; } auto = true;
       if (fio) { let x = 0, y = 0; if (z.key === 'cakeSyrup') { const q = zig[Math.round(clamp(uP.value, 0, 1) * (zig.length - 1))]; x = clamp(q[0], -1, 1); y = clamp(q[1], -.9, .9); } low = under(x, y); fio.set(x, y, mix(nozzle, low, clamp(k / .08, 0, 1)), mix(nozzle, low, clamp((k - .84) / .12, 0, 1))); }
@@ -216,12 +216,12 @@ const grains = (f: Surf, n: number, s1: number, size: number, lift: (s: number, 
   const g = sprinkleGeo(); g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(w), 4)); g.userData.shared = true; return { g, mtx: new THREE.InstancedBufferAttribute(new Float32Array(m), 16), color: new THREE.InstancedBufferAttribute(new Float32Array(c), 3), n: n + LOOSE };
 });
 /** aI: x, hora na chuva, z e chave da fatia (-1 = avulso, só no ar); aT: quando começou a cair e de onde */
-function rain(s: Grains, uKeep: U<number>, live: boolean, nozzle: number, brush: number, under: (x: number, z: number) => number): Top {
+function rain(s: Grains, uKeep: U<number>, live: boolean, nozzle: number, brush: number, under: (x: number, z: number) => number, got?: Uint8Array): Top {
   const u = { uT: { value: 1 }, uNow: { value: 0 }, uHand: { value: new THREE.Vector4() }, uKeep }, k = s.n - LOOSE, w = (s.g.attributes.aI as THREE.BufferAttribute).array; let g = s.g, start: THREE.InstancedBufferAttribute | null = null, count = 0, last = -9; const N = nozzle.toFixed(2);
-  if (live) { g = new THREE.BufferGeometry(); for (const a of Object.keys(s.g.attributes)) g.setAttribute(a, s.g.attributes[a]); g.setIndex(s.g.index); start = new THREE.InstancedBufferAttribute(new Float32Array(s.n * 3).fill(NEVER), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', start); g.userData.shared = true; }
-  const m = new THREE.MeshStandardMaterial({ roughness: .5 }); m.customProgramCacheKey = () => 'doce:confeito' + N + live;
+  if (live || got) { g = new THREE.BufferGeometry(); for (const a of Object.keys(s.g.attributes)) g.setAttribute(a, s.g.attributes[a]); g.setIndex(s.g.index); start = new THREE.InstancedBufferAttribute(new Float32Array(s.n * 3).fill(NEVER), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', start); g.userData.shared = true; }
+  const m = new THREE.MeshStandardMaterial({ roughness: .5 }); m.customProgramCacheKey = () => 'doce:confeito' + N;
   m.onBeforeCompile = q => {
-    Object.assign(q.uniforms, u); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aI; ${live ? 'attribute vec3 aT;' : 'const vec3 aT = vec3(1e6, 0., 0.);'} uniform float uT, uNow, uKeep; uniform vec4 uHand; vec4 iw;`)
+    Object.assign(q.uniforms, u); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aI; attribute vec3 aT; uniform float uT, uNow, uKeep; uniform vec4 uHand; vec4 iw;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float a = clamp((uNow - aT.x) / .3, 0., 1.), b = clamp((uT - aI.y * .72) / .28, 0., 1.), t = max(a, b); vec4 iq = instanceMatrix * vec4(0., 0., 0., 1.); vec3 from = vec3(b >= a ? iq.xz : aT.yz, ${N}).xzy, off = (from - iq.xyz) * vec3(1. - t, 1. - t * t, 1. - t);
         if (aI.w < 0.) { t = fract(uNow * 3.2 + aI.y); off = vec3(uHand.x + aI.x * (.3 + t), mix(${N}, uHand.z, t * t), uHand.y + aI.z * (.3 + t)); if (uHand.w < .5) t = 0.; } else if (aI.w > uKeep) t = 0.;
@@ -229,8 +229,9 @@ function rain(s: Grains, uKeep: U<number>, live: boolean, nozzle: number, brush:
       .replace('#include <project_vertex>', 'iw = instanceMatrix * vec4(transformed, 1.); iw.xyz += off; vec4 mvPosition = modelViewMatrix * iw; gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * iw;');
   };
   const o = new THREE.InstancedMesh(g, m, 0), obj = group(quiet(o)), wait = new Float32Array(live ? k : 0); o.instanceMatrix = s.mtx; o.instanceColor = s.color; o.count = live ? s.n : k; o.onBeforeRender = () => { u.uNow.value = T; if (T - last > .1) u.uHand.value.w = 0; touch(o); };
+  if (got && start) { u.uT.value = 0; for (let i = 0; i < k; i++) if (got[i]) start.array[i * 3] = -9; } // só os que ela pôs
   return {
-    obj, nozzle, fill(q) { u.uT.value = Math.max(u.uT.value, clamp(q, 0, 1)); if (q > 0) obj.visible = true; },
+    obj, nozzle, got: () => Uint8Array.from({ length: k }, (_, i) => start && start.array[i * 3] < NEVER ? 1 : 0), fill(q) { u.uT.value = Math.max(u.uT.value, clamp(q, 0, 1)); if (q > 0) obj.visible = true; },
     setTime(q) { u.uT.value = clamp(q, 0, 1); obj.visible = q > 0; if (start) { start.array.fill(NEVER); start.needsUpdate = true; } wait.fill(0); count = 0; last = -9; },
     paint(x, z, dt) {
       if (!start) return 1; obj.visible = true; last = T; u.uHand.value.set(x, z, under(x, z), 1); let hit = false;
@@ -252,12 +253,12 @@ function cherries(l: number[][], uKeep: U<number>, nozzle: number, size: number)
     M4.compose(P3.set(x, y + 1.1 * (1 - f * f) + Math.abs(Math.sin(b * PI * 2)) * (1 - b) * .08, z), Q.setFromEuler(EU.set(.16 + w * .25, a, -.14 + w * .4 + (1 - f) * .5)), SC.setScalar(q > 0 && key <= uKeep.value ? size : 0)); o.setMatrixAt(i, M4);
   } o.instanceMatrix.needsUpdate = true; };
   put(); o.onBeforeRender = o.onBeforeShadow = () => { if (seen !== uKeep.value) { seen = uKeep.value; put(); } };
-  const setTime = (k: number) => { now = clamp(k, 0, 1); o.visible = now > 0; put(); }; return { obj: group(o), nozzle, setTime, paint: () => 0, fill(k) { if (k > now) setTime(k); } };
+  const setTime = (k: number) => { now = clamp(k, 0, 1); o.visible = now > 0; put(); }; return { obj: group(o), nozzle, setTime, paint: () => 0, got: () => new Uint8Array(0), fill(k) { if (k > now) setTime(k); } };
 }
 const cakeCherries = () => memo('doce:cerejasBolo', () => Array.from({ length: SLICES }, (_, i) => { const a = A0 + (i + .5) / SLICES * TAU; at(cakeS, .72, a, P3, N3); return [P3.x, P3.y + frostH(.72, a) + .125, P3.z, i * 2.1, (i + .5) / SLICES]; }));
 
 const CNOZ = 1.5;
-const cakeTop = (id: SweetId, uKeep: U<number>, live: boolean): Top => id === 'cherry' ? cherries(cakeCherries(), uKeep, CNOZ, 1.05) : id === 'syrup' ? coat(style('cakeSyrup'), sauceMat(), uKeep, live, CNOZ, underCake, true) : rain(grains(cakeS, 140, 1.04, 1.25, frostH), uKeep, live, CNOZ, .55, underCake);
+const cakeTop = (id: SweetId, uKeep: U<number>, live: boolean, got?: Uint8Array): Top => id === 'cherry' ? cherries(cakeCherries(), uKeep, CNOZ, 1.05) : id === 'syrup' ? coat(style('cakeSyrup'), sauceMat(), uKeep, live, CNOZ, underCake, true, got) : rain(grains(cakeS, 140, 1.04, 1.25, frostH), uKeep, live, CNOZ, .55, underCake, got);
 export const makeCakeTop = (id: SweetId): ToppingObj => cakeTop(id, { value: 1 }, true);
 
 /** corpo do bolo; `left` = fatias que restam */
@@ -278,9 +279,9 @@ const cutFace = (i: number, id: FrostId) => share(`corte${i % SLICES}${id}`, () 
   const from = P.length / 3; rows.forEach(s => { at(cakeS, Math.max(s, .001), a, p, n); if (s < .01) n.set(0, 1, 0); const h = frostH(s, a), r = Math.hypot(p.x, p.z), nr = n.x * c + n.z * e, on = capF(c * s, e * s) < 0; add(r, p.y, true); add(r + nr * (on ? h : 0), p.y + n.y * (on ? h : 0), true); }); strip(from);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(X, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); tidy(g); g.computeVertexNormals(); return g;
 });
-export function makeCakeDone(frost: FrostId, sweets: SweetId[], v = 1): EatObj {
+export function makeCakeDone(frost: FrostId, sweets: SweetId[], v = 1, got?: Got): EatObj {
   const uKeep = { value: 1 }, b = cakeBody(v), f = coat(style('frost'), frostMat(frost), uKeep, false, CAKE_TOP, underCake, false), floor = contact(CR * 1.02, CR * 1.02, .6), fm = baked(crumb(), { value: v }, 'miolo'), cuts = Array.from({ length: SLICES }, (_, i) => cutFace(i, frost)); fm.side = THREE.DoubleSide; fm.vertexColors = true;
-  const f0 = mesh(cuts[0], fm), f1 = mesh(cuts[1], fm), all = group(floor, b.o, f.obj, f0, f1, ...sweets.map(s => cakeTop(s, uKeep, false).obj)); f0.visible = f1.visible = false;
+  const f0 = mesh(cuts[0], fm), f1 = mesh(cuts[1], fm), all = group(floor, b.o, f.obj, f0, f1, ...sweets.map(s => cakeTop(s, uKeep, false, got?.(s)).obj)); f0.visible = f1.visible = false;
   return { obj: group(all), setEaten(k) {
     const n = SLICES - Math.floor(clamp(k, 0, 1) * SLICES + 1e-4); if (n === b.left) return; b.left = n; uKeep.value = n === SLICES ? 1 : n / SLICES; all.visible = n > 0; floor.visible = n > 4; f0.visible = f1.visible = n < SLICES; f1.geometry = cuts[n % SLICES];
   } };
@@ -374,7 +375,7 @@ function whip(uKeep: U<number>) {
   const o = mesh(whipGeo(), m); o.frustumCulled = false; o.onBeforeRender = () => { o.castShadow = uKeep.value > .5; touch(o); }; return o;
 }
 const underWhip = (x: number, z: number) => { const r = Math.hypot(x, z); return r < .5 ? WY + WH * (1 - (r / .5) ** 1.39) + .02 : .1; }, WNOZ = 2.85;
-const shakeTop = (id: SweetId, uKeep: U<number>, live: boolean): Top => id === 'cherry' ? cherries([[.03, WY + WH + .1, 0, .3, .95]], uKeep, WNOZ, 1) : id === 'syrup' ? coat(style('whipSyrup'), sauceMat(), uKeep, live, WNOZ, underWhip, true) : rain(grains(whipS, 64, .86, 1, () => .006), uKeep, live, WNOZ, .4, underWhip);
+const shakeTop = (id: SweetId, uKeep: U<number>, live: boolean, got?: Uint8Array): Top => id === 'cherry' ? cherries([[.03, WY + WH + .1, 0, .3, .95]], uKeep, WNOZ, 1) : id === 'syrup' ? coat(style('whipSyrup'), sauceMat(), uKeep, live, WNOZ, underWhip, true, got) : rain(grains(whipS, 64, .86, 1, () => .006), uKeep, live, WNOZ, .4, underWhip, got);
 export const makeShakeTop = (id: SweetId): ToppingObj => shakeTop(id, { value: 1 }, true);
 
 // ---- copo alto ----
@@ -401,8 +402,8 @@ function glass(uKeep: U<number>) {
 }
 /** Copo alto. No fim do chantilly entra o canudo. */
 export function makeGlass(): GlassObj { const u = { value: 0 }, g = glass(u); return { obj: g.obj, setFill: g.fill, setWhip(k) { k = clamp(k, 0, 1); u.value = clamp(k / .7, 0, 1); g.w.visible = k > .01; g.drop(clamp((k - .68) / .32, 0, 1)); } }; }
-export function makeShake(flavor: FlavorId, sweets: SweetId[]): EatObj {
-  const u = { value: 1 }, g = glass(u), tops = group(...sweets.map(s => shakeTop(s, u, false).obj)); g.obj.add(tops); g.fill(flavor, 1); g.w.visible = true; g.drop(1);
+export function makeShake(flavor: FlavorId, sweets: SweetId[], got?: Got): EatObj {
+  const u = { value: 1 }, g = glass(u), tops = group(...sweets.map(s => shakeTop(s, u, false, got?.(s)).obj)); g.obj.add(tops); g.fill(flavor, 1); g.w.visible = true; g.drop(1);
   return { obj: g.obj, setEaten(k) { k = clamp(k, 0, 1); u.value = 1 - clamp(k / .42, 0, 1); g.w.visible = tops.visible = u.value > .02; g.fill(flavor, 1 - clamp((k - .3) / .68, 0, 1)); } };
 }
 

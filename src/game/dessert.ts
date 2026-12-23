@@ -31,7 +31,7 @@ export async function dessertStage(want: FoodId[]): Promise<Cooked[]> {
   S.hint = () => { const n = next(), w = flavors.length > 1 ? 1 : .6; if (n && pours(n)) return { k: 'pour', a: project(at(n.home[0], .5, n.home[2])), via: project(at(w, TOP, PZ)), b: project(at(-w, TOP, PZ)) }; return n ? { k: 'dessert', a: project(at(n.home[0], .5, n.home[2])), b: project(at(0, 1, PZ)) } : { k: 'bell', a: project(at(BELL[0], .5, BELL[1])) }; };
 
   // calda e granulado: ela segura o vidrinho virado e passa por cima; cai onde o dedo anda
-  const tops = sweets.filter(i => i !== 'cherry').map(id => ({ id, t: null as ReturnType<typeof makeTopping> | null, amt: 0 })), topOf = (s: Src) => tops.find(z => z.id === s.id), pours = (s: Src) => full() && !!topOf(s), pos: Vec3 = [0, 0, 0], aim: Vec3 = [0, 0, 0]; let over = false, turn = 0, tick = 0, topNoz = 1.8;
+  const tops = sweets.filter(i => i !== 'cherry').map(id => ({ id, t: null as ReturnType<typeof makeTopping> | null, amt: 0 })), topOf = (s: Src) => tops.find(z => z.id === s.id), pours = (s: Src) => full() && !!topOf(s), pos: Vec3 = [0, 0, 0], aim: Vec3 = [0, 0, 0]; let over = false, turn = 0, tick = 0, still = 0, topNoz = 1.8;
   const addTop = (id: SweetId) => { const t = makeTopping(id, flavors.length); t.obj.position.set(0, Y0, PZ); t.obj.scale.setScalar(CUP); t.setTime(0); topNoz = t.nozzle; stage.add(t.obj); return t; };
   let drag: Src | null = null, ball: THREE.Object3D | null = null;
   const shake = async (s: Src) => { sfx.nope(); teach('dessert'); await tween(.4, k => { s.o.rotation.z = Math.sin(k * Math.PI * 4) * .14; }); s.o.rotation.z = 0; };
@@ -43,7 +43,7 @@ export async function dessertStage(want: FoodId[]): Promise<Cooked[]> {
     S.mode = 'busy';
     if (s.kind === 'tub') {
       if (!wanted(s) || s.on) { await undo(s); await shake(s); S.mode = 'plate'; return; }
-      const p = ballAt(balls++, flavors.length), to: Vec3 = [p[0] * CUP, Y0 + p[1] * CUP, PZ + p[2] * CUP], b = ball!; ball = null; s.on = true; did('dessert');
+      balls++; const p = ballAt(flavors.indexOf(s.id as FlavorId), flavors.length), to: Vec3 = [p[0] * CUP, Y0 + p[1] * CUP, PZ + p[2] * CUP], b = ball!; ball = null; s.on = true; did('dessert');
       await Promise.all([fly(b, to, CUP, .35, .5), fly(scoop, [to[0], to[1] + .15, to[2]], undefined, .35, .5)]); sfx.plop(); void fly(scoop, [2.5, 3.5, -3], undefined, .35, .3).then(() => { scoop.visible = false; });
       await tween(.22, k => { const q = Math.sin(k * Math.PI) * .1; b.scale.set(CUP * (1 + q), CUP * (1 - q), CUP * (1 + q)); });
     } else {
@@ -54,21 +54,22 @@ export async function dessertStage(want: FoodId[]): Promise<Cooked[]> {
     }
     S.mode = 'plate'; if (ready()) { sfx.plim(); say('Agora toca o sino!'); } hintNow();
   }
+  /** solta: o que caiu fica, e nada se completa. Com quase tudo está pronto; senão ela pega de novo e continua */
   async function endPour(s: Src) {
-    const z = topOf(s)!, a = turn, o = s.o; S.mode = 'busy'; over = false; const enough = z.amt > CFG.risco; if (enough) { s.on = true; did('pour'); }
-    await Promise.all([fly(o, s.home, undefined, .4, .5), tween(.35, k => { o.rotation.z = POUR[z.id as 'syrup'].tip * a * (1 - k); }), enough ? tween(.45, k => z.t!.fill(k), k => k) : wait(0)]); turn = 0; o.rotation.z = 0;
+    const z = topOf(s)!, a = turn, o = s.o; S.mode = 'busy'; over = false; const enough = z.amt >= CFG.calda.basta; if (enough) { s.on = true; did('pour'); }
+    await Promise.all([fly(o, s.home, undefined, .4, .5), tween(.35, k => { o.rotation.z = POUR[z.id as 'syrup'].tip * a * (1 - k); })]); turn = 0; o.rotation.z = 0;
     if (!enough) teach('pour'); S.mode = 'plate'; if (ready()) { sfx.plim(); say('Agora toca o sino!'); } hintNow();
   }
   const stop = onTick(dt => { if (S.mode === 'plate') bell.obj.scale.setScalar(ready() ? 1 + Math.abs(Math.sin(T * 5)) * .1 : 1); halo.visible = !!drag;
     if (!drag || !pours(drag)) return; const o = drag.o, z = topOf(drag)!, e = 1 - Math.exp(-dt * 18); turn += ((over ? 1 : 0) - turn) * e; o.rotation.z = POUR[z.id as 'syrup'].tip * turn;
     o.position.set(o.position.x + (aim[0] - o.position.x) * e, o.position.y + (aim[1] - o.position.y) * e, o.position.z + (aim[2] - o.position.z) * e);
-    if (over && turn > .8) { z.t ??= addTop(z.id); z.amt = z.t.paint(pos[0] / CUP, (pos[2] - PZ) / CUP, dt); if (T - tick > .22) { tick = T; if (z.id === 'syrup') sfx.squeeze(); else sfx.grains(); } if (z.amt > .97) { const d = drag; drag = null; void endPour(d); } }
+    if (over && turn > .8) { z.t ??= addTop(z.id); const a = z.t.paint(pos[0] / CUP, (pos[2] - PZ) / CUP, dt); still = a > z.amt ? 0 : still + dt; z.amt = a; if (T - tick > .22) { tick = T; if (z.id === 'syrup') sfx.squeeze(); else sfx.grains(); } if (z.amt > .97 || z.amt >= CFG.calda.basta && still > CFG.calda.espera) { const d = drag; drag = null; void endPour(d); } }
   });
   S.handlers.plate = {
     down(x, y) {
       const q = local(x, y, .3); if (Math.hypot(q[0] - BELL[0], q[2] - BELL[1]) < .85) { if (ready()) { S.mode = 'busy'; fin(); } else { sfx.bell(); hintNow(); } return; }
       let m = 1.05; drag = null; for (const s of src) { if (s.on) continue; const h = local(x, y, .5), d = Math.hypot(h[0] - s.home[0], h[2] - s.home[2]); if (d < m) { m = d; drag = s; } }
-      if (!drag) return; if (drag.kind === 'tub') { dig(drag); this.move!(x, y); } else { sfx.tap(); over = false; turn = 0; aim[0] = drag.home[0]; aim[1] = .4; aim[2] = drag.home[2]; }
+      if (!drag) return; if (drag.kind === 'tub') { dig(drag); this.move!(x, y); } else { sfx.tap(); over = false; turn = still = 0; aim[0] = drag.home[0]; aim[1] = .4; aim[2] = drag.home[2]; }
     },
     move(x, y) {
       if (drag && pours(drag)) { const e = local(x, y, TOP), q = local(x, y, 1); over = Math.hypot(e[0], e[2] - PZ) < 1.75; pos[0] = e[0]; pos[2] = e[2]; const { tip, lip } = POUR[topOf(drag)!.id as 'syrup'], c = Math.cos(tip), n = Math.sin(tip); aim[0] = over ? e[0] - (lip[0] * c - lip[1] * n) : q[0]; aim[1] = over ? Y0 + topNoz * CUP - (lip[0] * n + lip[1] * c) : 1; aim[2] = over ? e[2] : q[2]; return; }
@@ -76,5 +77,5 @@ export async function dessertStage(want: FoodId[]): Promise<Cooked[]> {
     up(x, y) { if (!drag) return; const s = drag, q = local(x, y, 1), tap = Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14; drag = null; if (pours(s)) return void endPour(s); if (!tap && Math.hypot(q[0], q[2] - PZ) > 2.1) { if (s.kind === 'tub') { S.mode = 'busy'; void undo(s).then(() => { S.mode = 'plate'; }); } else void fly(s.o, s.home, undefined, .3, .3); return; } void place(s); },
   };
   await end; did('bell'); S.hint = null; sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5); stop();
-  return want.map(id => ({ id, v: 1 }));
+  return want.map(id => ({ id, v: 1, sauce: tops.find(z => z.id === id)?.t?.got() }));
 }

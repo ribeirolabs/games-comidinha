@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { contact } from '../core/materials';
 import { colorTex, hex, memo, mixRGB, normalTex } from '../core/textures';
 import { clamp, group, mesh, mix, noise3, PI, smoothstep } from '../core/util';
-import { ballGeo, china, creamMap, creamMat, creamN, glazed, topping, v2, type Top, type ToppingObj, type Vec } from './icecream';
+import { ballGeo, china, creamMap, creamMat, creamN, glazed, topping, v2, type Got, type Top, type ToppingObj, type Vec } from './icecream';
 import { cached, tidy, weldNormals } from './leve';
 import type { FlavorId, SweetId } from './types';
 
@@ -103,13 +103,13 @@ export interface ConeObj {
   tall(k: number): number;
 }
 /** Casquinha com as bolas `flavors`, de baixo para cima, todas à mostra. */
-export function makeCone(flavors: FlavorId[], sweets: SweetId[] = []): ConeObj {
+export function makeCone(flavors: FlavorId[], sweets: SweetId[] = [], got?: Got): ConeObj {
   const n = flavors.length, uB = { value: 0 };
   const roll = mesh(rollGeo(), bite(new THREE.MeshStandardMaterial({ map: waffleMap(), normalMap: waffleN(), normalScale: v2(.9), roughness: .72 }), uB, new THREE.Color('#d9a05a'), 'W')), plug = mesh(plugGeo(), plugMat(flavors[0] ?? 'vanilla', uB)); plug.castShadow = false;
   const cone = group(roll, plug), eat = flavors.map(() => ({ value: 0 })), seats: THREE.Group[] = [], balls: THREE.Mesh[] = [], tops: Top[] = [], uE = { value: new THREE.Vector2() }; cone.position.y = TIP; plug.visible = n > 0;
   flavors.forEach((f, i) => { const s = group(), b = mesh(ballGeo(), creamMat(f, eat[i], [0, 9, 0])); s.position.set(LEAN[i] ?? 0, i ? STEP : BASE, 0); b.position.y = SIT; s.add(b); (seats[i - 1] ?? cone).add(s); seats.push(s); balls.push(b); });
   const last = seats[n - 1], put = (t: ToppingObj) => { t.obj.position.y = SIT - CUP_Y; last?.add(t.obj); };
-  for (const s of sweets) { const t = topping(s, 1, uE, false); put(t); tops.push(t); }
+  for (const s of sweets) { const t = topping(s, 1, uE, false, got?.(s)); put(t); tops.push(t); }
   /** cada bola e a casquinha levam a mesma parte do tempo: a de cima primeiro */
   const part = (k: number, i: number) => clamp(clamp(k, 0, 1) * (n + 1) - (n - 1 - i), 0, 1);
   return {
