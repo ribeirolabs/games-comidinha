@@ -24,7 +24,9 @@ export const CFG = {
   massa: { voltas: 3, min: 2.8 },
   /** molho e creme da pizza ficam só onde ela passou. Acaba com `cheia` coberta, ou com `basta` e `espera` segundos sem o dedo */
   molho: { cheia: .88, basta: .7, espera: 1 },
-  /** quanto do risco (ketchup, mostarda) ou da cobertura do sorvete ela precisa passar; o resto se completa sozinho */
+  /** ketchup e mostarda: segundos que o risco inteiro leva, no mínimo, por mais rápido que ela passe, e quanto dele já vale como pronto. O que falta não se completa */
+  bisnaga: { min: 1.5, basta: .85 },
+  /** quanto da calda, do molho do macarrão ou da cobertura ela precisa passar; o resto se completa sozinho */
   risco: .7,
   /** cobertura e enfeites: segundos passando por cima que já valem como pronto, mesmo sem cobrir tudo */
   passada: .8,

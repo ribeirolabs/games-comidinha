@@ -322,21 +322,23 @@ function squirtGeo(id: SauceId): Geo {
   const body = sheet(QN, QV, (u, v) => { const i = Math.round(u * QN), a = v * 2 * PI, r = QR * (1 + .1 * Math.sin(i * .5)); t.subVectors(pts[Math.min(QN, i + 1)], pts[Math.max(0, i - 1)]).normalize(); s.crossVectors(t, up).normalize(); n.crossVectors(s, t); const c = Math.cos(a) * r, y = Math.sin(a) * r; return [pts[i].x + s.x * c + n.x * y, pts[i].y + s.y * c + n.y * y, pts[i].z + s.z * c + n.z * y]; }, (u, v) => [u * 6, v]);
   const g = mergeGeometries([cap, body])!; g.userData.start = cap.index!.count; return g;
 }
-/** Risco de molho. `setTime` cresce de -x para +x; `paint(a, b)` mostra só o trecho entre a e b (0..1) e devolve quanto já tem molho. */
-export function makeSquirt(id: SauceId): { obj: THREE.Group; setTime(k: number): void; paint(a: number, b: number): number } {
+/** Risco de molho. `setTime` cresce de -x para +x; `paint(a, b)` mostra só o trecho entre a e b (0..1) e devolve quanto já tem molho; `sauce` = os trechos com molho, para `show(sauce)` repetir o mesmo risco no prato; `gap()` = de onde até onde ainda falta. */
+export function makeSquirt(id: SauceId): { obj: THREE.Group; setTime(k: number): void; paint(a: number, b: number): number; sauce: Uint8Array; show(sauce: Uint8Array): void; gap(): [number, number] } {
   const src = memo('snack:risco' + id, () => { const g = squirtGeo(id); g.userData.shared = true; g.computeBoundingSphere(); return g; }), g = new THREE.BufferGeometry(); // mesmos vértices, trechos desenhados próprios
   for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]); g.boundingSphere = src.boundingSphere; g.userData.shared = true;
   const from = src.index!.array, start = src.userData.start as number, SEG = QV * 6, idx = new THREE.BufferAttribute(from.slice(start), 1), has = new Uint8Array(QN); idx.setUsage(THREE.DynamicDrawUsage); g.setIndex(idx);
-  const m = sauceMat(id), line = mesh(g, m), end = () => mesh(share('ponta', () => ball(QR * 1.06, 10, 6)), m), ends = [end(), end()], obj = group(line, ...ends), p: V3 = [0, 0, 0]; let n = 0, lo = QN, hi = 0;
+  const m = sauceMat(id), line = mesh(g, m), ends = new THREE.InstancedMesh(share('ponta', () => ball(QR * 1.06, 10, 6)), m, 24), obj = group(line, ends), p: V3 = [0, 0, 0], M = new THREE.Matrix4(); let n = 0; ends.castShadow = true; ends.frustumCulled = false; // uma ponta redonda em cada começo e fim de trecho
   const paint = (a: number, b: number) => {
     const i0 = Math.max(0, Math.floor(Math.min(a, b) * QN)), i1 = Math.min(QN, Math.ceil(Math.max(a, b) * QN)); let ch = false;
     for (let i = i0; i < i1; i++) if (!has[i]) { has[i] = 1; for (let q = 0, o = n * SEG, f = start + i * SEG; q < SEG; q++) idx.array[o + q] = from[f + q]; n++; ch = true; }
-    if (ch) { idx.needsUpdate = true; lo = Math.min(lo, i0); hi = Math.max(hi, i1); squirtAt(lo / QN, id, p); ends[0].position.set(p[0], p[1], p[2]); squirtAt(hi / QN, id, p); ends[1].position.set(p[0], p[1], p[2]); }
+    if (ch) { idx.needsUpdate = true; let c = 0; for (let i = 0; i <= QN && c < 24; i++) if ((has[i - 1] ?? 0) !== (has[i] ?? 0)) { squirtAt(i / QN, id, p); ends.setMatrixAt(c++, M.makeTranslation(p[0], p[1], p[2])); } ends.count = c; ends.instanceMatrix.needsUpdate = true; }
     obj.visible = n > 0; g.setDrawRange(0, n * SEG); return n / QN;
   };
-  const setTime = (k: number) => { has.fill(0); n = 0; lo = QN; hi = 0; paint(0, clamp(k, 0, 1)); };
-  obj.userData.free = () => { for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.dispose(); }; // os vértices são de todos; só o índice é deste
-  setTime(0); return { obj, setTime, paint };
+  const setTime = (k: number) => { has.fill(0); n = 0; paint(0, clamp(k, 0, 1)); };
+  const show = (s: Uint8Array) => { setTime(0); for (let i = 0; i < QN; i++) if (s[i]) paint((i + .3) / QN, (i + .7) / QN); };
+  const gap = (): [number, number] => { const a = has.indexOf(0); return a < 0 ? [0, 1] : [a / QN, (has.lastIndexOf(0) + 1) / QN]; };
+  obj.userData.free = () => { for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.dispose(); ends.dispose(); }; // os vértices são de todos; só o índice é deste
+  setTime(0); return { obj, setTime, paint, sauce: has, show, gap };
 }
 const bottleM = () => memo('snack:bisnagaM', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .15, clearcoatRoughness: .5, normalMap: bumps.soft(), normalScale: N2(.08) }));
 /** Rótulo sem texto: tomate no ketchup, sementinhas e flor na mostarda. */
@@ -364,11 +366,11 @@ export function makeBottle(id: SauceId): THREE.Group {
 
 // ---- montado ----
 /** Lanche pronto. A ordem dos recheios é a da lista; se `patty` vier na lista, a carne fica no lugar pedido, senão vai logo depois do pão. */
-export function makeSnack(id: SnackId, extras: (ExtraId | 'patty')[], v = 1): THREE.Group {
+export function makeSnack(id: SnackId, extras: (ExtraId | 'patty')[], v = 1, sauce?: (id: SauceId) => Uint8Array | undefined): THREE.Group {
   const g = group();
   if (id === 'hotdog') {
     const s = makePart('sausage', v).obj; s.position.y = SAUSAGE_Y; g.add(makePart('hotbun').obj, s);
-    for (const e of extras) if (e === 'ketchup' || e === 'mustard') { const q = makeSquirt(e); q.setTime(1); g.add(q.obj); }
+    for (const e of extras) if (e === 'ketchup' || e === 'mustard') { const q = makeSquirt(e), s = sauce?.(e); if (s) q.show(s); else q.setTime(1); g.add(q.obj); }
     return g;
   }
   const mid = extras.filter(e => e !== 'ketchup' && e !== 'mustard') as PartId[]; let y = 0;
