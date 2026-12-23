@@ -41,11 +41,11 @@ Molhos (ketchup, mostarda, maionese, calda e granulado do sorvete): ela segura a
 
 ### Tela inicial
 - Pedido do Igor: uma tela com o personagem e um botão de jogar. Lógica em `src/game/inicio.ts`, enquadramento e botão em `src/models/inicio.ts`, vitrine `inicio/<restaurante>` (a proporção da foto escolhe deitado ou em pé).
-- A chef aparece assim que a rua está pronta; o salão e a cozinha terminam de carregar atrás dela. As bolinhas do prato contam o carregamento, e o botão vermelho pula no prato quando tudo está pronto (`boot()` em `src/main.ts`).
+- Abre junto com a rua, que é tudo que o jogo carrega para começar: o botão já aparece pronto (`boot()` em `src/main.ts`). O lanchinho da bandeja dela é preparado depois, sem fazer esperar (`warm` em `src/core/engine.ts`).
 - Sozinha, ela manda beijo, mostra um hambúrguer na bandeja e dá uma rodadinha. Ajeitar o chapéu ficou de fora: o braço dela não alcança.
 - Em pé, se o restaurante dela é da fileira de trás, o prédio da frente cresce do chão enquanto a câmera recua, para não tapar a chef (`air` em `src/models/street.ts`).
 - Ainda não há nome do jogo: a placa caberia no céu, em cima.
-- Aqui, sem placa de vídeo, o botão demora mais que a tela antiga (a 900x620, uns 80 s contra 63 s), embora a chef apareça bem antes (28 s contra 60 s). **Falta medir no tablet.** Em aparelho lento, os quadros param enquanto cada pedaço carrega (`hold` em `src/core/engine.ts`).
+- Aqui, sem placa de vídeo, o botão aparece em 8 a 15 s (eram uns 80 s antes da versão para celular). **Falta medir no tablet.**
 
 ### Rua, expediente e progresso
 - A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) vem depois da tela inicial e é também o fim do expediente. O Igor adorou os prédios.
