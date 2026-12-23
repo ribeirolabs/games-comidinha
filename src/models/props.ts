@@ -87,6 +87,11 @@ const tiles = () => memo('p:tiles', () => {
   const k = [200 / 4.8, 9 / 3.2] as const;
   return new THREE.MeshStandardMaterial({ map: rep(map, ...k), normalMap: rep(normal, ...k), normalScale: N(.7), roughnessMap: rep(rough, ...k), roughness: 1 });
 });
+/** Parede com o azulejo do preparo, de frente para +z, em uma cena onde a cozinha está na escala k. */
+export function tileWall(x0: number, x1: number, y0: number, y1: number, k: number) {
+  const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / k / 200, p.getY(i) / k / 9); return { g, m: tiles() };
+}
 /** esmalte com pintinhas, para pratos e tigelas */
 const speckled = (color: string) => memo('p:speck' + color, () => {
   const A = hex(color), D = mixRGB(A, hex('#6b4a30'), .62), L = mixRGB(A, [255, 250, 240], .35), Q = mixRGB(A, hex('#8a6a4a'), .16);
@@ -146,9 +151,31 @@ function crock(k: Kit, x: number, z: number) {
   k.add(rod(.035, 1.0), d, [x + .1, .9, z + .06], [.1, 0, -.22]).add(cbox(.24, .42, .05, .02), d, [x + .24, 1.52, z + .13], [.1, .3, -.22]);
   k.add(rod(.03, 1.0), mat.steel(), [x + .02, .9, z - .1], [-.08, 0, -.03]).add(ball(.15, 12, 8), mat.steel(), [x + .04, 1.5, z - .15], [-.08, 0, 0], [1, 1.2, .35]);
 }
-function jar(k: Kit, x: number, z: number, h: number, R: number, color: string) {
-  k.add(wobble(lathe([[0, 0], [R * .88, 0], [R, .04], [R * 1.02, h * .5], [R * .96, h * .9], [R * .8, h], [0, h]], 24), .008, 2, x), speckled(color), [x, 0, z]);
-  k.add(coin(R * .86, .1, .03, 22), mat.wood('claro'), [x, h - .01, z]).add(ball(.07, 10, 7), mat.wood('claro'), [x, h + .14, z]);
+function jar(k: Kit, x: number, z: number, h: number, R: number, color: string, y = 0) {
+  k.add(wobble(lathe([[0, 0], [R * .88, 0], [R, .04], [R * 1.02, h * .5], [R * .96, h * .9], [R * .8, h], [0, h]], 24), .008, 2, x), speckled(color), [x, y, z]);
+  k.add(coin(R * .86, .1, .03, 22), mat.wood('claro'), [x, y + h - .01, z]).add(ball(.07, 10, 7), mat.wood('claro'), [x, y + h + .14, z]);
+}
+/** Prateleira de 7.5 encostada na parede; uma ao lado da outra formam uma só. Igual no preparo e no salão. */
+function shelf(k: Kit, x: number, n: number, bowls = true) {
+  k.add(cbox(7.56, .13, .62, .03), mat.wood('mel'), [x, 2.35, -2.98]);
+  for (const s of [-1, 1]) k.add(cbox(.08, .36, .46, .022), mat.wood('escuro'), [x + s * 2.9, 2.13, -3.05]);
+  if (bowls) for (let i = 0; i < 3; i++) k.add(bowlG(.38 - i * .012, .22, 28), speckled(['#c98a6c', '#dcd0bc', '#7f9f94'][(i + n) % 3]), [x - 1.2, 2.415 + i * .12, -2.87]);
+  else [['#d9cdb8', .8, .34], ['#c3a06a', .62, .3], ['#c98a6c', .74, .32], ['#7f9f94', .58, .28]].forEach(([c, h, r], i) => jar(k, x - 1.9 + i * .95, -2.9, h as number, r as number, c as string, 2.415));
+}
+/**
+ * A mesma cozinha do preparo, inteira e em miniatura, para o salão: tábua à esquerda, fogão no meio, prato e sino à direita, na ordem em que a câmera passa.
+ * Nas medidas do preparo (tampo em y=0, parede em z=-3.3); quem usa aplica a escala. Mexeu em um lado, o outro acompanha.
+ */
+export function makeKitchenMini(w: number, front: number): THREE.Group {
+  const g = new THREE.Group(), d = front + 3.3;
+  const flatUV = (q: THREE.BufferGeometry) => { const p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) q.attributes.uv.setXY(i, p.getX(i) / 200 + .5, (Math.abs(n.getY(i)) > .5 ? -p.getZ(i) : p.getY(i)) / 18 + .5); return q; };
+  g.add(mesh(flatUV(cbox(w, .34, d, .09).translate(0, -.17, front - d / 2)), stone()));
+  const k = new Kit(), e = w / 2; k.add(cbox(w, .16, .12, .03), mat.paint('#e0d0ba', .6), [0, .06, -3.26]);
+  shelf(k, -3.75, 0); shelf(k, 3.75, 1, false); crock(k, -e + .8, -2.6); jar(k, -e + 1.75, -2.75, .62, .3, '#c3a06a'); herb(k, e - .75, -2.4, 1.05, 3); jar(k, e - 2.3, -2.7, .8, .36, '#7f9f94'); jar(k, e - 3.1, -2.8, .55, .28, '#d9cdb8'); k.build(g);
+  const put = (o: THREE.Object3D, x: number, y: number, z: number, s = 1) => { o.position.set(x, y, z); o.scale.setScalar(s); g.add(o); };
+  put(makeStove(5.9, [-1.45, 1.45]).obj, 0, 0, .1); put(makePan(), -1.45, .2, .1); put(makePot(), 1.45, .2, .1);
+  put(makeBoard(), -e + 2.35, 0, .2, .8); put(makePlate(1.45), 4.75, 0, .15); put(makeBell().obj, e - .85, 0, 1);
+  return g;
 }
 export function makeKitchenRoom(): THREE.Group {
   const g = new THREE.Group(), top = new THREE.PlaneGeometry(200, 18).rotateX(-PI / 2), wall = new THREE.PlaneGeometry(200, 9);
@@ -159,9 +186,7 @@ export function makeKitchenRoom(): THREE.Group {
   for (const X of [0, 15, 30]) {
     const n = X / 15; k = new Kit(); // um conjunto por etapa: o que está fora da tela não é desenhado
     // prateleira (aparece em telas mais altas, como a do tablet)
-    k.add(cbox(7.6, .13, .62, .03), mat.wood('mel'), [X, 2.35, -2.98]);
-    for (const s of [-1, 1]) k.add(cbox(.08, .36, .46, .022), mat.wood('escuro'), [X + s * 3, 2.13, -3.05]);
-    for (let i = 0; i < 3; i++) k.add(bowlG(.38 - i * .012, .22, 28), speckled(['#c98a6c', '#dcd0bc', '#7f9f94'][(i + n) % 3]), [X - 2.6, 2.415 + i * .12, -2.87]);
+    shelf(k, X - 3.75, n); shelf(k, X + 3.75, n, false);
     // bancada: uma composição por etapa, sempre nos cantos do fundo
     const L = X - 4.95, R = X + 4.75;
     if (n === 0) { crock(k, L, -2.6); jar(k, L + .85, -2.8, .62, .3, '#c3a06a'); herb(k, R, -2.45, 1.05, 3); }

@@ -19,7 +19,7 @@ import { $, bubble, img, iris, mark, ticket, type Bubble } from './ui';
 const PI = Math.PI;
 export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.35, 1.45, -.8], w: 12.7, h: 6.6, pitch: .5 }, title: { t: [.2, 1.15, 1.7], w: 5, h: 3.5, pitch: .16 } };
 const near = (c: Customer): Shot => ({ t: [c.x + .35, 1.45, -.6], w: 4.7, h: 3.3, pitch: .2 });
-const KIT = [4.4, -1.55], LANE = 1.25;
+const KIT = [4.75, -1.55], LANE = 1.25;
 
 interface Customer { i: number; x: number; p: Person; st: 'in' | 'wait' | 'ordered' | 'out'; b?: Bubble; items?: FoodId[] }
 const cust: Customer[] = [], puffs = new Set<Puff>(), trail: THREE.Mesh[] = [];
@@ -83,7 +83,7 @@ async function goCustomer(c: Customer) {
 }
 function hint() {
   S.idle = S.served < 1 ? 1e3 : 0; ring.visible = true;
-  if (order && !carry) { ring.position.set(4.4, .03, -1.1); ringS = [1.35, .8]; S.hint = () => ({ a: project([4.4, 1.2, -2.4]) }); return; }
+  if (order && !carry) { ring.position.set(4.75, .03, -1.1); ringS = [1.35, .8]; S.hint = () => ({ a: project([4.75, 1.2, -2.4]) }); return; }
   const c = carry ? order!.c : cust.find(c => c.st === 'wait'); if (!c) { ring.visible = false; S.hint = null; return; }
   ringS = [1, 1]; ring.position.set(c.x, .03, TABLE_Z); S.hint = () => ({ a: project([c.x, .85, TABLE_Z + .1]) });
 }

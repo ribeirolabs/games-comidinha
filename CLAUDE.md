@@ -30,6 +30,7 @@ O estado atual e as próximas etapas estão em `HANDOFF.md`.
 - Tudo é gerado por código (modelos, texturas e sons). As texturas e os ícones ficam prontos em `src/assets/prontos` para o jogo abrir rápido: depois de mexer em textura ou na aparência de uma comida, rode `npm run assar` (com `npm run dev` ligado).
 - Fluidez vem antes de enfeite: nada de criar geometria ou objetos a cada quadro. Modelo novo entra em `salonExtras()` ou `kitchenExtras()`, para ser preparado no carregamento.
 - Estilo visual: miniatura realista e fofa. Materiais foscos com textura (`src/core/materials.ts`), luz de janela, sombra suave. Nada de brilho de plástico nem cor de bala.
+- A cozinha vista do salão e a bancada de preparo são a mesma: mesmos materiais e modelos (`makeKitchenMini`). Mudou uma, confira a outra.
 - Medidas e API dos modelos em `src/models/LEIA.md`. Tempos e pedidos em `src/game/config.ts`.
 - O navegador daqui não tem placa de vídeo. Para conferir: `node ferramentas/foto.mjs` (uma vista de modelo) e `node ferramentas/jogar.mjs` (a partida inteira, com capturas).
 - `prototipo/` é só referência histórica de comportamento.

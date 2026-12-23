@@ -16,10 +16,11 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 
 ## salon.ts
 - `makeSalon(): Salon`; `TABLE_X=[-4.6,-1.95,.7]`, `TABLE_Z=-.9`, `TABLE_H=.8`, `SEAT_H=.5`, `CHAIR_Z=-2.0`; mesa redonda de raio .85
-- parede do fundo em z=-3.6; cozinha à direita, balcão centrado em x=4.75 z=-2.85 (4 x 1.24), tampo em y≈1.1; a chef para em x=4.4 z=-1.55
+- parede do fundo em z=-3.6; cozinha à direita, balcão centrado em x=4.75 z=-2.85 (4 x 1.24), tampo em y≈1.1; a chef para em x=4.75 z=-1.55. Bancada, azulejo, prateleira, fogão e utensílios vêm de `makeKitchenMini` (props.ts), em escala .26: é a mesma cozinha do preparo
 - livre para andar: z de 1.0 a 2.6, x de -5.8 a 5.8, e o vão à direita de cada mesa
 
 ## props.ts (cozinha em primeira pessoa)
+- `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. Objeto novo na bancada do preparo deve aparecer aqui também
 - `makeKitchenRoom(): Group` bancada (y=0, x de -100 a 100 com textura contínua), parede de azulejo em z=-3.3, prateleira/objetos de fundo desfocáveis e discretos
 - `makeBoard()` tábua 5.4 x 3.1, tampo em y=.26; `makeKnifeHand()` origem no centro do fio da lâmina, lâmina ao longo de z, mão e braço saindo para +z
 - `makePlate(r)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove(w)` fogão w x 3.5, y do topo = .2, bocas acesas com `setFlame`

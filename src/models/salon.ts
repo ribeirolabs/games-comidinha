@@ -6,11 +6,14 @@ import { ball, lathe, paint, rbox, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex, tileNoise, woodTex } from '../core/textures';
 import { fbm, mesh, mix, PI, rng, smoothstep } from '../core/util';
 import { casterOf, cbox, coin, fuse, shadowGeo, tidy } from './leve';
+import { makeKitchenMini, tileWall } from './props';
 import type { Salon } from './types';
 
 export const TABLE_X = [-4.6, -1.95, .7], TABLE_Z = -.9, TABLE_H = .8, SEAT_H = .5, CHAIR_Z = -2.0;
 /** Parede do fundo e limite entre o piso de madeira e o ladrilho da cozinha. */
 const WALL = -3.6, KX = 2.62, SPAN = 17, HIGH = 26;
+/** Escala da cozinha de preparo quando vista do salão. */
+const KS = .26;
 /** De onde vem o sol; as manchas de luz seguem a mesma direção. */
 const SUN: Vec3 = [-.72, .95, .56];
 const C = { plaster: '#efe1cc', sage: '#a3b39b', trim: '#f6eee0', cabinet: '#6a8b7d', terra: '#c0714f', cream: '#eee3cd', linen: '#f1e7d4' };
@@ -91,14 +94,6 @@ const M = {
     const map = colorTex('ladrilho', 512, 512, (u, v) => { const i = Math.floor(u * N), j = Math.floor(v * N), n = fbm(u * 14 + i * 9, v * 14 + j * 5, 2, 3), k = .96 + ((i * 7 + j * 13) % 5) * .014 + (n - .5) * .12, p = (i + j) % 2 ? A : B; return mixRGB(G, [p[0] * k, p[1] * k, p[2] * k], smoothstep(.016, .035, edge(u, v))); });
     const nm = normalTex('ladrilho', 512, 512, 2, (u, v) => smoothstep(.01, .05, edge(u, v)) + fbm(u * 9, v * 9, 7, 2) * .12);
     return new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.6, .6), roughness: .55 });
-  }),
-  /** azulejo pequeno feito à mão, atrás do fogão */
-  splash: () => memo('salon:splash', () => {
-    const NX = 4, NY = 8, A = hex('#ece4d3'), G = hex('#cbbda5');
-    const cell = (u: number, v: number) => { const j = Math.floor(v * NY), a = u * NX + (j % 2) * .5, b = v * NY % 1, x = a % 1; return { id: (Math.floor(a) % NX) * 5 + j * 11, e: Math.min(Math.min(x, 1 - x) * 2, b, 1 - b), x, b }; };
-    const map = colorTex('azulejoSalao', 512, 512, (u, v) => { const c = cell(u, v), k = .93 + (c.id * 29 % 11) * .011; return mixRGB(G, [A[0] * k, A[1] * k, A[2] * k * (.97 + (c.id % 3) * .015)], smoothstep(.02, .07, c.e)); });
-    const nm = normalTex('azulejoSalao', 512, 512, 2.4, (u, v) => { const c = cell(u, v); return smoothstep(.01, .12, c.e) + ((c.id * 7 % 5) - 2) * .06 * c.x + ((c.id * 3 % 5) - 2) * .05 * c.b; });
-    return new THREE.MeshStandardMaterial({ map, normalMap: nm, normalScale: new THREE.Vector2(.5, .5), roughness: .38 });
   }),
   trim: () => mat.paint(C.trim, .7),
   curtain: () => memo('salon:curtain', () => { const m = mat.cloth(C.linen, 4).clone(); m.side = THREE.DoubleSide; m.emissive.set('#ffdfae'); m.emissiveIntensity = .42; return m; }),
@@ -183,7 +178,7 @@ function shell(b: Build, soft: Build, flat: Build) {
   const g = new THREE.ShapeGeometry(s), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / 3.4, p.getY(i) / 3.4);
   flat.add(M.plaster(), g, [0, 0, WALL]);
   flat.add(M.board(), sheet(-SPAN, KX, 0, 1.36, 1.5), [0, 0, WALL + .035]);
-  flat.add(M.splash(), sheet(KX, SPAN, 0, 2.62, 1.24), [0, 0, WALL + .03]);
+  const az = tileWall(KX, SPAN, 0, 2.62, KS); flat.add(az.m, az.g, [0, 0, WALL + .03]);
   flat.add(outside(), new THREE.PlaneGeometry(15, 10), [-3.6, 1.75, -6.6]);
   const t = M.trim(), e = DOOR.w / 2 + .12;
   // roda-meio e rodapé param na porta
@@ -295,12 +290,11 @@ function picture(b: Build, flat: Build, x: number, y: number, w: number, h: numb
 }
 
 function kitchen(b: Build, soft: Build, flat: Build) {
-  const Z = -2.85, D = 1.24, F = Z + D / 2, cab = mat.paint(C.cabinet, .62), top = wood('mel'), brass = mat.brass(), iron = mat.iron(), cream = mat.enamel(C.cream);
-  const RX = 3.98, RW = 1.72;
+  const Z = -2.85, D = 1.24, F = Z + D / 2, cab = mat.paint(C.cabinet, .62), brass = mat.brass(), cream = mat.enamel(C.cream);
+  const KW = 3.99, RX = 2.76 + KW / 2, RW = 1.62, K = KS;
   // armários dos dois lados do fogão
   const cabinet = (x0: number, x1: number, n: number) => {
     const w = x1 - x0, cx = (x0 + x1) / 2; b.add(cab, box(w, .9, D - .1, .015), [cx, .57, Z - .03]); b.add(mat.paint('#3f4a42'), box(w, .14, D - .22, .01), [cx, .07, Z - .05]);
-    b.add(top, box(w + .02, .085, D + .06, .024, 0), [cx, 1.0575, Z + .01]);
     for (let i = 0; i < n; i++) {
       const dw = w / n - .05, dx = x0 + (i + .5) * w / n, z = F - .07;
       b.add(cab, box(dw, .2, .05, .014), [dx, .885, z]); b.add(brass, ball(.032, 9, 6), [dx, .885, z + .055]);
@@ -309,53 +303,24 @@ function kitchen(b: Build, soft: Build, flat: Build) {
       b.add(cab, box(dw - .1, .5, .02, .004), [dx, .46, z]); b.add(brass, ball(.032, 9, 6), [dx + (i % 2 ? -1 : 1) * (dw / 2 - .05), .62, z + .055]);
     }
   };
-  cabinet(2.76, RX - RW / 2 - .01, 1); cabinet(RX + RW / 2 + .01, 6.75, 2);
-  // fogão
-  const fz = F + .03; b.add(cream, box(RW, .98, D, .045), [RX, .57, Z + .02]); b.add(iron, box(RW + .02, .05, D + .03, .02), [RX, 1.075, Z + .02]);
+  cabinet(2.76, RX - RW / 2 - .01, 2); cabinet(RX + RW / 2 + .01, 6.75, 2);
+  // bancada, azulejo, prateleira, fogão e utensílios: as mesmas peças da cozinha de preparo
+  const mini = makeKitchenMini((KW + .04) / K, (F + .05 - WALL) / K - 3.3); mini.position.set(RX, 1.1, WALL + 3.3 * K); mini.scale.setScalar(K); mini.updateMatrixWorld(true);
+  mini.traverseVisible(o => { const m = o as THREE.Mesh, k = m.material as THREE.Material; if (m.isMesh && !m.userData.noShadow && !k.transparent) b.add(k, m.geometry.clone().applyMatrix4(m.matrixWorld)); });
+  // forno embutido, embaixo do fogão
+  const fz = F + .03; b.add(cream, box(RW, .93, D - .02, .03), [RX, .54, Z]);
   b.add(mat.paint('#3f4a42'), box(RW - .08, .1, D - .1, .01), [RX, .05, Z]);
   b.add(cream, box(RW - .1, .19, .05, .024), [RX, .93, fz]);
-  for (let i = 0; i < 4; i++) { const kx = RX + (i - 1.5) * .38; b.add(iron, coin(.056, .05, .016, 12, true), [kx, .93, fz + .025], [PI / 2, 0, 0]); b.add(brass, box(.014, .07, .012, .004), [kx, .94, fz + .078]); }
   b.add(cream, box(RW - .14, .6, .06, .03), [RX, .47, fz]); b.add(mat.paint('#4a3227', .3), box(1.0, .3, .02, .008), [RX, .46, fz + .025]);
   b.add(brass, tube([[-.66, 0, 0], [.66, 0, 0]], .022, 1, 8), [RX, .71, fz + .1]); for (const s of [-1, 1]) b.add(brass, box(.035, .035, .1, .01), [RX + s * .6, .71, fz + .05]);
   // luz morna do forno
   flat.add(memo('salon:oven', () => new THREE.MeshBasicMaterial({ map: drawTex('forno', 128, 64, (g, w, h) => { const q = g.createRadialGradient(w / 2, h, 4, w / 2, h * .9, w * .55); q.addColorStop(0, '#e79a4e'); q.addColorStop(.5, '#a65a2c'); q.addColorStop(1, '#4a2a1c'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) })), new THREE.PlaneGeometry(.9, .22), [RX, .46, fz + .0365]);
   // pano de prato pendurado
   soft.add(memo('salon:towel', () => { const m = mat.cloth('#ffffff', 2).clone(); m.side = THREE.DoubleSide; m.map = drawTex('pano', 128, 128, (g, w, h) => { g.fillStyle = '#efe6d5'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(184,98,72,.55)'; for (let i = 0; i < 4; i++) { g.fillRect(i * 32 + 8, 0, 14, h); g.fillRect(0, i * 32 + 8, w, 14); } }); return m; }), drape(.34, .42, 2), [RX + .36, .735, fz + .135]);
-  // bocas e grelhas
-  for (const [x, z] of [[RX - .42, Z + .04], [RX + .42, Z + .04]]) {
-    b.add(iron, coin(.13, .035, .012, 14, true), [x, 1.1, z]);
-    for (const s of [-1, 1]) { b.add(iron, box(.74, .035, .035, .012), [x, 1.135, z + s * .3]); b.add(iron, box(.035, .035, .62, .012), [x + s * .355, 1.135, z]); b.add(iron, box(.26, .035, .03, .01), [x + s * .23, 1.14, z]); b.add(iron, box(.03, .035, .22, .01), [x, 1.14, z + s * .2]); }
-  }
-  // frigideira
-  const px = RX - .42, pz = Z + .06, py = 1.158;
-  b.add(mat.iron('#3a3634'), lathe([[0, 0], [.29, 0], [.32, .015], [.4, .11], [.415, .115], [.41, .1], [.33, .02], [.3, .016], [0, .016]], 32), [px, py, pz]);
-  b.add(wood('escuro'), tube([[0, 0, 0], [.2, .03, 0], [.42, .045, 0]], q => .026 + .012 * Math.sin(q * PI), 6, 7), [px - .36, py + .1, pz + .17], [0, -2.7, 0]);
-  // panela de barro esmaltada com tampa
-  const qx = RX + .42, qz = Z + .02, pot = mat.enamel('#b8603f');
-  b.add(pot, lathe([[0, 0], [.27, 0], [.315, .03], [.335, .12], [.335, .33], [.35, .345], [.345, .365], [.32, .365]], 32), [qx, py, qz]);
-  b.add(pot, lathe([[.345, .365], [.34, .385], [.26, .43], [.12, .462], [.04, .47], [0, .47]], 32), [qx, py, qz]); b.add(brass, ball(.045, 10, 7), [qx, py + .51, qz], [0, 0, 0], [1, .8, 1]);
-  for (const s of [-1, 1]) b.add(pot, tube([[.3, .25, -.1], [.42, .27, -.075], [.445, .275, 0], [.42, .27, .075], [.3, .25, .1]], .024, 10, 6), [qx, py, qz], [0, s > 0 ? 0 : PI, 0]);
   // coifa rebocada com viga de madeira
   const hood = new THREE.CylinderGeometry(.62, 1.24, 1.0, 4, 1).rotateY(PI / 4).toNonIndexed(); hood.computeVertexNormals();
   b.add(M.trim(), grain(hood, 1, 1), [RX, 3.02, -3.05], [0, 0, 0], [1.02, 1, .66]); b.add(M.trim(), box(.9, HIGH, .58, .02), [RX, 3.4 + HIGH / 2, -3.05]);
   b.add(wood('mel'), box(1.88, .15, 1.24, .025), [RX, 2.49, -2.97]);
-  // prateleira com potes
-  const sx = 5.98, sy = 2.12, sz = WALL + .27; b.add(top, box(1.75, .06, .44, .018), [sx, sy, sz]);
-  for (const s of [-1, 1]) b.add(brass, tube([[0, 0, .3], [0, -.05, .16], [0, -.2, .05]], .014, 5, 5), [sx + s * .7, sy - .03, WALL + .03]);
-  const jars: [number, string, number, number][] = [[-.66, '#e8dcc4', .15, .32], [-.3, '#cf9a4c', .135, .26], [.04, '#b8674a', .145, .3], [.38, '#8ea183', .13, .25]];
-  for (const [x, c, r, h] of jars) { b.add(mat.ceramic(c, .5), lathe([[0, 0], [r * .88, 0], [r, .025], [r, h - .04], [r * .86, h], [0, h]], 20), [sx + x, sy + .03, sz]); b.add(top, coin(r * .9, .05, .014, 18, true), [sx + x, sy + .03 + h, sz]); b.add(top, ball(.026, 7, 5), [sx + x, sy + .1 + h, sz]); }
-  // canecas penduradas ficam sob a prateleira
-  for (const [i, c] of ['#d9c39d', '#8ea183', '#c98262'].entries()) { const x = sx - .4 + i * .4; b.add(mat.ceramic(c, .45), lathe([[0, 0], [.07, 0], [.085, .02], [.09, .16], [.08, .16], [.075, .025], [0, .02]], 14), [x, sy - .27, sz], [0, 0, .25]); b.add(mat.ceramic(c, .45), new THREE.TorusGeometry(.05, .014, 5, 10), [x - .09, sy - .16, sz]); }
-  plant(b, soft, sx + .7, sz, .42, 21, 13, sy + .03, 1);
-  // sobre a bancada: colheres, tábua com pão e tigela de tomates
-  b.add(mat.ceramic('#e3d6bd', .5), lathe([[0, 0], [.11, 0], [.13, .03], [.125, .24], [.135, .26], [.115, .26], [.11, .05], [0, .05]], 18), [5.13, 1.1, -3.15]);
-  for (const [a, c] of [[-.28, 0], [.05, 1], [.3, 0]]) { b.add(wood(c ? 'escuro' : 'claro'), tube([[0, .06, 0], [a * .5, .5, 0]], .013, 1, 5), [5.13, 1.1, -3.15 + a * .1]); b.add(wood(c ? 'escuro' : 'claro'), ball(1, 9, 6), [5.13 + a * .57, 1.65, -3.15 + a * .1], [0, 0, -a * .5], [.05, .075, .02]); }
-  b.add(wood('claro'), box(.85, .05, .5, .02), [5.6, 1.125, -2.62], [0, .06, 0]);
-  const loaf = wobble(new THREE.SphereGeometry(1, 20, 13), .05, 2, 3); loaf.scale(.29, .15, .165);
-  b.add(memo('salon:bread', () => new THREE.MeshStandardMaterial({ map: colorTex('pao', 128, 128, (u, v) => mixRGB(mixRGB(hex('#b9743a'), hex('#d79a58'), tileNoise(u, v, 6, 9, 3)), hex('#ecd3a4'), smoothstep(.55, .9, tileNoise(u, v, 14, 4, 2)) * .5)), roughness: .85, normalMap: bumps.fine() })), loaf, [5.56, 1.285, -2.62], [0, .2, 0]);
-  b.mini = true; for (let i = 0; i < 3; i++) b.add(mat.paint('#ecd2a0', .9), ball(1, 7, 4), [5.43 + i * .125, 1.418 - Math.abs(i - 1) * .018, -2.575 - i * .025], [.1, .75, (1 - i) * .25], [.022, .016, .085]); b.mini = false;
-  b.add(mat.ceramic('#8fa796', .42), wobble(lathe([[0, 0], [.15, 0], [.16, .02], [.29, .15], [.32, .21], [.305, .215], [.27, .15], [.14, .04], [0, .035]], 26), .004, 4), [6.32, 1.1, -2.72]);
-  const tom = mat.ceramic('#c04a32', .45); for (const [x, y, z, r] of [[-.12, .19, .06, .125], [.12, .2, .07, .12], [.01, .19, -.12, .125], [0, .34, .01, .118]]) { b.add(tom, ball(r, 14, 9), [6.32 + x, 1.1 + y, -2.72 + z], [0, 0, x], [1, .86, 1]); for (let k = 0; k < 5; k++) b.add(mat.leaf('#5b8452'), ball(1, 5, 3), [6.32 + x + Math.cos(k * 1.257) * .03, 1.1 + y + r * .84, -2.72 + z + Math.sin(k * 1.257) * .03], [0, -k * 1.257, 0], [.038, .008, .013]); }
   // geladeira arredondada
   const gx = 7.62, gc = mat.enamel('#c9cfb8'); b.add(gc, rbox(1.3, 1.55, 1.05, .11, 2), [gx, .9, -2.95]); b.add(gc, rbox(1.3, .85, 1.05, .11, 2), [gx, 2.11, -2.95]); b.add(mat.paint('#4c4f48'), cbox(1.18, 2.3, .9, .03), [gx, 1.25, -2.98]);
   for (const [y, h] of [[1.3, .4], [1.95, .28]]) b.add(brass, tube([[0, -h / 2, 0], [0, -h / 2 + .03, .07], [0, h / 2 - .03, .07], [0, h / 2, 0]], .02, 10, 6), [gx - .48, y, -2.43]);
