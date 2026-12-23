@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` gera a pasta `dist/`. Só o `dist/index.html` já basta para jogar; a pasta inteira, em um endereço https, também deixa instalar o jogo no tablet com ícone e abrir sem internet.
+`npm run build:site` gera a versão em pedaços que vai ao ar (`site/`), mais leve para o celular. `npm run build` gera a pasta `dist/`. Só o `dist/index.html` já basta para jogar; a pasta inteira, em um endereço https, também deixa instalar o jogo no tablet com ícone e abrir sem internet.
 
 - `CLAUDE.md`: regras do projeto
 - `HANDOFF.md`: onde estamos e as próximas etapas

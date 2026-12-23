@@ -5,6 +5,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { N8AOPass } from 'n8ao';
+import { crashed, LITE } from './device';
+import { texturesReady } from './textures';
 import { clamp, mix, smooth } from './util';
 
 const params = new URLSearchParams(location.search);
@@ -29,6 +31,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   float l = dot( c, vec3( .2126, .7152, .0722 ) );
   return saturate( mix( vec3( l ), c, 1. + .6 * ( 1. - .6 * orange ) * ( 1. - .8 * d / ( hi + 1e-4 ) ) ) );
 }`);
+if (LITE) for (const k of ['clearcoat', 'sheen']) Object.defineProperty(THREE.MeshPhysicalMaterial.prototype, k, { get: () => 0, set() { /* no celular, sem a camada de verniz e de tecido: bem menos conta por ponto e menos programas para preparar */ } });
 renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1;
 
@@ -36,6 +39,10 @@ export const FOV = 26;
 export const camera = new THREE.PerspectiveCamera(FOV, 1, .5, 90);
 export const shot: Shot = { t: [0, 1, 0], w: 10, h: 6, pitch: .4, yaw: 0 };
 export let VW = 1, VH = 1;
+/** Aparelho em pé. */
+export const upright = () => VW / VH < .95;
+/** Chamadas quando ela vira o aparelho: cada lugar refaz o enquadramento. */
+export const onTurn = new Set<() => void>(); let wasUp: boolean | undefined;
 
 // ---- luz ----
 /** Ambiente de um cômodo claro com janela à esquerda: dá reflexo e luz de preenchimento coerentes. */
@@ -58,7 +65,7 @@ export function makeWorld(o: { bg?: string; sun?: string; sunPower?: number; amb
   const scene = new THREE.Scene(); scene.background = new THREE.Color(o.bg ?? '#e9d6c4');
   scene.environment = environment(); scene.environmentIntensity = o.ambient ?? .5;
   const sun = new THREE.DirectionalLight(o.sun ?? '#ffe2b8', o.sunPower ?? 3.4), d = new THREE.Vector3(...(o.dir ?? [-.62, .95, .62])).normalize();
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 5;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = LITE ? .05 : .025; sun.shadow.radius = LITE ? 3 : 5;
   scene.add(sun, sun.target);
   const setShadow = (c: Vec3, r: number) => {
     sun.target.position.set(...c); sun.position.copy(sun.target.position).addScaledVector(d, 30);
@@ -80,21 +87,22 @@ let composer: EffectComposer | null = null, ao: any, rp: RenderPass, world: Worl
  * Níveis de qualidade, do mais bonito ao mais leve. q: 2 = tudo; 1 = sem oclusão de ambiente; 0 = sem pós.
  * O nível é medido durante o carregamento. Depois só muda com a tela coberta (safePoint), porque trocar no meio do jogo dá travadinha.
  */
-const LEVELS = [{ q: 2, dpr: 2 }, { q: 2, dpr: 1.5 }, { q: 1, dpr: 1.5 }, { q: 1, dpr: 1.2 }, { q: 0, dpr: 1.2 }, { q: 0, dpr: .9 }];
+const LEVELS = LITE ? [{ q: 0, dpr: 2 }, { q: 0, dpr: 1.6 }, { q: 0, dpr: 1.25 }, { q: 0, dpr: 1 }] : [{ q: 2, dpr: 2 }, { q: 2, dpr: 1.5 }, { q: 1, dpr: 1.5 }, { q: 1, dpr: 1.2 }, { q: 0, dpr: 1.2 }, { q: 0, dpr: .9 }];
+const SAVED = LITE ? 'comidinha-nivel-celular' : 'comidinha-nivel';
 const fixed = params.has('q'); let level = 0;
-export let quality = Number(params.get('q') ?? 2);
+export let quality = Number(params.get('q') ?? (LITE ? 0 : 2));
 let dpr = Math.min(params.has('dpr') ? Number(params.get('dpr')) : 2, window.devicePixelRatio || 1);
 function setLevel(n: number) { level = clamp(n, 0, LEVELS.length - 1); const l = LEVELS[level]; dpr = Math.min(l.dpr, window.devicePixelRatio || 1); if (l.q !== quality || !composer) setQuality(l.q); else size(true); }
 /** Desenha a cena atual em cada nível e fica no primeiro que sobra tempo. */
 export function chooseLevel() {
-  if (fixed) return; let n = 0; try { n = Math.max(0, Number(localStorage.getItem('comidinha-nivel') ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)) - 1); } catch { /* sem memória */ }
+  if (fixed) return; if (crashed) { setLevel(LEVELS.length - 1); return; } let n = 0; try { n = Math.max(0, Number(localStorage.getItem(SAVED) ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)) - 1); } catch { /* sem memória */ }
   const gl = renderer.getContext(), px = new Uint8Array(4), once = () => { renderer.shadowMap.needsUpdate = true; draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   for (; n < LEVELS.length; n++) {
     setLevel(n); once(); once(); const t = [0, 0, 0].map(() => { const a = performance.now(); once(); return performance.now() - a; }).sort((a, b) => a - b); if (t[1] < 12) break;
   }
   keep();
 }
-const keep = () => { try { localStorage.setItem('comidinha-nivel', String(level)); } catch { /* sem memória */ } };
+const keep = () => { try { localStorage.setItem(SAVED, String(level)); } catch { /* sem memória */ } };
 let avg = 1 / 60;
 /** Chame com a tela coberta: se o jogo estava lento, desce um nível agora. */
 export function safePoint() { if (!fixed && avg > .021 && level < LEVELS.length - 1) { setLevel(level + 1); keep(); avg = 1 / 60; } }
@@ -126,7 +134,8 @@ export function setQuality(q: number) { quality = q; ao = undefined; setup(); }
 
 let sw = 0, sh = 0;
 function size(force = false) {
-  VW = innerWidth; VH = innerHeight; const w = Math.max(2, Math.round(VW * dpr)), h = Math.max(2, Math.round(VH * dpr));
+  VW = innerWidth || 1; VH = innerHeight || 1; if (upright() !== wasUp) { const first = wasUp === undefined; wasUp = upright(); if (!first) onTurn.forEach(f => f()); }
+  const w = Math.max(2, Math.round(VW * dpr)), h = Math.max(2, Math.round(VH * dpr));
   if (!force && w === sw && h === sh) return; sw = w; sh = h;
   renderer.setPixelRatio(1); renderer.setSize(w, h, false); composer?.setSize(w, h);
 }
@@ -139,9 +148,9 @@ export function placeCamera(s: Shot = shot, cam = camera, asp = VW / VH) {
   cam.lookAt(...s.t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
 export const setShot = (s: Shot) => { Object.assign(shot, { yaw: 0 }, s, { t: [...s.t] }); };
-export function moveShot(to: Shot, d = .7) {
+export function moveShot(aim: Shot | (() => Shot), d = .7) {
   const a: Shot = { ...shot, t: [...shot.t] };
-  return tween(d, k => { for (const p of ['w', 'h', 'pitch'] as const) shot[p] = mix(a[p], to[p], k); shot.yaw = mix(a.yaw ?? 0, to.yaw ?? 0, k); for (let i = 0; i < 3; i++) shot.t[i] = mix(a.t[i], to.t[i], k); });
+  return tween(d, k => { const to = typeof aim === 'function' ? aim() : aim; for (const p of ['w', 'h', 'pitch'] as const) shot[p] = mix(a[p], to[p], k); shot.yaw = mix(a.yaw ?? 0, to.yaw ?? 0, k); for (let i = 0; i < 3; i++) shot.t[i] = mix(a.t[i], to.t[i], k); });
 }
 const v3 = new THREE.Vector3(), rc = new THREE.Raycaster(), nd = new THREE.Vector2();
 /** Mundo -> tela (px). */
@@ -169,6 +178,7 @@ export function draw() {
   size(); if (!world) return; placeCamera();
   if (composer) composer.render(); else renderer.render(world.scene, camera);
 }
+let hold = 0; // preparando uma cena com a tela coberta: o tempo anda, mas nada é desenhado
 /** Laço principal. */
 export function run(after: () => void) {
   let last = performance.now(), odd = false; const speed = Number(params.get('vel') ?? 1);
@@ -176,23 +186,28 @@ export function run(after: () => void) {
     requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden) return;
     if (raw < .2) avg += (raw - avg) * .02;
     const dt = Math.min(raw, .06) * speed; for (let left = dt; left > 0; left -= .06) step(Math.min(left, .06));
-    odd = !odd; if (odd) renderer.shadowMap.needsUpdate = true; // sombra a cada dois quadros: metade do custo, ninguém nota
+    if (hold) return; odd = !odd; if (odd) renderer.shadowMap.needsUpdate = true; // sombra a cada dois quadros: metade do custo, ninguém nota
     draw(); after();
   };
   requestAnimationFrame(frame);
 }
+
+/** Deixa o navegador desenhar um quadro, para a panelinha do carregamento continuar mexendo. */
+export const breath = () => new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
 
 /**
  * Compila os materiais e envia texturas e geometrias para a placa de vídeo antes de o jogo começar,
  * para nada travar na primeira vez que aparece. `extra` = objetos que só entram em cena depois.
  */
 export async function prewarm(w: World, s: Shot, extra: THREE.Object3D[] = []) {
-  const old = world, os: Shot = { ...shot, t: [...shot.t] }, g = new THREE.Group(); g.add(...extra); g.position.set(...s.t); w.scene.add(g); setWorld(w); setShot(s); placeCamera();
+  await texturesReady(); hold++; try {
+  const old = world, os: Shot = { ...shot, t: [...shot.t] }, g = new THREE.Group(); if (extra.length) g.add(...extra); g.position.set(...s.t); w.scene.add(g); setWorld(w); setShot(s); placeCamera();
   const hid: THREE.Object3D[] = [], cull: THREE.Object3D[] = []; w.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
   const rt = quality > 0 ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }) : null; // o mesmo tipo de alvo do jogo: outro alvo geraria outros programas
-  renderer.setRenderTarget(rt); await renderer.compileAsync(w.scene, camera); renderer.setRenderTarget(null); rt?.dispose();
+  renderer.setRenderTarget(rt); await Promise.race([renderer.compileAsync(w.scene, camera), new Promise(r => setTimeout(r, 20000))]); /* se algum aparelho nunca avisar que terminou, segue mesmo assim */ renderer.setRenderTarget(null); rt?.dispose();
   renderer.shadowMap.needsUpdate = true; draw();
   hid.forEach(o => { o.visible = false; }); cull.forEach(o => { o.frustumCulled = true; }); w.scene.remove(g); if (old) setWorld(old); setShot(os);
+  } finally { hold--; }
 }
 
 // ---- miniaturas ----

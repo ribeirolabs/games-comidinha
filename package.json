@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:site": "tsc --noEmit && vite build --mode site",
     "check": "tsc --noEmit",
     "preview": "vite preview --host",
     "foto": "node ferramentas/foto.mjs",

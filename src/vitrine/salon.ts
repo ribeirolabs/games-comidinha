@@ -6,7 +6,6 @@ import { CHAIR_Z, makeSalon, makeSalonWorld, SEAT_H, TABLE_H, TABLE_X } from '..
 import { makeKitchenRoom, makeKitchenWorld } from '../models/props';
 import { ROOMS } from '../models/rooms';
 import { makePerson } from '../models/people';
-import { loadTextures } from '../core/textures';
 import type { RoomId } from '../models/rooms/types';
 import type { View } from '../vitrine';
 
@@ -17,7 +16,6 @@ function dummy(x: number, z: number, c: string, sit = false) {
   g.position.set(x, 0, z); return g;
 }
 const room = (new URLSearchParams(location.search).get('r') ?? 'casa') as RoomId; // &r=praia mostra outro restaurante
-await loadTextures(room);
 function view(shot: Shot, people = true): View {
   const world = makeSalonWorld(room), t0 = performance.now(), s = makeSalon(room), ms = Math.round(performance.now() - t0); world.scene.add(s.obj);
   if (people) world.scene.add(dummy(TABLE_X[0], CHAIR_Z, '#b7654f', true), dummy(TABLE_X[2], CHAIR_Z, '#47617f', true), dummy(2.3, 1.2, '#efe7da'));

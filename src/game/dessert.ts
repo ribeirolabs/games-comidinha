@@ -3,6 +3,7 @@ import { onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { ballAt, JUG_LIP, makeBall, makeCup, makeScooper, makeSweet, makeTopping, makeTub } from '../models/icecream';
 import { makeBell, makePlate, makeRing } from '../models/props';
 import { FLAVORS, SWEETS, type FlavorId, type FoodId, type SweetId } from '../models/types';
+import { side, side3 } from './tall';
 import { sfx } from './audio';
 import { CFG } from './config';
 import { at, fly, local, nextStage } from './kitchen';
@@ -13,16 +14,16 @@ export const CUP = 1.5;
 type Src = { o: THREE.Object3D; home: Vec3; on: boolean } & ({ kind: 'tub'; id: FlavorId; dig(k: number): void } | { kind: 'sweet'; id: SweetId });
 /** calda e granulado: inclinação de quem derrama e onde fica o bico, no espaço dele */
 const POUR = { syrup: { tip: 1.2, lip: JUG_LIP }, sprinkles: { tip: 2.1, lip: [0, .66, 0] } } as const, TOP = 1.6;
-const PZ = .1, Y0 = .14, BELL = [3.35, 2.05], ZT = [-1.35, .25, 1.9], ZS = [-1.85, -.65, .55];
+const PZ = .1, Y0 = .14, ZT = [-1.35, .25, 1.9], ZS = [-1.85, -.65, .55];
 
 /** Sobremesa: arrasta do pote para a taça e a bola vem na colher; depois a cobertura. O que não está no pedido balança e volta. */
 export async function dessertStage(want: FoodId[]): Promise<Cooked[]> {
   const flavors = want.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), sweets = want.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i));
-  let stage!: THREE.Group, fin!: () => void, balls = 0; const end = new Promise<void>(r => fin = r), src: Src[] = [], bell = makeBell(), halo = makeRing(1.6), scoop = makeScooper();
+  let stage!: THREE.Group, fin!: () => void, balls = 0; const end = new Promise<void>(r => fin = r), src: Src[] = [], bell = makeBell(), halo = makeRing(1.6), scoop = makeScooper(), BELL = side(3.35, 2.05);
   await nextStage({ w: 9.6, h: 6, z: -.55 }, g => {
     stage = g; const p = makePlate(1.4), c = makeCup(); p.position.set(0, 0, PZ); c.position.set(0, Y0, PZ); c.scale.setScalar(CUP); halo.position.set(0, .02, PZ); halo.visible = scoop.visible = false; scoop.scale.setScalar(CUP); g.add(p, c, halo, scoop);
-    FLAVORS.forEach((id, i) => { const t = makeTub(id), home: Vec3 = [-3.35, 0, ZT[i]]; t.obj.position.set(...home); g.add(t.obj); src.push({ kind: 'tub', id, o: t.obj, home, on: false, dig: t.dig }); });
-    SWEETS.forEach((id, i) => { const o = makeSweet(id), home: Vec3 = [3.35, 0, ZS[i]]; o.position.set(...home); g.add(o); src.push({ kind: 'sweet', id, o, home, on: false }); });
+    FLAVORS.forEach((id, i) => { const t = makeTub(id), home = side3(-3.35, 0, ZT[i]); t.obj.position.set(...home); g.add(t.obj); src.push({ kind: 'tub', id, o: t.obj, home, on: false, dig: t.dig }); });
+    SWEETS.forEach((id, i) => { const o = makeSweet(id), home = side3(3.35, 0, ZS[i]); o.position.set(...home); g.add(o); src.push({ kind: 'sweet', id, o, home, on: false }); });
     bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(bell.obj);
   });
   const wanted = (s: Src) => want.includes(s.id), next = () => src.find(s => !s.on && wanted(s)), ready = () => !next(), full = () => balls >= flavors.length;
