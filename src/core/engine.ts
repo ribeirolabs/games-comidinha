@@ -12,7 +12,7 @@ export type Vec3 = [number, number, number];
 /** Câmera por enquadramento: o retângulo w x h em volta de t sempre cabe na tela. pitch e yaw em radianos. */
 export interface Shot { t: Vec3; w: number; h: number; pitch: number; yaw?: number }
 /** Uma cena com sua luz. `sunShadow` = [centro x, y, z, raio] da área com sombra. */
-export interface World { scene: THREE.Scene; sun: THREE.DirectionalLight; setShadow(c: Vec3, radius: number): void }
+export interface World { scene: THREE.Scene; sun: THREE.DirectionalLight; /** claridade geral da cena; 1 = normal */ light?: number; setShadow(c: Vec3, radius: number): void }
 
 export const canvas = document.getElementById('c') as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: true });
@@ -70,8 +70,8 @@ export function makeWorld(o: { bg?: string; sun?: string; sunPower?: number; amb
 }
 
 /** Muda o clima de uma cena pronta. `bench` = bancada de preparo: só a cor do sol, porque ali a luz é ajustada para a comida ficar sempre igual de clara. */
-export function tintWorld(w: World, s: { bg: string; sun: string; sunPower: number; ambient: number; bench: string }, bench = false) {
-  w.sun.color.set(bench ? s.bench : s.sun); if (bench) return; (w.scene.background as THREE.Color).set(s.bg); w.sun.intensity = s.sunPower; w.scene.environmentIntensity = s.ambient;
+export function tintWorld(w: World, s: { bg: string; sun: string; sunPower: number; ambient: number; bench: string; light?: number }, bench = false) {
+  w.sun.color.set(bench ? s.bench : s.sun); if (bench) return; (w.scene.background as THREE.Color).set(s.bg); w.sun.intensity = s.sunPower; w.scene.environmentIntensity = s.ambient; w.light = s.light; if (w === world) renderer.toneMappingExposure = w.light ?? 1;
 }
 
 // ---- pós: oclusão de ambiente, saída e acabamento ----
@@ -119,7 +119,7 @@ function setup() {
   composer.addPass(new OutputPass()); if (quality > 1) composer.addPass(new FXAAPass()); composer.addPass(new ShaderPass(Finish));
   size(true);
 }
-export function setWorld(w: World) { world = w; renderer.shadowMap.needsUpdate = true; if (!composer && quality > 0) setup(); if (ao) ao.scene = w.scene; if (rp) rp.scene = w.scene; }
+export function setWorld(w: World) { world = w; renderer.toneMappingExposure = w.light ?? 1; renderer.shadowMap.needsUpdate = true; if (!composer && quality > 0) setup(); if (ao) ao.scene = w.scene; if (rp) rp.scene = w.scene; }
 export function setQuality(q: number) { quality = q; ao = undefined; setup(); }
 
 let sw = 0, sh = 0;
@@ -198,6 +198,6 @@ export async function prewarm(w: World, s: Shot, extra: THREE.Object3D[] = []) {
 export function photo(o: THREE.Object3D, s: Shot, px = 256, sky?: { sun: string; sunPower: number; ambient: number }): string {
   const w = makeWorld(sky ?? { ambient: .95, sunPower: 2.4 }); w.scene.background = null; w.scene.add(o); w.setShadow(s.t, Math.max(s.w, s.h));
   const cam = new THREE.PerspectiveCamera(); placeCamera(s, cam, 1);
-  renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); renderer.clear(); renderer.shadowMap.needsUpdate = true; renderer.render(w.scene, cam);
+  renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); renderer.clear(); renderer.shadowMap.needsUpdate = true; renderer.toneMappingExposure = 1; renderer.render(w.scene, cam); renderer.toneMappingExposure = world?.light ?? 1;
   const url = canvas.toDataURL('image/png'); w.scene.remove(o); w.sun.shadow.map?.dispose(); w.sun.dispose(); sw = 0; size(true); return url;
 }

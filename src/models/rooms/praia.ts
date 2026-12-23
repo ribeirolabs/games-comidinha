@@ -205,7 +205,7 @@ const shade = () => memo('praia:shade', () => new THREE.MeshBasicMaterial({ tran
 
 export const praia: Room = {
   id: 'praia', hearts: 4,
-  sky: { bg: '#8fd3f2', sun: '#fff0d4', sunPower: 3.15, ambient: .8, bench: '#fff1de' },
+  sky: { bg: '#8fd3f2', sun: '#fff0d4', sunPower: 3.15, ambient: .8, bench: '#fff1de', light: .82 },
   look: {
     id: 'praia', cabinet: '#e27a66', trim: '#fbf5e8', fridge: '#f5d27a', tile: ['#4bb1bd', '#7ccdd2', '#359aab', '#eef0e2'], floor: ['#f5ecd8', '#9fd6da', '#c8bda4'],
     stone: ['#e0cdb0', '#cfb996', '#ecdfc8', '#94785c'], jars: ['#efe3cc', '#f3bd4e', '#ee7c66', '#3fa9b4'],

@@ -245,7 +245,7 @@ function ripples(obj: THREE.Group) {
 
 export const mar: Room = {
   id: 'mar', hearts: 72,
-  sky: { bg: '#f3e4d6', sun: '#ffeeda', sunPower: 3.05, ambient: .82, bench: '#fff1e0' },
+  sky: { bg: '#f3e4d6', sun: '#ffeeda', sunPower: 3.05, ambient: .82, bench: '#fff1e0', light: .82 },
   look: {
     id: 'mar', cabinet: '#b3a3d3', trim: '#fbf3ea', fridge: '#f6b7ab', tile: ['#a9c0e6', '#c6d6f1', '#90aadb', '#f5eff0'], floor: ['#fbf1e8', '#b3dedd', '#d5c8c4'],
     stone: ['#ecd9c6', '#dcc3b1', '#f7e8d8', '#a78a80'], jars: ['#f6ebdf', '#f3bd5c', '#ee8779', '#7cc3c6'],

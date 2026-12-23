@@ -262,7 +262,7 @@ function marks(flat: Build) {
 
 export const espaco: Room = {
   id: 'espaco', hearts: 90,
-  sky: { bg: '#ecdcc2', sun: '#ffead2', sunPower: 2.9, ambient: .8, bench: '#ffeedd' },
+  sky: { bg: '#ecdcc2', sun: '#ffead2', sunPower: 2.9, ambient: .8, bench: '#ffeedd', light: .86 },
   look: {
     id: 'espaco', cabinet: '#cf7440', trim: '#f8efde', fridge: '#5fa3a6', tile: ['#cbc6df', '#dedaeb', '#b6b0d0', '#f3eee6'], floor: ['#e6e3e1', '#bdb5d3', '#a9a3b4'],
     stone: ['#e0d5c2', '#cfc2ae', '#efe6d6', '#8d8080'], jars: ['#f0e6d3', '#e5b04c', '#d8694a', '#3f8f94'],
