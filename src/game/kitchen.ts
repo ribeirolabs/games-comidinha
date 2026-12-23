@@ -3,13 +3,17 @@ import { moveShot, pick, setShot, setWorld, tween, type Shot, type Vec3, type Wo
 import { dispose, mix } from '../core/util';
 import { makeFood, makeRawEgg, makeRiceBowlRaw } from '../models/foods';
 import { makeEggBreak } from '../models/prep';
-import { COOK, VEG, type FoodId } from '../models/types';
+import { makeCheeseBowl, makeCutTopping, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl } from '../models/pizza';
+import { makeBottle, makePart, makeSquirt, type PartId } from '../models/snack';
+import { COOK, EXTRAS, TOPPINGS, VEG, type ExtraId, type FoodId, type ToppingId } from '../models/types';
 import { makeBell, makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makeKnifeHand, makePan, makePlate, makePot, makeRing, makeSmoke, makeSteam, makeStove } from '../models/props';
 import { makeJug, makePotRice, makePotWater, makeRiceDrop } from '../models/water';
 import { sfx } from './audio';
 import { cutStage } from './cut';
 import { isVeg, served } from './food';
+import { ovenStage, pizzaStage } from './pizza';
 import { plateStage } from './plate';
+import { snackStage } from './snack';
 import type { Cooked } from './state';
 import { stoveStage } from './stove';
 import { iris } from './ui';
@@ -20,8 +24,11 @@ export function initKitchen() { world = makeKitchenWorld(); world.scene.add(make
 /** Tudo que ainda vai aparecer na cozinha, para preparar no carregamento. */
 export function kitchenExtras(): THREE.Object3D[] {
   return [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#c98a6c'), makeBowl(.74, .4, '#7f9f94'), makeBowl(.74, .4, '#d6b069'), makeStove(5.9, [-1.45, 1.45]).obj, makeStove(3.9, [0]).obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj,
-    ...[...COOK, ...VEG].flatMap(i => [makeFood(i, 0).obj, served(i).obj]), makeRawEgg(), makeRiceBowlRaw(), makeEggBreak().obj, makeJug().obj, makePotWater().obj, makePotRice().obj, makeRiceDrop().obj];
+    ...[...COOK, ...VEG].flatMap(i => [makeFood(i, 0).obj, served(i).obj]), makeRawEgg(), makeRiceBowlRaw(), makeEggBreak().obj, makeJug().obj, makePotWater().obj, makePotRice().obj, makeRiceDrop().obj,
+    makeDough().obj, makeRollingPin().obj, makeSauceBowl(), makeCheeseBowl(), makeLadle(), makeOven().obj, readyPizza(), makeCutTopping('pepperoni').obj, makeCutTopping('mushroom').obj,
+    ...(['bunBottom', 'bunTop', 'patty', 'cheese', 'lettuce', 'tomato', 'hotbun', 'sausage'] as PartId[]).map(i => makePart(i, 0).obj), ...EXTRAS.hotdog.flatMap(i => { const q = makeSquirt(i as 'ketchup'); q.setTime(1); return [makeBottle(i as 'ketchup'), q.obj]; })];
 }
+const readyPizza = () => { const p = makePizza(TOPPINGS); p.complete(1); return p.obj; };
 export const at = (x: number, y: number, z: number): Vec3 => [SX + x, y, z];
 /** Dedo -> ponto da etapa atual, na altura h. */
 export function local(x: number, y: number, h: number): Vec3 { const q = pick(x, y, h); return [q[0] - SX, q[1], q[2]]; }
@@ -43,10 +50,17 @@ export function fly(o: THREE.Object3D, to: Vec3, s?: number, d = .45, h = 1.2) {
   const a = o.position.clone(), z = o.scale.x;
   return tween(d, k => { o.position.set(mix(a.x, to[0], k), mix(a.y, to[1], k) + Math.sin(k * Math.PI) * h, mix(a.z, to[2], k)); if (s != null) o.scale.setScalar(mix(z, s, k)); });
 }
+/** Prepara o pedido inteiro e devolve o que ficou pronto, com o ponto de cada coisa. */
 export async function kitchen(items: FoodId[]): Promise<Cooked[]> {
-  SX = 0; stage = null; let done: Cooked[] = []; const cook = items.filter(i => COOK.includes(i));
-  const veg = items.filter(isVeg); if (items.includes('fish') || veg.length) await cutStage(items.includes('fish'), veg);
-  if (cook.length) done = await stoveStage(cook);
-  const out = await plateStage([...veg.map(id => ({ id, v: 1 })), ...done], items); await iris(true);
-  if (stage) dispose(stage); stage = null; return out;
+  SX = 0; stage = null; let out: Cooked[]; const [main] = items, extras = items.slice(1);
+  if (main === 'pizza') { const tops = extras as ToppingId[]; await cutStage(false, tops, TOPPINGS); out = await ovenStage(await pizzaStage(tops), tops); }
+  else if (main === 'burger' || main === 'hotdog') {
+    if (extras.includes('tomato')) await cutStage(false, ['tomato'], ['tomato', 'carrot', 'broccoli']);
+    const [meat] = await stoveStage([main]); out = await snackStage(main, meat.v, extras as ExtraId[]);
+  } else {
+    const cook = items.filter(i => (COOK as FoodId[]).includes(i)), veg = items.filter(isVeg);
+    if (items.includes('fish') || veg.length) await cutStage(items.includes('fish'), veg, veg.length ? ['tomato', 'carrot', 'broccoli'] : []);
+    out = await plateStage([...veg.map(id => ({ id, v: 1 })), ...await stoveStage(cook)], items);
+  }
+  await iris(true); if (stage) dispose(stage); stage = null; return out;
 }

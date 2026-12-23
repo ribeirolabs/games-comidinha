@@ -1,26 +1,49 @@
 import * as THREE from 'three';
-import { photo, project, T, VH, VW, wait, type Shot } from '../core/engine';
+import { photo, project, T, VH, VW, wait } from '../core/engine';
 import { readyURL } from '../core/textures';
 import { clamp, smooth } from '../core/util';
 import { makeFood } from '../models/foods';
-import { COOK, NAME, VEG, type FoodId } from '../models/types';
+import { makePizza } from '../models/pizza';
+import { makePlate } from '../models/props';
+import { makeBottle, makePart, makeSnack } from '../models/snack';
+import { COOK, NAME, type FoodId } from '../models/types';
 import { sfx } from './audio';
-import { S } from './state';
+import { makeCut, served, SLOT } from './food';
+import { helping, S, type Menu } from './state';
 
 export const $ = (id: string) => document.getElementById(id)!;
 
 // ---- miniaturas das comidas ----
 const thumbs: Record<string, string> = {};
-const FRAME: Record<FoodId, Shot & { r?: [number, number, number] }> = {
-  fish: { t: [.14, .22, 0], w: 2.7, h: 2.7, pitch: .5, r: [.55, 0, 0] }, egg: { t: [0, .05, 0], w: 2, h: 2, pitch: .5, r: [.5, 0, 0] },
-  rice: { t: [0, .42, 0], w: 1.75, h: 1.75, pitch: .5 }, broccoli: { t: [0, .46, 0], w: 1.35, h: 1.35, pitch: .35 },
-  tomato: { t: [0, .4, 0], w: 1.25, h: 1.25, pitch: .5 }, carrot: { t: [0, .15, 0], w: 1.7, h: 1.7, pitch: .7, r: [0, .6, 0] },
-};
-export function thumb(id: FoodId, v = 1) {
-  return thumbs[id + v] ??= readyURL(`icone:${id}:${v}`) ?? (() => { const f = makeFood(id, v), g = new THREE.Group(), { r, ...s } = FRAME[id]; g.add(f.obj); if (r) g.rotation.set(...r); return photo(g, s, 224); })();
+/** Inclinação de cada uma, para a foto ficar reconhecível: [pitch, giro x, giro y]. */
+const POSE: Partial<Record<FoodId, [number, number, number]>> = { fish: [.5, .55, 0], egg: [.5, .5, 0], rice: [.5, 0, 0], broccoli: [.35, 0, 0], tomato: [.5, 0, 0], carrot: [.7, 0, .6], pizza: [.9, .1, .3], burger: [.3, 0, .2], hotdog: [.7, 0, .35], pepperoni: [.6, 0, .75], mushroom: [.8, 0, 0], cheese: [.8, 0, .3], lettuce: [.8, 0, 0], ketchup: [.15, 0, 0], mustard: [.15, 0, 0] };
+/** Foto do objeto inteiro, bem enquadrado. */
+function snap(o: THREE.Object3D, pitch: number, px: number) {
+  const g = new THREE.Group(); g.add(o); g.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverseVisible(m => { if ((m as THREE.Mesh).isMesh && !m.userData.noShadow) b.expandByObject(m, true); });
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), h = s.y * Math.cos(pitch) + s.z * Math.sin(pitch), w = Math.max(s.x, h) * 1.16; return photo(g, { t: [c.x, c.y, c.z], w, h: w, pitch }, px);
 }
+function portrait(id: FoodId, v: number): THREE.Object3D {
+  if (id === 'pizza') { const p = makePizza([]); p.complete(v); return p.obj; }
+  if (id === 'burger') return v === 1 ? makeSnack('burger', []) : makePart('patty', v).obj; if (id === 'hotdog') return v === 1 ? makeSnack('hotdog', []) : makePart('sausage', v).obj;
+  if (id === 'pepperoni' || id === 'mushroom') { const f = makeCut(id); if (id === 'pepperoni') f.cut!.setGaps([.32, 0, 0]); return f.obj; /* igual ao que está na tigela */ } if (id === 'cheese' || id === 'lettuce') return makePart(id).obj; if (id === 'ketchup' || id === 'mustard') return makeBottle(id);
+  return makeFood(id, v).obj;
+}
+export function thumb(id: FoodId, v = 1) {
+  return thumbs[id + v] ??= readyURL(`icone:${id}:${v}`) ?? (() => { const o = portrait(id, v), [p, x, y] = POSE[id]!; o.rotation.set(x, y, 0); return snap(o, p, 224); })();
+}
+const HOT: FoodId[] = [...COOK, 'pizza', 'burger', 'hotdog'];
 /** Todos os ícones do jogo: [comida, estado]. */
-export const ICONS: [FoodId, number][] = [...[...COOK, ...VEG].map(i => [i, 1] as [FoodId, number]), ...COOK.flatMap(i => [[i, 0], [i, 2]] as [FoodId, number][])];
+export const ICONS: [FoodId, number][] = [...(Object.keys(POSE) as FoodId[]).map(i => [i, 1] as [FoodId, number]), ...HOT.flatMap(i => [[i, 0], [i, 2]] as [FoodId, number][])];
+/** Desenhos grandes da tela inicial. */
+export const MENUS: Menu[] = ['meal', 'pizza', 'snack'];
+export function cover(m: Menu) {
+  return thumbs['menu' + m] ??= readyURL('icone:menu:' + m) ?? (() => {
+    const g = new THREE.Group(), put = (o: THREE.Object3D, x: number, y: number, z: number, s = 1, r = 0) => { o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r; g.add(o); };
+    if (m === 'meal') { put(makePlate(1.8), 0, 0, 0); for (const i of ['fish', 'rice', 'broccoli'] as FoodId[]) { const q = SLOT[i]!; put(served(i).obj, q[0], .13, q[1], q[2]); } return snap(g, .8, 480); }
+    if (m === 'pizza') { const p = makePizza(['pepperoni', 'mushroom']); p.complete(1); put(p.obj, 0, 0, 0, 1, .2); return snap(g, .8, 480); }
+    put(makeSnack('burger', ['cheese', 'lettuce', 'tomato']), -.75, 0, -.5, 1); put(makeSnack('hotdog', ['ketchup', 'mustard']), .55, 0, 1.0, .95, .25); return snap(g, .5, 480);
+  })();
+}
 export function img(id: FoodId, v = 1) { const i = new Image(); i.src = thumb(id, v); i.alt = NAME[id]; return i; }
 export const mark = (s: string) => { const i = document.createElement('i'); i.textContent = s; return i; };
 export function ticket(items: FoodId[] | null) { $('tk').replaceChildren(...(items ?? []).map(i => img(i))); $('tk').hidden = !items; }
@@ -55,8 +78,8 @@ export const iris = (on: boolean) => { $('iris').classList.toggle('on', on); if 
 export function updateUI() {
   for (const b of bubs) { const p = project(b.at()), w = b.inn.offsetWidth; b.el.style.transform = `translate(${clamp(p[0] - (b.left ? w : 0), 8, Math.max(8, VW - w - 8))}px,${Math.max(p[1], b.inn.offsetHeight + 8)}px)`; }
   for (const g of gauges) { const p = project(g.at), w = g.el.offsetWidth; g.el.style.translate = `${clamp(p[0] - w / 2, 8, VW - w - 8)}px ${Math.min(p[1], VH - g.el.offsetHeight - 12)}px`; }
-  const el = $('hand'), h = S.hint && !S.down && S.idle > (S.served < 1 ? 2 : 5) && S.mode !== 'busy' ? S.hint() : null;
-  el.style.display = h ? 'block' : 'none'; if (!h) return;
+  const el = $('hand'), h = S.hint && !S.down && S.idle > (S.served < 1 ? 2 : 5) && S.mode !== 'busy' ? S.hint() : null, on = !!h && helping(h.k);
+  el.style.display = on ? 'block' : 'none'; if (!h || !on) return;
   const u = (T % 1.9) / 1.9; let p = h.a, s = 1, o = 1;
   if (h.b) { const k = smooth(clamp((u - .2) / .55, 0, 1)); p = [h.a[0] + (h.b[0] - h.a[0]) * k, h.a[1] + (h.b[1] - h.a[1]) * k]; s = u < .12 ? 1.2 : 1; if (u > .88) o = (1 - u) / .12; } else s = 1 + .16 * Math.abs(Math.sin(T * 3.3));
   const w = el.clientWidth || 80; el.style.opacity = String(o); el.style.transform = `translate(${p[0] - w * .31}px,${p[1] - w * .19}px) rotate(${h.rot ?? 0}deg) scale(${s})`;

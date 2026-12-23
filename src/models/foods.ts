@@ -5,7 +5,7 @@ import { ball, lathe, paint, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, hex, memo, mixRGB, normalTex, rep, tileNoise } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smoothstep } from '../core/util';
 import { tidy } from './leve';
-import type { CutParts, Food, FoodId } from './types';
+import type { CutParts, Food, FoodId, MealId } from './types';
 
 /**
  * Comidas. Cru, no ponto e queimado saem de um material só, com três cores (ou três texturas)
@@ -338,8 +338,8 @@ function makeRice(done: number): Food {
   const lump = (x: number, z: number) => (fbm(x * 3.2 + 9, z * 3.2 + 4, 1, 2) - .5) * .12;
   const y = (x: number, z: number) => { const k = Math.min(1, Math.hypot(x, z) / R); return Y + H * Math.pow(1 - k ** 2.3, .62) + lump(x, z) * (1 - k ** 4); };
   g.add(mesh(share('monte', () => grid(steps(0, 1, 9), 26, (r, v) => { const q = Math.min(r, .9999), x = R * q * Math.cos(v * 2 * PI), z = -R * q * Math.sin(v * 2 * PI); return [x, y(x, z) - .012, z]; }, (r, v) => [v * 4, r * 2], 1)), b.m));
-  const n = 640;
-  g.add(grains(n, .054, a.m, 7, i => {
+  const n = 1120;
+  g.add(grains(n, .04, a.m, 7, i => {
     const k = Math.pow((i + .5) / n, .58) * .985 * R, t = i * GOLD, x = Math.cos(t) * k, z = Math.sin(t) * k, e = .02;
     return { p: [x, y(x, z), z], n: [clamp(-(y(x + e, z) - y(x - e, z)) / e / 2, -3, 3), 1, clamp(-(y(x, z + e) - y(x, z - e)) / e / 2, -3, 3)] };
   }));
@@ -350,7 +350,7 @@ export function makeRiceBowlRaw(): THREE.Group {
   const a = riceTri(), b = riceBase(), g = bowl(.55, .46, '#c98a5a', '#f0e4cf'), R = .5; a.set(0); b.set(0);
   const y = (x: number, z: number) => .36 + .1 * (1 - (x * x + z * z) / R / R) + (fbm(x * 4 + 3, z * 4, 2, 2) - .5) * .06;
   g.add(mesh(share('cruBase', () => grid(steps(0, 1, 5), 22, (r, v) => { const x = R * r * Math.cos(v * 2 * PI), z = -R * r * Math.sin(v * 2 * PI); return [x, y(x, z) - .01, z]; }, (r, v) => [v * 3, r], 1)), b.m));
-  const n = 440; g.add(grains(n, .047, a.m, 21, i => { const k = Math.sqrt((i + .5) / n) * R * .97, t = i * GOLD, x = Math.cos(t) * k, z = Math.sin(t) * k; return { p: [x, y(x, z), z], n: [0, 1, 0] }; }));
+  const n = 760; g.add(grains(n, .036, a.m, 21, i => { const k = Math.sqrt((i + .5) / n) * R * .97, t = i * GOLD, x = Math.cos(t) * k, z = Math.sin(t) * k; return { p: [x, y(x, z), z], n: [0, 1, 0] }; }));
   return g;
 }
 /** Arroz dentro da panela: a água some, os grãos incham e sobem, e depois queimam. */
@@ -493,7 +493,7 @@ function makeCarrot(): Food {
 }
 
 /** Comida pronta para a cena. `done`: 0 cru, 1 no ponto, 2 queimado (só peixe, ovo e arroz mudam). */
-export function makeFood(id: FoodId, done = 1): Food {
+export function makeFood(id: MealId, done = 1): Food {
   switch (id) {
     case 'fish': return makeFish(done);
     case 'egg': return makeEgg(done);

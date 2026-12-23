@@ -3,10 +3,11 @@ import { canvas, chooseLevel, draw, onTick, prewarm, project, quality, run } fro
 import { loadTextures, made } from './core/textures';
 import { startAudio, toggleMute } from './game/audio';
 import { CFG } from './game/config';
+import { outOf } from './game/stove';
 import { at, initKitchen, KITCHEN_SHOT, kitchenExtras } from './game/kitchen';
-import { begin, debug, initSalon, progress, restore, salonExtras, SHOT } from './game/salon';
-import { S } from './game/state';
-import { $, ICONS, thumb, updateUI } from './game/ui';
+import { begin, debug, initSalon, leave, progress, restore, salonExtras, SHOT } from './game/salon';
+import { S, type Menu } from './game/state';
+import { $, cover, ICONS, MENUS, thumb, updateUI } from './game/ui';
 
 // ---- entrada: um dedo por vez ----
 let pid: number | null = null;
@@ -18,23 +19,25 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 $('snd').onclick = () => $('snd').classList.toggle('mudo', toggleMute());
 
 // ---- início ----
-onTick(dt => { S.idle += dt; });
+onTick(dt => { S.idle += dt; S.still = S.down ? 0 : S.still + dt; });
 const paint = () => new Promise<void>(r => requestAnimationFrame(() => setTimeout(r, 0)));
 async function boot() { // em pedaços, para a panelinha do carregamento continuar mexendo
   await Promise.all([loadTextures(), document.fonts.load('800 20px "Baloo 2"')]); await paint(); const sw = initSalon(); await paint(); const kw = initKitchen(); await paint();
   const ex = salonExtras(); await prewarm(sw, SHOT.salon, ex); await paint(); const post = quality > 0; chooseLevel(); await paint(); // mede a velocidade com tudo já compilado
   if (post !== quality > 0) await prewarm(sw, SHOT.salon, ex); await prewarm(kw, KITCHEN_SHOT, kitchenExtras()); await paint();
-  draw(); run(updateUI); $('go').removeAttribute('disabled'); $('load').classList.add('fim'); setTimeout(() => $('load').remove(), 600);
+  draw(); run(updateUI); for (const b of cards) { b.querySelector('img')!.src = cover(b.dataset.menu as Menu); b.disabled = false; } $('load').classList.add('fim'); setTimeout(() => $('load').remove(), 600);
 }
-$('go').onclick = () => { if (S.mode !== 'title') return; startAudio(); S.mode = 'busy'; $('start').hidden = true; void begin(); };
+const cards = [...document.querySelectorAll<HTMLButtonElement>('#start button')];
+for (const b of cards) b.onclick = () => { if (S.mode !== 'title') return; startAudio(); S.mode = 'busy'; $('start').hidden = true; void begin(b.dataset.menu as Menu); };
+$('casa').onclick = () => { if (S.mode === 'salon' && !S.down) void leave(); };
 const hot = (window as any).claude?.hot; // só existe quando o jogo roda como artifact
 hot?.snapshot?.(progress); if (hot?.ready) hot.ready(restore); else restore(hot?.data);
 void boot();
 
 /** Ganchos para os testes automáticos (ferramentas/jogar.mjs). */
 /** Texturas e ícones gerados, para ferramentas/assar.mjs. */
-(window as any).assar = () => [...[...made].map(([k, c]) => [k, c.toDataURL('image/webp', k[0] === 'n' ? .95 : .9)]), ...ICONS.map(([id, v]) => [`icone:${id}:${v}`, thumb(id, v)])];
-(window as any).game = { CFG, S, debug, bowl: (i: number) => project(at(-4.1, .4, [-1.1, .45, 2][i])), bell: () => project(at(3.35, .3, 1.55)), get hint() { return S.hint?.(); }, get its() { return S.its.map(i => ({ id: i.id, st: i.st, t: i.t, raw: i.raw, ok: i.ok })); } };
+(window as any).assar = () => [...[...made].map(([k, c]) => [k, c.toDataURL('image/webp', k[0] === 'n' ? .95 : .9)]), ...ICONS.map(([id, v]) => [`icone:${id}:${v}`, thumb(id, v)]), ...MENUS.map(m => ['icone:menu:' + m, cover(m)])];
+(window as any).game = { CFG, S, debug, out: (id: string) => outOf[id]().map(p => project(p)), bowl: (i: number) => project(at(-4.1, .4, [-1.1, .45, 2][i])), bell: () => project(at(3.35, .3, 1.55)), get hint() { return S.hint?.(); }, get its() { return S.its.map(i => ({ id: i.id, st: i.st, t: i.t, raw: i.raw, ok: i.ok })); } };
 
 // Instalado no tablet (endereço próprio): guarda o jogo para abrir na hora e sem internet.
 if (import.meta.env.PROD && location.protocol === 'https:' && document.querySelector('link[rel=manifest]') && !/claude/.test(location.hostname)) navigator.serviceWorker?.register('./sw.js').catch(() => { /* sem espaço ou bloqueado: joga igual */ });

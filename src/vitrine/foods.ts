@@ -5,7 +5,7 @@ import { lathe, rbox } from '../core/shapes';
 import { rep, woodTex } from '../core/textures';
 import { mesh } from '../core/util';
 import { makeFood, makePotRice, makeRawEgg, makeRiceBowlRaw } from '../models/foods';
-import type { FoodId } from '../models/types';
+import type { MealId } from '../models/types';
 import type { View } from '../vitrine';
 
 const bench = (r = 5) => {
@@ -16,7 +16,7 @@ const bench = (r = 5) => {
 type W = ReturnType<typeof makeWorld>;
 const put = (w: W, o: THREE.Object3D, x: number, z: number, y = 0, s = 1, ry = 0, c = .5) => { o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = ry; w.scene.add(o); if (c) { const k = contact(c * s); k.position.set(x, y + .006, z); w.scene.add(k); } return o; };
 const plate = (r: number) => mesh(lathe([[0, 0], [r * .6, 0], [r * .7, .03], [r, .13], [r * .99, .155], [r * .72, .07], [0, .06]], 64), mat.ceramic('#f4ece0'));
-const three = (id: FoodId, dx: number, shot: Shot, y = 0) => (): View => { const w = bench(3.5); [0, 1, 2].forEach(i => put(w, makeFood(id, i).obj, (i - 1) * dx, 0, y, 1, 0, 0)); return { world: w, shot }; };
+const three = (id: MealId, dx: number, shot: Shot, y = 0) => (): View => { const w = bench(3.5); [0, 1, 2].forEach(i => put(w, makeFood(id, i).obj, (i - 1) * dx, 0, y, 1, 0, 0)); return { world: w, shot }; };
 
 export const views: Record<string, () => View> = {
   todas: () => {
@@ -49,9 +49,9 @@ export const views: Record<string, () => View> = {
   },
   legumes: () => { const w = bench(3); put(w, makeFood('broccoli').obj, -1.5, 0, 0, 1, 0, .25); put(w, makeFood('tomato').obj, -.4, 0, 0, 1, 0, .4); put(w, makeFood('carrot').obj, .95, .05, 0, 1, 0, 0); put(w, makeRawEgg(), 2, 0, 0, 1, 0, .25); return { world: w, shot: { t: [.2, .4, 0], w: 4.8, h: 2, pitch: .55 } }; },
   icones: () => {
-    const ids: [FoodId, number][] = [['fish', 0], ['fish', 1], ['fish', 2], ['egg', 0], ['egg', 1], ['egg', 2], ['rice', 0], ['rice', 1], ['rice', 2], ['broccoli', 1], ['tomato', 1], ['carrot', 1]];
+    const ids: [MealId, number][] = [['fish', 0], ['fish', 1], ['fish', 2], ['egg', 0], ['egg', 1], ['egg', 2], ['rice', 0], ['rice', 1], ['rice', 2], ['broccoli', 1], ['tomato', 1], ['carrot', 1]];
     const div = document.createElement('div'); div.style.cssText = 'position:fixed;inset:0;background:#fff6e6;display:grid;grid-template-columns:repeat(6,110px);place-content:center;gap:20px;z-index:9';
-    for (const [id, d] of ids) { const o = makeFood(id, d).obj, S: Record<FoodId, Shot> = { fish: { t: [.15, .2, 0], w: 2.4, h: 1.9, pitch: .95 }, egg: { t: [0, .1, 0], w: 1.75, h: 1.6, pitch: .95 }, rice: { t: [0, .42, 0], w: 1.5, h: 1.4, pitch: .45 }, broccoli: { t: [0, .47, 0], w: 1.2, h: 1.15, pitch: .35 }, tomato: { t: [0, .36, 0], w: 1.05, h: 1, pitch: .5 }, carrot: { t: [0, .18, 0], w: 1.4, h: 1.2, pitch: .9 } };
+    for (const [id, d] of ids) { const o = makeFood(id, d).obj, S: Record<MealId, Shot> = { fish: { t: [.15, .2, 0], w: 2.4, h: 1.9, pitch: .95 }, egg: { t: [0, .1, 0], w: 1.75, h: 1.6, pitch: .95 }, rice: { t: [0, .42, 0], w: 1.5, h: 1.4, pitch: .45 }, broccoli: { t: [0, .47, 0], w: 1.2, h: 1.15, pitch: .35 }, tomato: { t: [0, .36, 0], w: 1.05, h: 1, pitch: .5 }, carrot: { t: [0, .18, 0], w: 1.4, h: 1.2, pitch: .9 } };
       const im = new Image(100, 100); im.src = photo(o, S[id], 200); div.append(im); }
     document.body.append(div); return { world: bench(), shot: { t: [0, 0, 0], w: 5, h: 5, pitch: .5 } };
   },

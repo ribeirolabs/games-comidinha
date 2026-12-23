@@ -14,18 +14,36 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 6. **Comida sumindo enquanto o cliente come: feito.** Se não gostou, só prova.
 7. **Cozinha do salão igual à de preparo: feito.** O salão usa as mesmas peças em miniatura (`makeKitchenMini`).
 
+### Pedidos do Igor depois do segundo teste
+1. **Tirar da panela arrastando: feito.** Só tocar dá um pulinho e mostra o gesto.
+2. **Corte com um gesto único: feito.** Passar o dedo na linha, de cima para baixo, uma vez por corte.
+3. **Tela de início com três botões de imagem: feito.** Comida, pizza e lanche.
+4. **Modo pizza e modo lanche: feito.** Hambúrguer e cachorro-quente são sorteados dentro do lanche.
+5. **Ajuda some depois de aprendida: feito.** Duas vezes por gesto.
+6. **Arroz mais delicado: feito.** Grãos menores, que incham e se mexem menos.
+
+### O que dá para cozinhar hoje
+- **Comida:** peixe, ovo frito, arroz, tomate, cenoura e brócolis.
+- **Pizza:** molho e queijo sempre; calabresa, cogumelo e tomate conforme o pedido.
+- **Lanche:** hambúrguer (queijo, alface, tomate) e cachorro-quente (ketchup, mostarda).
+
+### Próximas receitas (ideias do Igor)
+- **Macarrão à carbonara**, a preferida da filha: juntar ovo e queijo, misturar, cozinhar o macarrão e juntar tudo na panela. Receita mais longa, para depois dos primeiros pedidos. Mexer tem que ser um gesto só, sem repetição.
+- **Sobremesa do mesmo cliente:** depois do prato, ele pede um doce em vez de ir embora.
+- **Confeitaria**, com bolo: misturar a massa, assar, cobrir e enfeitar. Pode ser um quarto botão na tela de início.
+
 ### Escolhas para confirmar
-- Do quarto pedido em diante, podem vir 3 comidas (`CFG.faceis`, `CFG.chanceTres`).
+- Do quarto pedido em diante de cada modo, podem vir 3 coisas (`CFG.faceis`, `CFG.chanceTres`).
 - A mãozinha sugere o arroz antes do peixe ou do ovo, porque ele demora mais.
+- No lanche, o que não está no pedido balança e volta, sem contar como erro.
 
 ## Endereço do jogo
 https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório público). Cada mudança na `main` atualiza sozinha, por `.github/workflows/pages.yml`. No tablet, a versão nova aparece na segunda vez que o jogo é aberto, porque a primeira usa a cópia guardada (`public/sw.js`). Abrir sem internet foi testado em navegador; ícone e tela cheia, falta conferir no tablet.
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: ninguém confirmou ainda se estão bons, incluindo os novos (água, casca do ovo, grãos).
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho e bisnaga.
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.
 - Tablet em pé funciona, mas sobra parede e chão; pede enquadramento próprio.
-- Mais comidas, para o sorteio variar mais.

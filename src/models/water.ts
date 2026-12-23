@@ -226,7 +226,7 @@ export function makeJug(): { obj: THREE.Group; setPour(k: number): void } {
 }
 
 // ---- arroz ----
-const GRAINS = 410, RR = .85, GOLD = PI * (3 - Math.sqrt(5)), WET = .62;
+const GRAINS = 900, RR = .85, GOLD = PI * (3 - Math.sqrt(5)), WET = .62;
 const rawY = (x: number, z: number) => .055 + .055 * (1 - (x * x + z * z) / RR / RR) + (fbm(x * 4 + 7, z * 4 + 2, 3, 2) - .5) * .07;
 /** monte pronto: alto no meio, fofo, com alguns furinhos por onde sai o vapor */
 const HOLES = [[-.3, .22], [.26, .34], [.08, -.24], [-.48, -.22], [.52, -.12]];
@@ -243,14 +243,14 @@ function riceMat(u: U, base: boolean) {
     Object.assign(s.uniforms, u, { uC: { value: c }, uBlue: { value: blue } });
     const head = 'uniform float uD, uBoil, uPh, uWy, uK; varying vec3 vTp;\n';
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + head + (base ? 'attribute float aY;' : 'attribute vec4 aG;'))
-      .replace('#include <begin_vertex>', base ? '#include <begin_vertex>' : `float gs = mix(.82, 1.12, ${RISE}) * (1. - .16 * smoothstep(1.1, 2., uD)), gk = clamp((uK - aG.w * .52) / .46, 0., 1.), gr = (1. - gk) * (9. + aG.z * 6.);
+      .replace('#include <begin_vertex>', base ? '#include <begin_vertex>' : `float gs = mix(.92, 1.06, ${RISE}) * (1. - .16 * smoothstep(1.1, 2., uD)), gk = clamp((uK - aG.w * .52) / .46, 0., 1.), gr = (1. - gk) * (9. + aG.z * 6.);
         vec3 transformed = position * gs * smoothstep(0., .06, gk + step(1., uK)); transformed.y *= .4; transformed.xy = mat2(cos(gr), sin(gr), -sin(gr), cos(gr)) * transformed.xy; transformed.y /= .4; // gira sem entortar o grão`)
       .replace('#include <project_vertex>', base ? `transformed.y = mix(position.y, aY * ${DRY}, ${RISE}) - (1. - smoothstep(.5, 1., uK)) * .13;
         vec4 wP = vec4(transformed, 1.); vTp = wP.xyz; vec4 mvPosition = modelViewMatrix * wP; gl_Position = projectionMatrix * mvPosition;`
         : `vec4 wP = instanceMatrix * vec4(transformed, 1.); float gz = aG.z * 6.283;
         wP.y += mix(aG.x, aG.y * ${DRY}, ${RISE});
         // na fervura os grãos dançam
-        wP.xyz += uBoil * vec3(sin(uPh * 1.7 + gz * 3.), .9 + sin(uPh * 2.6 + gz * 5.), cos(uPh * 1.9 + gz * 4.)) * vec3(.018, .03, .018) * (1. - .5 * ${RISE});
+        wP.xyz += uBoil * vec3(sin(uPh * 1.7 + gz * 3.), .9 + sin(uPh * 2.6 + gz * 5.), cos(uPh * 1.9 + gz * 4.)) * vec3(.009, .016, .009) * (1. - .5 * ${RISE});
         // queda: do alto até a água, e depois afunda devagar para o seu lugar
         if (uK < 1.) { float f = min(1., gk / .5), q = max(0., gk - .5) / .5; q = 1. - (1. - q) * (1. - q); vec3 org = vec3(instanceMatrix[3].x, aG.x, instanceMatrix[3].z), a0 = vec3(-.02 + sin(gz) * .13, 1.72 + cos(gz * 7.) * .06, cos(gz) * .13), a1 = vec3(mix(a0.xz, org.xz, .22), .5).xzy;
           wP.xyz += mix(mix(a0, a1, vec3(f, f * f, f)), org, q) - org; }
@@ -284,7 +284,7 @@ function riceBed() {
   });
   const o = plain(new THREE.InstancedMesh(geo, riceMat(u, false), GRAINS), 0), r = rng(8), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
   for (let i = 0; i < GRAINS; i++) {
-    const k = Math.sqrt((i + .5) / GRAINS) * RR * .98, t = i * GOLD, z = .077 * (.88 + r() * .28); p.set(Math.cos(t) * k, 0, Math.sin(t) * k); e.set((r() - .5) * .7, r() * PI * 2, (r() - .5) * 1.0);
+    const k = Math.sqrt((i + .5) / GRAINS) * RR * .98, t = i * GOLD, z = .053 * (.88 + r() * .28); p.set(Math.cos(t) * k, 0, Math.sin(t) * k); e.set((r() - .5) * .7, r() * PI * 2, (r() - .5) * 1.0);
     o.setMatrixAt(i, M.compose(p, q.setFromEuler(e), s.set(z, z * .4, z * .4))); const b = .84 + r() * .16; o.setColorAt(i, c.setRGB(b, b * .99, b * .97));
   }
   const b = plain(new THREE.Mesh(base, riceMat(u, true)), 0); o.receiveShadow = b.receiveShadow = true;

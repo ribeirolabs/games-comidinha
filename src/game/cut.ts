@@ -1,30 +1,29 @@
 import * as THREE from 'three';
-import { onTick, project, T, tween, VH, wait } from '../core/engine';
+import { onTick, project, T, tween, wait } from '../core/engine';
 import { mat } from '../core/materials';
 import { ball } from '../core/shapes';
 import { clamp, dispose, mesh, mix } from '../core/util';
 import { makeFood } from '../models/foods';
-import { makeCutVeg } from '../models/prep';
 import { makeBoard, makeBowl, makeKnifeHand, makePlate } from '../models/props';
 import type { CutParts } from '../models/types';
 import { sfx } from './audio';
 import { CFG } from './config';
-import type { Veg } from './food';
+import { makeCut, whole, type CutId } from './food';
 import { at, fly, local, nextStage } from './kitchen';
-import { hintNow, S, say, type Hint } from './state';
+import { did, helping, hintNow, S, say, teach, type Hint } from './state';
 
 const FY = .26, FZ = .1, BX = -4.1;
-/** Escala de cada legume na tábua, onde ele fica maior que na tigela. */
-const BIG: Record<Veg, number> = { tomato: 2.3, carrot: 2.5, broccoli: 2.2 };
-const BOWLS: [Veg, number, string][] = [['broccoli', -1.1, '#c98a6c'], ['tomato', .45, '#7f9f94'], ['carrot', 2, '#d6b069']];
+/** Escala de cada um na tábua, onde fica maior que na tigela. */
+const BIG: Record<CutId, number> = { tomato: 2.3, carrot: 2.5, broccoli: 2.2, pepperoni: 2.4, mushroom: 2.5 };
+const BOWL_Z = [-1.1, .45, 2], BOWL_C = ['#c98a6c', '#7f9f94', '#d6b069'];
 
 /**
- * Tábua: corta o peixe e depois cada legume do pedido, que ela mesma busca na tigela.
- * Um corte de cada vez e sem mirar: a faca espera sobre a linha acesa. Encostou e arrastou (em qualquer direção), ela desce;
- * no fim do corte pula sozinha para a próxima linha. Dá para seguir sem soltar o dedo. Um toque simples também faz um corte.
+ * Tábua: corta o peixe e depois cada item do pedido, que ela mesma busca na tigela (`bowls` = o que tem em cada uma).
+ * Um gesto só: passar o dedo ao longo da linha, de cima para baixo. A faca anda junto com o dedo e corta enquanto passa.
+ * Chegou ao fim, o corte abre e a faca vai para a próxima linha, onde ela repete. De baixo para cima também vale, então dá para ir e voltar sem soltar.
  */
-export async function cutStage(withFish: boolean, veg: Veg[]) {
-  const knife = makeKnifeHand(), dots: THREE.Mesh[] = [], whole = {} as Record<Veg, THREE.Object3D>, home = {} as Record<Veg, [number, number, number]>;
+export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[]) {
+  const knife = makeKnifeHand(), dots: THREE.Mesh[] = [], full = {} as Record<CutId, THREE.Object3D>, home = {} as Record<CutId, [number, number, number]>;
   const fish = withFish ? makeFood('fish', 0) : null; let food: THREE.Object3D | null = null, c: CutParts | null = null, Q = 1;
   let stage!: THREE.Group;
   await nextStage({ w: 9.6, h: 5.7, x: -.75, z: -.2 }, g => {
@@ -33,70 +32,76 @@ export async function cutStage(withFish: boolean, veg: Veg[]) {
     const dm = mat.glow('#ffd84a').clone(); dm.depthTest = false; const dg = ball(.066, 12, 8);
     for (let i = 0; i < 9; i++) { const d = mesh(dg, dm); d.renderOrder = 5; d.visible = d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
     knife.position.set(4.5, 2.6, 1.2); g.add(knife);
-    for (const [id, z, color] of BOWLS) {
-      const b = makeBowl(.74, .4, color), f = makeFood(id); b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; f.obj.position.set(...home[id]); f.obj.scale.setScalar(.88); g.add(b, f.obj); whole[id] = f.obj;
-    }
+    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id), z = BOWL_Z[i]; b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; });
   });
 
-  let n = 0, p = 0, auto = false, hop = 0, drag = false, moved = 0, last = [0, 0], lastSlice = 0, fin: (() => void) | null = null; const gaps = [0, 0, 0, 0];
+  // pos = onde a faca está na linha (0 = longe, 1 = perto); lo..hi = o trecho já percorrido neste corte
+  let n = 0, pos = 0, lo = 0, hi = 0, auto = 0, hop = 0, drag = false, lastSlice = 0, fin: (() => void) | null = null; const gaps = [0, 0, 0, 0];
   const N = () => c?.cuts.length ?? 0, lineX = (i: number) => food!.position.x + c!.cutX(i) * Q, size = (i: number) => { const s = c!.cutSize(i); return { top: s.top * Q, half: s.half * Q }; };
-  const doCut = () => { sfx.cut(); n++; p = 0; auto = false; hop = .32; moved = 0; if (n >= N()) { S.mode = 'busy'; fin?.(); } };
+  const zAt = (u: number) => FZ + (u * 2 - 1) * (size(n).half + .16), done = () => clamp((hi - lo) / CFG.corte, 0, 1);
+  const uAt = (x: number, y: number) => clamp((local(x, y, FY + size(n).top * .5)[2] - zAt(0)) / (zAt(1) - zAt(0)), 0, 1);
+  const reset = (u: number) => { pos = lo = hi = u; };
+  const doCut = () => { sfx.cut(); n++; auto = 0; hop = .26; if (n >= N()) { did('cut'); S.mode = 'busy'; fin?.(); } else reset(drag ? pos : 0); };
+  const go = (u: number) => { if (Math.abs(u - pos) > .02 && T - lastSlice > .11) { lastSlice = T; sfx.slice(); } pos = u; lo = Math.min(lo, u); hi = Math.max(hi, u); };
   const stop = onTick(dt => {
-    hop = Math.max(0, hop - dt); const k = 1 - Math.exp(-dt * 20), work = !!c && n < N();
-    if (work && auto && !hop) p += dt * 3.2; if (work && p >= 1) doCut();
-    const down = clamp(p, 0, 1), on = !!c && n < N();
-    if (hop > .2) knife.position.y = mix(knife.position.y, FY + .02, .6); // fica embaixo um instante depois do corte
+    hop = Math.max(0, hop - dt); const work = !!c && n < N();
+    if (work && auto && !hop) { go(clamp(pos + auto * dt * 4, 0, 1)); if (pos <= 0 || pos >= 1) hi = lo + 1; }
+    if (work && !hop && hi - lo >= CFG.corte) doCut();
+    const on = !!c && n < N(), down = on ? done() : 0;
+    if (hop > .16) knife.position.y = mix(knife.position.y, FY + .02, .6); // fica embaixo um instante depois do corte
     else if (on) {
-      const up = FY + size(n).top + .3 + Math.sin(T * 3) * .05;
-      knife.position.x = mix(knife.position.x, lineX(n), k); knife.position.y = mix(knife.position.y, mix(up, FY + .02, down), k);
-      knife.position.z = mix(knife.position.z, FZ + (!drag && !auto ? .75 : .1) - Math.sin(down * Math.PI * 2) * .3, k); knife.rotation.x = mix(knife.rotation.x, down > 0 ? .02 : .1, k);
+      const k = 1 - Math.exp(-dt * (drag || auto ? 30 : 12)), top = FY + size(n).top, rest = !drag && !auto;
+      knife.position.x = mix(knife.position.x, lineX(n), k); knife.position.y = mix(knife.position.y, rest ? top + .3 + Math.sin(T * 3) * .05 : mix(top - .05, FY + .02, down), k);
+      knife.position.z = mix(knife.position.z, mix(FZ, zAt(pos), .75), k); knife.rotation.x = mix(knife.rotation.x, down > 0 ? .02 : .1, k);
     } else { const e = 1 - Math.exp(-dt * 7); knife.position.x = mix(knife.position.x, 3, e); knife.position.y = mix(knife.position.y, 2.6, e); knife.position.z = mix(knife.position.z, 7, e); }
-    if (c) { const open = .23 / Q; for (let j = 0; j < N(); j++) gaps[j] = mix(gaps[j], j < n ? open : j === n ? open * .25 * down : 0, 1 - Math.exp(-dt * 12)); c.setGaps(gaps); }
+    if (c) { const open = .23 / Q; for (let j = 0; j < N(); j++) gaps[j] = mix(gaps[j], j < n ? open : j === n ? open * .4 * down : 0, 1 - Math.exp(-dt * 12)); c.setGaps(gaps); }
+    const help = on && !hop && helping('cut');
     dots.forEach((d, j) => {
-      d.visible = on && !hop; if (!d.visible) return; const u = j / 4 - 1, r = size(n);
-      d.position.set(lineX(n), FY + .05 + Math.sqrt(Math.max(0, 1 - u * u)) * r.top * (1 - down), FZ + u * (r.half + .16)); d.scale.setScalar(1 + .35 * Math.max(0, Math.sin(T * 6 - j * .6)));
+      const u = j / 8; d.visible = help && (u < lo || u > hi || hi === lo); if (!d.visible) return; const r = size(n), a = u * 2 - 1;
+      d.position.set(lineX(n), FY + .05 + Math.sqrt(Math.max(0, 1 - a * a)) * r.top * (1 - down), zAt(u)); d.scale.setScalar(1 + .5 * Math.max(0, Math.sin(T * 6 - j * .7)));
     });
   });
   S.handlers.cut = {
-    down(x, y) { drag = true; moved = 0; last = [x, y]; },
-    move(x, y) {
-      if (!drag || n >= N()) return; const d = Math.hypot(x - last[0], y - last[1]); last = [x, y]; if (hop || auto) return;
-      moved += d; p += d / (VH * CFG.arrasteCorte); if (moved > 6 && T - lastSlice > .11) { lastSlice = T; sfx.slice(); }
+    down(x, y) { drag = true; auto = 0; if (!hop && n < N()) reset(uAt(x, y)); },
+    move(x, y) { if (!drag || n >= N()) return; const u = uAt(x, y); if (hop) reset(u); else go(u); },
+    up(x, y) {
+      if (!drag) return; drag = false; if (n >= N() || hop) return;
+      if (hi - lo >= CFG.corteMeio) auto = pos - lo > hi - pos ? 1 : -1; // passou de um bom pedaço: a faca termina sozinha
+      else { const tap = Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14; reset(0); if (tap) teach('cut'); else hintNow(); }
     },
-    up() { if (drag && n < N() && !hop) auto = true; drag = false; if (n < 2 && S.served < 2) hintNow(); },
   };
   /** Espera todos os cortes da comida que está na tábua. */
   const cutAll = async (o: THREE.Object3D, parts: CutParts, q: number) => {
-    food = o; c = parts; Q = q; n = p = 0; gaps.fill(0); auto = drag = false; S.mode = 'cut'; hintNow();
-    S.hint = () => c && n < N() ? { a: project(at(lineX(n), FY + .9, FZ - .9)), b: project(at(lineX(n), FY + .4, FZ + 1.1)) } : null;
+    food = o; c = parts; Q = q; n = 0; reset(0); gaps.fill(0); auto = 0; drag = false; S.mode = 'cut'; hintNow();
+    S.hint = () => c && n < N() ? { k: 'cut', a: project(at(lineX(n), FY + size(n).top * .5, zAt(-.1))), b: project(at(lineX(n), FY + size(n).top * .5, zAt(1.1))) } : null;
     await new Promise<void>(r => fin = r); S.hint = null; await wait(.45); sfx.plim();
   };
 
   if (fish) {
     say('Vamos cortar o peixe!'); await cutAll(fish.obj, fish.cut!, 1.75); await tween(.45, k => { fish.obj.position.y = FY + Math.sin(k * Math.PI) * .35; }); c = null;
-    if (veg.length) { const d = makePlate(.85); d.position.set(3.35, 0, -1.5); stage.add(d); await fly(fish.obj, [3.35, .08, -1.5], .6, .5, 1); sfx.dish(); }
+    if (todo.length) { const d = makePlate(.85); d.position.set(3.35, 0, -1.5); stage.add(d); await fly(fish.obj, [3.35, .08, -1.5], .6, .5, 1); sfx.dish(); }
   }
-  for (const id of veg) {
-    await choose(id); const cutv = makeCutVeg(id), o = cutv.obj; o.scale.copy(whole[id].scale); o.position.copy(whole[id].position); stage.add(o); dispose(whole[id]);
-    await cutAll(o, cutv.cut!, BIG[id]); const parts = c!; c = null; await tween(.35, k => parts.serve?.(k)); await wait(.25);
+  for (const id of todo) {
+    await choose(id); const f = makeCut(id), o = f.obj; o.scale.copy(full[id].scale); o.position.copy(full[id].position); stage.add(o); dispose(full[id]);
+    await cutAll(o, f.cut!, BIG[id]); const parts = c!; c = null; await tween(.35, k => parts.serve?.(k)); await wait(.25);
     await fly(o, [home[id][0], .16, home[id][2]], .8, .5, 1); sfx.plop();
   }
   S.mode = 'busy'; await wait(.3); stop(); knife.visible = false;
 
-  /** Ela pega o legume do pedido. Se pegar outro, ele balança e volta: não conta como erro. */
-  function choose(want: Veg) {
-    let held: Veg | null = null, off = [0, 0]; S.mode = 'pick'; say('Agora pega o legume do pedido!'); hintNow();
-    const h = home[want]; S.hint = (): Hint => ({ a: project(at(h[0], .5, h[2])), b: project(at(0, .4, .1)) });
+  /** Ela pega o que está no pedido. Se pegar outro, ele balança e volta: não conta como erro. */
+  function choose(want: CutId) {
+    let held: CutId | null = null; S.mode = 'pick'; say('Agora pega o que está no pedido!'); hintNow();
+    const h = home[want], hint = (): Hint => ({ k: 'pick', a: project(at(h[0], .5, h[2])), b: project(at(0, .4, .1)) }); S.hint = hint;
     return new Promise<void>(done => {
       S.handlers.pick = {
-        down(x, y) { const q = local(x, y, .4); let m = 1; held = null; for (const [id] of BOWLS) { if (!whole[id].parent) continue; const d = Math.hypot(q[0] - home[id][0], q[2] - home[id][2]); if (d < m) { m = d; held = id; } } off = [x, y]; if (held) sfx.tap(); },
-        move(x, y) { if (!held) return; const q = local(x, y, .9); whole[held].position.set(q[0], .9, q[2]); },
+        down(x, y) { const q = local(x, y, .4); let m = 1; held = null; for (const id of bowls) { if (!full[id].parent) continue; const d = Math.hypot(q[0] - home[id][0], q[2] - home[id][2]); if (d < m) { m = d; held = id; } } if (held) sfx.tap(); },
+        move(x, y) { if (!held) return; const q = local(x, y, .9); full[held].position.set(q[0], .9, q[2]); },
         async up(x, y) {
-          if (!held) return; const id = held, o = whole[id], q = local(x, y, .9), tap = Math.hypot(x - off[0], y - off[1]) < 14; held = null;
+          if (!held) return; const id = held, o = full[id], q = local(x, y, .9), tap = Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14; held = null;
           if (!tap && Math.hypot(q[0] / 1.5, q[2]) > 2.1) return void fly(o, home[id], undefined, .25, .2);
           S.mode = 'busy'; S.hint = null;
-          if (id !== want) { sfx.nope(); const z = o.rotation.z, px = o.position.x; await tween(.45, k => { o.rotation.z = z + Math.sin(k * Math.PI * 5) * .22; o.position.x = px + Math.sin(k * Math.PI * 5) * .08; }); o.rotation.z = z; await fly(o, home[id], undefined, .3, .4); S.mode = 'pick'; S.hint = () => ({ a: project(at(h[0], .5, h[2])), b: project(at(0, .4, .1)) }); hintNow(); return; }
-          await fly(o, [-.05, FY, FZ], BIG[id], .4, .7); sfx.plop(); done();
+          if (id !== want) { sfx.nope(); const z = o.rotation.z, px = o.position.x; await tween(.45, k => { o.rotation.z = z + Math.sin(k * Math.PI * 5) * .22; o.position.x = px + Math.sin(k * Math.PI * 5) * .08; }); o.rotation.z = z; await fly(o, home[id], undefined, .3, .4); S.mode = 'pick'; S.hint = hint; teach('pick'); return; }
+          did('pick'); await fly(o, [-.05, FY, FZ], BIG[id], .4, .7); sfx.plop(); done();
         },
       };
     });

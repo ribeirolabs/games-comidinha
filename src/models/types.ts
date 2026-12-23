@@ -2,10 +2,20 @@ import type * as THREE from 'three';
 
 /** Contratos entre os modelos (visual) e o jogo (regras). Mudou aqui, avise os dois lados. */
 
-export type FoodId = 'fish' | 'egg' | 'rice' | 'broccoli' | 'tomato' | 'carrot';
-export const VEG: FoodId[] = ['broccoli', 'tomato', 'carrot'];
-export const COOK: FoodId[] = ['fish', 'egg', 'rice'];
-export const NAME: Record<FoodId, string> = { fish: 'peixe', rice: 'arroz', egg: 'ovo', broccoli: 'brócolis', tomato: 'tomate', carrot: 'cenoura' };
+/** comidas do modo refeição, feitas por foods.ts */
+export type MealId = 'fish' | 'egg' | 'rice' | 'broccoli' | 'tomato' | 'carrot';
+/** recheios da pizza, todos passam pela tábua (tomate é o mesmo da refeição) */
+export type ToppingId = 'pepperoni' | 'mushroom' | 'tomato';
+export type SnackId = 'burger' | 'hotdog';
+/** o que vai no lanche além da carne e do pão */
+export type ExtraId = 'cheese' | 'lettuce' | 'tomato' | 'ketchup' | 'mustard';
+export type FoodId = MealId | 'pizza' | ToppingId | SnackId | ExtraId;
+export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot'];
+export const COOK: MealId[] = ['fish', 'egg', 'rice'];
+export const TOPPINGS: ToppingId[] = ['pepperoni', 'mushroom', 'tomato'];
+export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato'], hotdog: ['ketchup', 'mustard'] };
+/** nome com artigo */
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda' };
 
 export interface Food {
   obj: THREE.Group;
@@ -46,6 +56,8 @@ export interface Salon {
   obj: THREE.Group;
   /** x de cada mesa; todas em z = TABLE_Z */
   update(dt: number, t: number): void;
+  /** o que fica aceso na bancada: fogão ou forno de pizza */
+  setKitchen(k: 'stove' | 'oven'): void;
 }
 
 /** Fumaça ou vapor: chame update todo quadro. */

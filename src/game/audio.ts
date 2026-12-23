@@ -33,6 +33,8 @@ export const sfx = {
   /** casca do ovo batendo na borda */ knock: () => { note(1250, .05, .25, 'triangle', 0, 700); noise(.04, .4, 2600, 1); },
   nope: () => { note(330, .12, .2, 'triangle'); note(262, .18, .2, 'triangle', .13); },
   grains: () => { for (let i = 0; i < 14; i++) noise(.04, .1 + Math.random() * .1, 2500 + Math.random() * 2500, 2, i * .045); },
+  /** rolo na massa */ roll: () => { noise(.16, .16, 260, .8); note(95, .12, .16, 'sine', 0, 70); }, /** colher espalhando o molho */ spread: () => noise(.18, .13, 700, .9, 0, 420),
+  /** bisnaga */ squirt: () => { noise(.9, .16, 520, 2.2, 0, 900); note(150, .5, .07, 'sawtooth', 0, 105); },
   dish: () => { note(2100, .18, .14); note(3300, .12, .06); noise(.05, .15, 1800); },
   yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { note(f, .28, .25, 'triangle', i * .11); note(f * 2, .2, .08, 'sine', i * .11); }),
   sad: () => [392, 370, 349, 311].forEach((f, i) => note(f, i === 3 ? .8 : .24, .3, 'triangle', i * .24, i === 3 ? 250 : f * .97)),

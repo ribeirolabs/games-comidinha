@@ -173,7 +173,6 @@ export function makeKitchenMini(w: number, front: number): THREE.Group {
   const k = new Kit(), e = w / 2; k.add(cbox(w, .16, .12, .03), mat.paint('#e0d0ba', .6), [0, .06, -3.26]);
   shelf(k, -3.75, 0); shelf(k, 3.75, 1, false); crock(k, -e + .8, -2.6); jar(k, -e + 1.75, -2.75, .62, .3, '#c3a06a'); herb(k, e - .75, -2.4, 1.05, 3); jar(k, e - 2.3, -2.7, .8, .36, '#7f9f94'); jar(k, e - 3.1, -2.8, .55, .28, '#d9cdb8'); k.build(g);
   const put = (o: THREE.Object3D, x: number, y: number, z: number, s = 1) => { o.position.set(x, y, z); o.scale.setScalar(s); g.add(o); };
-  put(makeStove(5.9, [-1.45, 1.45]).obj, 0, 0, .1); put(makePan(), -1.45, .2, .1); put(makePot(), 1.45, .2, .1);
   put(makeBoard(), -e + 2.35, 0, .2, .8); put(makePlate(1.45), 4.75, 0, .15); put(makeBell().obj, e - .85, 0, 1);
   return g;
 }

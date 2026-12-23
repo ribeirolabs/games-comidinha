@@ -3,7 +3,7 @@
 import { createRequire } from 'module'; import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'fs'; const { chromium } = createRequire(import.meta.url)('playwright');
 const dir = new URL('../src/assets/prontos/', import.meta.url).pathname; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 240 } }); p.on('pageerror', e => console.log('ERRO', e.stack?.slice(0, 400)));
-await p.goto('http://localhost:5173/?assar&q=0&dpr=1'); await p.waitForSelector('#go:not([disabled])', { timeout: 110000 });
+await p.goto('http://localhost:5173/?assar&q=0&dpr=1'); await p.waitForSelector('#start button:not([disabled])', { timeout: 110000 });
 const all = await p.evaluate(async () => { const out = []; for (const [k, u] of window.assar()) { if (u.startsWith('data:image/webp')) { out.push([k, u]); continue; } const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); out.push([k, c.toDataURL('image/webp', .9)]); } return out; });
 await b.close(); const keep = new Set(); let total = 0;
 for (const [k, u] of all) { const f = k.replace(/[^\w-]/g, '_') + '.webp', d = Buffer.from(u.split(',')[1], 'base64'); if (keep.has(f)) console.log('ATENÇÃO, nome repetido:', f); keep.add(f); total += d.length; writeFileSync(dir + f, d); }

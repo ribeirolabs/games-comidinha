@@ -20,7 +20,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - livre para andar: z de 1.0 a 2.6, x de -5.8 a 5.8, e o vão à direita de cada mesa
 
 ## props.ts (cozinha em primeira pessoa)
-- `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. Objeto novo na bancada do preparo deve aparecer aqui também
+- `makeKitchenMini(w, front)` e `tileWall(...)`: a cozinha do preparo em miniatura, usada pelo salão. O fogão (ou o forno de pizza) é posto por `makeCookerMini` em salon.ts e trocado por `setKitchen`. Objeto novo na bancada do preparo deve aparecer aqui também
 - `makeKitchenRoom(): Group` bancada (y=0, x de -100 a 100 com textura contínua), parede de azulejo em z=-3.3, prateleira/objetos de fundo desfocáveis e discretos
 - `makeBoard()` tábua 5.4 x 3.1, tampo em y=.26; `makeKnifeHand()` origem no centro do fio da lâmina, lâmina ao longo de z, mão e braço saindo para +z
 - `makePlate(r)` tampo útil em y≈.08·r; `makeBowl(r, h, color)`; `makeStove(w)` fogão w x 3.5, y do topo = .2, bocas acesas com `setFlame`
@@ -37,3 +37,23 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makePotWater(): { obj, setLevel(k) }` água na panela; k=1 fica em y≈.5, com transparência e reflexo; ondula enquanto enche
 - `makeRiceDrop(): { obj, setTime(k) }` grãos caindo de y≈1.7 e entrando na água; o jogo leva ~.8 s e vira a tigela ao mesmo tempo
 - `makePotRice(): { obj, setDone(v), update(dt, t) }` arroz cozinhando na água: 0 = água clara com grãos no fundo, bolhas e fervura no meio, 1 = arroz fofo e branco sem água, 2 = queimado; mesma superfície de makePotWater no começo
+
+## pizza.ts (modo pizza)
+- `PIZZA_R = 1.55` raio da pizza pronta. Tudo apoiado em y=0, centro em x,z
+- `makeCutTopping(id: 'pepperoni' | 'mushroom'): Food` com `cut` e `serve`, mesmas regras de `makeCutVeg` (3 cortes, inteiro com gaps 0 e serve(0); servido cabe em raio .7). Calabresa: gomo deitado ao longo de x, ≈1.4; cogumelo: champignon deitado, ≈.9
+- `makeDough(): { obj, setOpen(k) }` k=0 bola de massa (raio ≈.7), k=1 disco com borda do tamanho da pizza; farinha em volta
+- `makeRollingPin(): { obj, roll(d) }` rolo ao longo de x, corpo ≈3.2 e raio ≈.28, origem no eixo; `roll(d)` gira como se tivesse andado d em z
+- `makeSauceBowl()`, `makeCheeseBowl(): Group` tigelas de raio ≈.7; `makeLadle(): Group` colher com molho, origem no fundo da concha, cabo para +x -z e para cima
+- `makePizza(tops: ToppingId[]): PizzaObj` massa aberta e vazia no começo:
+  - `paint(x, z): number` passa molho em volta do ponto (espaço da pizza) e devolve quanto já cobriu (0..1); `fillSauce(k)` completa o que falta
+  - `setCheese(k)` queijo caindo de y≈1.5 e cobrindo; `setTopping(id, k)` pedaços caindo e pousando espalhados, sem esconder os outros recheios
+  - `setDone(v)` 0 cru, 1 assado e derretido, 2 queimado; `setEaten(k)` fatias somem uma a uma
+  - `complete(v)` pronta de uma vez (para o prato, o ícone e o salão)
+- `makeOven(): { obj, setFire(on), update(dt, t) }` forno de bancada, ≈4.8 de largura, com chama. `OVEN_IN: [x, y, z]` onde a pizza assa (relativo ao forno), em escala .8. Com a câmera da cozinha (pitch .84), a pizza assando tem que continuar bem visível
+
+## snack.ts (modo lanche)
+- `makePart(id: PartId, done = 1): Part` com `PartId = 'bunBottom' | 'bunTop' | 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'hotbun' | 'sausage'` e `Part = { obj, h, setDone(v) }`; `h` = quanto sobe a pilha. Raio do hambúrguer ≈1; pão do cachorro-quente ≈2.3 ao longo de x. `patty` e `sausage` têm cru, no ponto e queimado
+- `SAUSAGE_Y` altura da salsicha dentro do `hotbun`
+- `makeBottle(id: 'ketchup' | 'mustard'): Group` bisnaga em pé, bico para cima, ≈1.5 de altura
+- `makeSquirt(id): { obj, setTime(k) }` risco de molho aparecendo ao longo da salsicha, no espaço do cachorro-quente montado; ketchup e mostarda juntos continuam visíveis. `squirtAt(k): [x, y, z]` ponta do risco, para o bico da bisnaga acompanhar
+- `makeSnack(id: SnackId, extras: ExtraId[], v = 1): Group` lanche montado, para prato, ícone e salão; igual ao que ela montou

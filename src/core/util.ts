@@ -57,5 +57,5 @@ export function group(...c: THREE.Object3D[]) { const g = new THREE.Group(); if 
 /** Solta geometrias da memória da GPU (materiais e texturas são compartilhados e ficam). */
 export function dispose(o: THREE.Object3D) {
   o.removeFromParent();
-  o.traverse(n => { const m = n as THREE.Mesh; if (m.isMesh && !m.geometry.userData.shared) m.geometry.dispose(); });
+  o.traverse(n => { const m = n as THREE.InstancedMesh; m.userData.free?.(); if (m.isInstancedMesh) m.dispose(); if (m.isMesh && !m.geometry.userData.shared) m.geometry.dispose(); });
 }

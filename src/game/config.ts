@@ -1,15 +1,18 @@
-import { VEG, type FoodId } from '../models/types';
+import type { Menu } from './state';
+import { EXTRAS, TOPPINGS, VEG, type ExtraId, type FoodId, type SnackId, type ToppingId } from '../models/types';
 
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
 export const CFG = {
   /** raw = até ficar no ponto; ok = quanto dura o ponto */
-  ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 } } as Record<string, { raw: number; ok: number }>,
+  ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 } } as Record<string, { raw: number; ok: number }>,
   /** depois do ponto, até queimar de vez */
   queima: 3.5,
   /** quanto o ponto encolhe por prato certo, e o mínimo */
   aperto: .35, okMin: 2.5,
-  /** quanto arrastar para completar um corte (fração da altura da tela) */
-  arrasteCorte: .2,
+  /** quanto da linha a faca precisa percorrer para o corte acontecer; soltando antes, vale a partir de corteMeio */
+  corte: .7, corteMeio: .35,
+  /** quanto da pizza precisa de molho; o resto se completa sozinho */
+  molho: .6,
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
   faceis: 3,
   /** chance de vir a terceira comida depois dos fáceis */
@@ -23,13 +26,17 @@ export function bag<T>(all: readonly T[]) {
   return () => { if (!left.length) left = [...all]; const c = left.length > 1 ? left.filter(x => x !== last) : left; last = pick(c); left.splice(left.indexOf(last), 1); return last; };
 }
 const protein = bag<FoodId>(['fish', 'egg']), side = bag<FoodId>(['rice', ...VEG]), veg = bag<FoodId>(VEG);
+const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) };
+const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'rice', ...VEG, 'cheese', 'lettuce', 'pepperoni', 'mushroom', 'ketchup', 'mustard'];
 let before = '';
-/** Pedido aleatório: sempre uma proteína e alguma coisa. `n` = quantos pedidos já houve. */
-export function randomOrder(n: number): FoodId[] {
+/** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve. */
+export function randomOrder(menu: Menu, n: number): FoodId[] {
+  const more = n >= CFG.faceis && Math.random() < CFG.chanceTres;
   for (;;) {
-    const o = [protein(), side()];
-    if (n >= CFG.faceis && Math.random() < CFG.chanceTres) o.push(o[1] === 'rice' ? veg() : 'rice');
+    const o: FoodId[] = menu === 'pizza' ? ['pizza', top()] : menu === 'snack' ? [snack()] : [protein(), side()];
+    if (menu === 'snack') o.push(extra[o[0] as SnackId]());
+    if (more) o.push(menu === 'pizza' ? top() : menu === 'snack' ? extra[o[0] as SnackId]() : o[1] === 'rice' ? veg() : 'rice');
+    if (new Set(o).size < o.length) continue;
     o.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); const k = o.join(); if (k !== before) { before = k; return o; }
   }
 }
-const ORDER: FoodId[] = ['fish', 'egg', 'rice', ...VEG];

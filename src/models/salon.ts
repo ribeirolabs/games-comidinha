@@ -6,7 +6,8 @@ import { ball, lathe, paint, rbox, tube, wobble } from '../core/shapes';
 import { bumps, colorTex, drawTex, hex, memo, mixRGB, normalTex, tileNoise, woodTex } from '../core/textures';
 import { fbm, mesh, mix, PI, rng, smoothstep } from '../core/util';
 import { casterOf, cbox, coin, fuse, shadowGeo, tidy } from './leve';
-import { makeKitchenMini, tileWall } from './props';
+import { makeOven } from './pizza';
+import { makeKitchenMini, makePan, makePot, makeStove, tileWall } from './props';
 import type { Salon } from './types';
 
 export const TABLE_X = [-4.6, -1.95, .7], TABLE_Z = -.9, TABLE_H = .8, SEAT_H = .5, CHAIR_Z = -2.0;
@@ -306,7 +307,10 @@ function kitchen(b: Build, soft: Build, flat: Build) {
   cabinet(2.76, RX - RW / 2 - .01, 2); cabinet(RX + RW / 2 + .01, 6.75, 2);
   // bancada, azulejo, prateleira, fogão e utensílios: as mesmas peças da cozinha de preparo
   const mini = makeKitchenMini((KW + .04) / K, (F + .05 - WALL) / K - 3.3); mini.position.set(RX, 1.1, WALL + 3.3 * K); mini.scale.setScalar(K); mini.updateMatrixWorld(true);
-  mini.traverseVisible(o => { const m = o as THREE.Mesh, k = m.material as THREE.Material; if (m.isMesh && !m.userData.noShadow && !k.transparent) b.add(k, m.geometry.clone().applyMatrix4(m.matrixWorld)); });
+  const addAll = (b: Build, o: THREE.Object3D) => o.traverseVisible(o => { const m = o as THREE.Mesh, k = m.material as THREE.Material; if (m.isMesh && !m.userData.noShadow && !k.transparent) b.add(k, m.geometry.clone().applyMatrix4(m.matrixWorld)); });
+  addAll(b, mini);
+  const cookers = { stove: new THREE.Group(), oven: new THREE.Group() }; // fogão ou forno de pizza, conforme o que ela escolheu
+  for (const k of ['stove', 'oven'] as const) { const c = makeCookerMini(k), q = new Build(); c.position.copy(mini.position); c.scale.copy(mini.scale); c.updateMatrixWorld(true); addAll(q, c); q.done(cookers[k]); }
   // forno embutido, embaixo do fogão
   const fz = F + .03; b.add(cream, box(RW, .93, D - .02, .03), [RX, .54, Z]);
   b.add(mat.paint('#3f4a42'), box(RW - .08, .1, D - .1, .01), [RX, .05, Z]);
@@ -325,6 +329,7 @@ function kitchen(b: Build, soft: Build, flat: Build) {
   const gx = 7.62, gc = mat.enamel('#c9cfb8'); b.add(gc, rbox(1.3, 1.55, 1.05, .11, 2), [gx, .9, -2.95]); b.add(gc, rbox(1.3, .85, 1.05, .11, 2), [gx, 2.11, -2.95]); b.add(mat.paint('#4c4f48'), cbox(1.18, 2.3, .9, .03), [gx, 1.25, -2.98]);
   for (const [y, h] of [[1.3, .4], [1.95, .28]]) b.add(brass, tube([[0, -h / 2, 0], [0, -h / 2 + .03, .07], [0, h / 2 - .03, .07], [0, h / 2, 0]], .02, 10, 6), [gx - .48, y, -2.43]);
   plant(b, soft, gx + .1, -2.95, .6, 5, 13, 2.53, 1);
+  return cookers;
 }
 
 /** Poeirinha que só aparece na luz. */
@@ -342,12 +347,18 @@ function dust() {
   return { o, m };
 }
 
+/** O que fica no meio da bancada em miniatura: fogão com panelas, ou o forno de pizza. */
+function makeCookerMini(kind: 'stove' | 'oven'): THREE.Group {
+  const g = new THREE.Group(), put = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); g.add(o); };
+  if (kind === 'oven') { const o = makeOven(); o.setFire(true); put(o.obj, 0, 0, -.35); } else { put(makeStove(5.9, [-1.45, 1.45]).obj, 0, 0, .1); put(makePan(), -1.45, .2, .1); put(makePot(), 1.45, .2, .1); }
+  return g;
+}
 export function makeSalon(): Salon {
   const obj = new THREE.Group(), b = new Build(), soft = new Build(), flat = new Build(); gseed = 0;
-  shell(b, soft, flat); WIN.forEach(x => windowAt(b, soft, x)); door(b, soft); tables(b); chairs(b); pendants(b, soft); kitchen(b, soft, flat);
+  shell(b, soft, flat); WIN.forEach(x => windowAt(b, soft, x)); door(b, soft); tables(b); chairs(b); pendants(b, soft); const cookers = kitchen(b, soft, flat); cookers.oven.visible = false;
   picture(b, flat, -6.0, 2.85, .62, .78, 'pera'); picture(b, flat, 1.32, 2.72, .56, .7, 'limao'); picture(b, flat, 2.04, 2.72, .56, .7, 'cenoura');
   plant(b, soft, -6.35, -2.95, 1.15, 2); plant(b, soft, 2.06, -3.05, .8, 11, 13);
-  b.done(obj); soft.done(obj, false, M.leaf()); flat.done(obj, false);
+  obj.add(cookers.stove, cookers.oven); b.done(obj); soft.done(obj, false, M.leaf()); flat.done(obj, false);
   // sombras de contato
   const sh = (x: number, z: number, r: number, k: number) => { const c = contact(r, r, k); c.position.x = x; c.position.z = z; return c; };
   obj.add(fuse(TABLE_X.flatMap(x => [sh(x, TABLE_Z, .62, .3), sh(x, CHAIR_Z, .5, .3)])), fuse([sh(-6.35, -2.95, .36, .4), sh(2.06, -3.05, .26, .4)]));
@@ -361,7 +372,7 @@ export function makeSalon(): Salon {
   obj.add(fuse(TABLE_X.map(x => quad([x - 1.1, 2.35, WALL + .014], [2.2, 0, 0], [0, 2, 0], lightMat(.16, true)))));
   const d = dust(); obj.add(d.o); obj.children.forEach(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   const leaf = M.leaf();
-  return { obj, update(_dt, t) { leaf.userData.t.value = t; d.m.uniforms.t.value = t; } };
+  return { obj, update(_dt, t) { leaf.userData.t.value = t; d.m.uniforms.t.value = t; }, setKitchen(k) { cookers.stove.visible = k === 'stove'; cookers.oven.visible = k === 'oven'; } };
 }
 
 /** Mundo do salão: sol da manhã em diagonal, vindo da esquerda e da frente. */

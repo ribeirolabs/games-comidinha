@@ -7,7 +7,7 @@ import { makeFood, makePotRice, makeRawEgg, makeRiceBowlRaw } from '../models/fo
 import { makePerson } from '../models/people';
 import { makeBadge, makeBell, makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makeKnifeHand, makePan, makePlate, makePot, makeRing, makeSmoke, makeSteam, makeStove } from '../models/props';
 import { CHAIR_Z, makeSalon, makeSalonWorld, TABLE_H, TABLE_X, TABLE_Z } from '../models/salon';
-import type { FoodId, Person, Puff } from '../models/types';
+import type { MealId, Person, Puff } from '../models/types';
 import type { View } from '../vitrine';
 
 /**
@@ -29,7 +29,7 @@ function make<T>(nome: string, f: () => T, obj: (t: T) => THREE.Object3D): T {
 const self = <T extends THREE.Object3D>(o: T) => o, ofObj = (o: { obj: THREE.Object3D }) => o.obj;
 /** Atalhos: criam a peça já anotada. */
 const G = (nome: string, f: () => THREE.Group) => make(nome, f, self);
-const food = (id: FoodId, v = 1) => { const f = make(`${id} ${v}`, () => makeFood(id, v), ofObj); return f; };
+const food = (id: MealId, v = 1) => { const f = make(`${id} ${v}`, () => makeFood(id, v), ofObj); return f; };
 
 function meter(w: World) {
   (window as any).peso = () => {
@@ -48,7 +48,7 @@ function salon(shot: Shot, people: () => Person[], extra?: (w: World, p: Person[
 }
 const near = (i: number): Shot => ({ t: [TABLE_X[i] + .35, 1.45, -.6], w: 4.7, h: 3.3, pitch: .2 });
 const client = (i: number, t: number, o: Partial<Person> = {}) => who(i, TABLE_X[t], CHAIR_Z, { sitting: true, pose: 'table', ...o });
-const DISH: [FoodId, number, number, number][] = [['fish', -.12, .55, .85], ['rice', .72, -.68, .85], ['broccoli', -.7, -.72, .95]];
+const DISH: [MealId, number, number, number][] = [['fish', -.12, .55, .85], ['rice', .72, -.68, .85], ['broccoli', -.7, -.72, .95]];
 const dish = () => { const g = new THREE.Group(); g.add(makePlate(1.8)); for (const [id, x, z, k] of DISH) put(g, makeFood(id).obj, x, .13, z, k); g.scale.setScalar(.36); return g; };
 
 /** Etapas da cozinha, montadas como no jogo. */
@@ -87,7 +87,7 @@ export const views: Record<string, () => View> = {
   }),
   fogao: () => stove(1), fogaoCru: () => stove(0), fogaoQueimado: () => stove(2),
   montar: () => kitchen({ w: 9.4, h: 6, z: -.3 }, s => {
-    put(s, plate(1.8), 0, 0, .1); put(s, G('anel', () => makeRing(1.98)), 0, .02, .1).scale.setScalar(1); (['broccoli', 'tomato', 'carrot'] as FoodId[]).forEach((id, i) => { put(s, bowl(.74, .4, ['#c98a6c', '#7f9f94', '#d6b069'][i]), -3.4, 0, -1.55 + i * 1.6); put(s, food(id).obj, -3.28, .2, -1.45 + i * 1.6, .85); if (i < 2) put(s, makeFood(id).obj, -3.6, .1, -1.75 + i * 1.6, .7).rotation.y = 2; });
+    put(s, plate(1.8), 0, 0, .1); put(s, G('anel', () => makeRing(1.98)), 0, .02, .1).scale.setScalar(1); (['broccoli', 'tomato', 'carrot'] as MealId[]).forEach((id, i) => { put(s, bowl(.74, .4, ['#c98a6c', '#7f9f94', '#d6b069'][i]), -3.4, 0, -1.55 + i * 1.6); put(s, food(id).obj, -3.28, .2, -1.45 + i * 1.6, .85); if (i < 2) put(s, makeFood(id).obj, -3.6, .1, -1.75 + i * 1.6, .7).rotation.y = 2; });
     put(s, plate(.95), 3.35, 0, -1.6); put(s, food('rice').obj, 3.35, .08, -1.6, .9); put(s, makePlate(.95), 3.35, 0, .05); put(s, food('egg').obj, 3.35, .08, .05, .9); put(s, make('sino', makeBell, ofObj).obj, 3.35, 0, 1.75);
     put(s, fishAt().obj, -.12, .13, .65, .85); put(s, makeFood('carrot').obj, .7, .13, -.6, .72);
   }),
