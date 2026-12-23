@@ -173,12 +173,14 @@ export function draw() {
   size(); if (!world) return; placeCamera();
   if (composer) composer.render(); else renderer.render(world.scene, camera);
 }
-let running = false;
+let running = false, held = false;
+/** Segura os quadros por um instante, para um aparelho lento terminar um pedaço do carregamento. */
+export const hold = (on: boolean) => { held = on; };
 /** Laço principal. */
 export function run(after: () => void) {
   running = true; let last = performance.now(), odd = false; const speed = Number(params.get('vel') ?? 1);
   const frame = (t: number) => {
-    requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden) return;
+    requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (document.hidden || held) return;
     if (raw < .2) avg += (raw - avg) * .02;
     const dt = Math.min(raw, .06) * speed; for (let left = dt; left > 0; left -= .06) step(Math.min(left, .06));
     odd = !odd; if (odd) renderer.shadowMap.needsUpdate = true; // sombra a cada dois quadros: metade do custo, ninguém nota
@@ -210,10 +212,10 @@ export async function warm(w: World, extra: THREE.Object3D[]) {
   w.scene.remove(g); hid.forEach(o => { o.visible = true; }); renderer.shadowMap.needsUpdate = true;
 }
 let warmRT: THREE.WebGLRenderTarget | undefined;
-/** Alvo pequeno e fora da tela que gera os mesmos programas do jogo. Sem pós, o jogo desenha direto na tela; o alvo marcado como XR usa a mesma cor de saída. */
+/** Alvo pequeno e fora da tela que gera os mesmos programas do jogo; as amostras também são as mesmas, para a placa não refazer nada depois. Sem pós, o jogo desenha direto na tela; o alvo marcado como XR usa a mesma cor de saída. */
 function warmTarget() {
-  if (quality > 0) return new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-  const t = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace }); (t as { isXRRenderTarget?: boolean }).isXRRenderTarget = true; return t;
+  if (quality > 0) return new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality > 1 ? 0 : 4 });
+  const t = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace, samples: 4 }); (t as { isXRRenderTarget?: boolean }).isXRRenderTarget = true; return t;
 }
 
 // ---- miniaturas ----

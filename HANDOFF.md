@@ -41,7 +41,7 @@ Molhos (ketchup, mostarda, calda e granulado do sorvete): ela segura a bisnaga e
 - Sozinha, ela manda beijo, mostra um hambúrguer na bandeja e dá uma rodadinha. Ajeitar o chapéu ficou de fora: o braço dela não alcança.
 - Em pé, se o restaurante dela é da fileira de trás, o prédio da frente cresce do chão enquanto a câmera recua, para não tapar a chef (`air` em `src/models/street.ts`).
 - Ainda não há nome do jogo: a placa caberia no céu, em cima.
-- Aqui, sem placa de vídeo, o botão demora mais que a tela antiga, porque cada quadro da chef é desenhado pelo processador. O trabalho de JavaScript ficou igual. **Falta medir no tablet.**
+- Aqui, sem placa de vídeo, o botão demora mais que a tela antiga (a 900x620, uns 80 s contra 63 s), embora a chef apareça bem antes (28 s contra 60 s). **Falta medir no tablet.** Em aparelho lento, os quadros param enquanto cada pedaço carrega (`hold` em `src/core/engine.ts`).
 
 ### Rua, expediente e progresso
 - A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) vem depois da tela inicial e é também o fim do expediente. O Igor adorou os prédios.

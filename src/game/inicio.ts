@@ -65,7 +65,7 @@ function perform(a: Act, s: number) {
   else if (a === 'kiss') {
     pose = s < .6 ? 'kiss' : s < 1.6 ? 'blow' : 'idle'; face = s < .6 ? 'ok' : 'yay'; const u = clamp((s - .62) / 1.15, 0, 1), h = p.heart; h.visible = u > 0 && u < 1; // o coração sai da mão e sobe
     if (h.visible) { h.position.set(o.chef[0] + (-.14 + Math.sin(u * 7) * .07) * size, (1.42 + u * 1.25) * size, o.chef[2] + (.62 + u * .7) * size); h.rotation.set(0, Math.sin(u * 5) * .5, 0); h.scale.setScalar(Math.max(.01, .3 * back(clamp(u / .25, 0, 1)) * (1 - smoothstep(.75, 1, u)))); }
-  } else { pose = 'carry'; face = s > .5 ? 'yay' : 'ok'; tray?.scale.setScalar(Math.max(.001, .36 * back(clamp((s - .15) / .35, 0, 1)) * (1 - smoothstep(LAST.tray - .3, LAST.tray - .05, s)))); }
+  } else { pose = 'carry'; face = s > .5 ? 'yay' : 'ok'; tray?.scale.setScalar(Math.max(.001, .23 * back(clamp((s - .15) / .35, 0, 1)) * (1 - smoothstep(LAST.tray - .3, LAST.tray - .05, s)))); }
   c.pose = pose; c.face = face; return y;
 }
 

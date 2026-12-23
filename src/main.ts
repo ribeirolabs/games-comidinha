@@ -1,6 +1,6 @@
 import './style.css';
 import type * as THREE from 'three';
-import { canvas, chooseLevel, frameCost, onTick, prewarm, project, quality, run, settle, setWorld, warm, type World } from './core/engine';
+import { canvas, chooseLevel, frameCost, hold, onTick, prewarm, project, quality, run, settle, setWorld, warm, type World } from './core/engine';
 import { loadTextures, made } from './core/textures';
 import { startAudio, toggleMute } from './game/audio';
 import { CFG } from './game/config';
@@ -41,7 +41,7 @@ async function boot() { // em pedaços: primeiro a tela inicial, com a chef; o r
 /** Monta e prepara os modelos aos poucos, para a chef não travar na tela: trabalha uns 40 ms por quadro, ou mais se o próprio quadro é demorado (aparelho lento carrega em vez de animar). */
 async function aos(w: World, l: Extra[], from: number, n: number, work: number) {
   for (let i = 0; i < l.length;) {
-    const t = performance.now(); do { const a = performance.now(), o: THREE.Object3D[] = []; do o.push(...[l[i++]()].flat()); while (i < l.length && performance.now() - a < 15); await warm(w, o); } while (i < l.length && performance.now() - t < work);
+    const t = performance.now(); hold(work > 90); do { const a = performance.now(), o: THREE.Object3D[] = []; do o.push(...[l[i++]()].flat()); while (i < l.length && performance.now() - a < Math.max(15, work / 8)); await warm(w, o); } while (i < l.length && performance.now() - t < work); hold(false);
     introLoad((from + i) / n * .99); await paint();
   }
 }
