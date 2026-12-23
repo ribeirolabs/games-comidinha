@@ -1,5 +1,6 @@
 import type { RoomId } from '../models/rooms/types';
 import type { Menu } from './state';
+import { ACAI_TOPS, type AcaiTopId } from '../models/types';
 import { EXTRAS, FLAVORS, FROSTS, FILLS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, type FlavorId, type FrostId, type CandyId, type FruitId, type SweetId, type FoodId, type SnackId, type ToppingId } from '../models/types';
 
 /** Ajustes de jogabilidade: mexa aqui. Tempos em segundos. */
@@ -48,6 +49,8 @@ export const CFG = {
   sobremesaDepois: 2, chanceSobremesa: .4,
   /** casquinha: chance de já ser a segunda sobremesa (senão, é a terceira); depois ela e a taça se revezam. `bolas` = chance de 1, 2 e 3 bolas; a primeira tem sempre 2 */
   casquinhaLogo: .7, bolas: [.15, .45, .4],
+  /** açaí: chance de 1, 2 e 3 coberturas. O primeiro tem sempre 1, e o segundo, 2 */
+  acai: [.25, .5, .25],
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
   faceis: 3,
   /** quando já tem arroz ou feijão, chance de a terceira ser o par (senão, um legume) */
@@ -65,16 +68,22 @@ export function bag<T>(all: readonly T[], first?: T) { // `first` = o primeiro d
 const protein = bag<FoodId>(['fish', 'egg', 'steak']), sideDish = bag<FoodId>(['rice', 'beans', ...VEG]), pot = bag<FoodId>(['rice', 'beans']), veg = bag<FoodId>(VEG);
 const snack = bag<SnackId>(['burger', 'hotdog']), top = bag<ToppingId>(TOPPINGS), extra = { burger: bag<ExtraId>(EXTRAS.burger), hotdog: bag<ExtraId>(EXTRAS.hotdog) }, fill = bag<FruitId | CandyId>(FILLS, 'candy'), pair = bag<(FruitId | CandyId)[]>([['berry', 'candy'], ['banana', 'candy'], ['berry', 'banana']]);
 const ORDER: FoodId[] = ['pizza', 'burger', 'hotdog', 'fish', 'egg', 'steak', 'rice', 'beans', ...VEG, 'cheese', 'mayo', 'lettuce', 'pepperoni', 'mushroom', 'ham', 'olive', 'ketchup', 'mustard', 'fries'];
-const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS); type Kind = 'icecream' | 'cake' | 'shake'; let nSweet = 0, cones = 0, wasCone = false, line: Kind[] = [], lastKind: Kind = 'icecream';
+const flavor = bag<FlavorId>(FLAVORS), sweet = bag<SweetId>(SWEETS), frost = bag<FrostId>(FROSTS); type Kind = 'icecream' | 'cake' | 'shake' | 'acai'; let nSweet = 0, cones = 0, wasCone = false, line: Kind[] = [], lastKind: Kind = 'icecream';
 const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-/** Sorvete, bolo e milk-shake, sem repetir até passar pelos três. Na primeira volta o sorvete (que será a casquinha) vem em primeiro ou em segundo. */
+/** Sorvete, bolo, milk-shake e açaí, sem repetir até passar pelos quatro. Na primeira volta o sorvete (que será a casquinha) vem em primeiro ou em segundo. */
 function kind(): Kind {
-  if (!line.length) { line = shuffle<Kind>(['icecream', 'cake', 'shake']); if (!cones) { line = line.filter(k => k !== 'icecream'); line.splice(Math.random() < CFG.casquinhaLogo ? 0 : 1, 0, 'icecream'); } else if (line[0] === lastKind) line.push(line.shift()!); }
+  if (!line.length) { line = shuffle<Kind>(['icecream', 'cake', 'shake', 'acai']); if (!cones) { line = line.filter(k => k !== 'icecream'); line.splice(Math.random() < CFG.casquinhaLogo ? 0 : 1, 0, 'icecream'); } else if (line[0] === lastKind) line.push(line.shift()!); }
   return lastKind = line.shift()!;
+}
+const over = bag<AcaiTopId>(ACAI_TOPS); let bowls = 0, lastBowl = '';
+/** Açaí: a tigela e de 1 a 3 coberturas, na ordem em que ela põe, nunca o mesmo pedido duas vezes seguidas. */
+function acai(): FoodId[] {
+  const r = Math.random(), n = bowls < 2 ? bowls + 1 : r < CFG.acai[0] ? 1 : r < CFG.acai[0] + CFG.acai[1] ? 2 : 3; bowls++;
+  for (;;) { const s = new Set<AcaiTopId>(); while (s.size < n) s.add(over()); const o = ACAI_TOPS.filter(i => s.has(i)), k = o.join(); if (k !== lastBowl) { lastBowl = k; return ['acai', ...o]; } }
 }
 /** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: na taça, uma bola (duas depois dos fáceis) e uma cobertura; na casquinha, bolas empilhadas, sem repetir sabor, na ordem do pedido (de baixo para cima). Bolo: cobertura e enfeite. Milk-shake: sabor e enfeite. */
 export function randomDessert(): FoodId[] {
-  const k = nSweet ? kind() : 'icecream'; if (k !== 'icecream') { nSweet++; return [k, k === 'cake' ? frost() : flavor(), sweet()]; }
+  const k = nSweet ? kind() : 'icecream'; if (k === 'acai') { nSweet++; return acai(); } if (k !== 'icecream') { nSweet++; return [k, k === 'cake' ? frost() : flavor(), sweet()]; }
   if (nSweet && !wasCone) { nSweet++; wasCone = true; const r = Math.random(), n = !cones++ ? 2 : r < CFG.bolas[0] ? 1 : r < CFG.bolas[0] + CFG.bolas[1] ? 2 : 3; return ['cone', ...shuffle([...FLAVORS]).slice(0, n), sweet()]; }
   wasCone = false; const o: FoodId[] = ['icecream', flavor()]; if (nSweet++ >= CFG.faceis - 1 && Math.random() < CFG.chanceTres) o.push(flavor()); return [...o, sweet()];
 }

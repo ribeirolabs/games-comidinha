@@ -25,7 +25,10 @@ export type FlavorId = 'strawberry' | 'chocolate' | 'vanilla';
 export type SweetId = 'sprinkles' | 'syrup' | 'cherry';
 /** bolo: a cobertura que ela espalha. O enfeite é um SweetId */
 export type FrostId = 'pinkfrost' | 'chocofrost' | 'whitefrost';
-export type DessertId = 'icecream' | 'cone' | 'cake' | 'shake' | FrostId | FlavorId | SweetId;
+/** açaí na tigela: o que vai por cima, na ordem em que ela põe (o que se espalha no creme primeiro) */
+export type AcaiTopId = 'milkpowder' | 'syrup' | FruitId | CandyId;
+export const ACAI_TOPS: AcaiTopId[] = ['milkpowder', 'syrup', 'banana', 'berry', 'candy'];
+export type DessertId = 'icecream' | 'cone' | 'cake' | 'shake' | 'acai' | 'milkpowder' | FrostId | FlavorId | SweetId;
 export type FoodId = DessertId | MealId | PastaId | 'pizza' | 'sweetpizza' | ToppingId | FruitId | CandyId | SnackId | SideId | ExtraId;
 export const VEG: MealId[] = ['broccoli', 'tomato', 'carrot', 'corn'];
 export const COOK: MealId[] = ['fish', 'egg', 'steak', 'rice', 'beans'];
@@ -38,7 +41,7 @@ export const FLAVORS: FlavorId[] = ['strawberry', 'chocolate', 'vanilla'];
 export const SWEETS: SweetId[] = ['sprinkles', 'syrup', 'cherry'];
 export const EXTRAS: Record<SnackId, ExtraId[]> = { burger: ['cheese', 'lettuce', 'tomato', 'mayo'], hotdog: ['ketchup', 'mustard', 'mayo'] };
 /** nome com artigo */
-export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', fries: 'a batata frita', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', mayo: 'a maionese', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', redpasta: 'o macarrão com molho de tomate', meatpasta: 'o macarrão com carne moída', whitepasta: 'o macarrão com molho branco', brocpasta: 'o macarrão com molho branco e brócolis', mince: 'a carne moída', icecream: 'o sorvete', cone: 'a casquinha', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', candy: 'o confeito', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca' };
+export const NAME: Record<FoodId, string> = { fish: 'o peixe', rice: 'o arroz', egg: 'o ovo', broccoli: 'o brócolis', tomato: 'o tomate', carrot: 'a cenoura', pizza: 'a pizza', pepperoni: 'a calabresa', mushroom: 'o cogumelo', burger: 'o hambúrguer', hotdog: 'o cachorro-quente', fries: 'a batata frita', cheese: 'o queijo', lettuce: 'a alface', ketchup: 'o ketchup', mustard: 'a mostarda', mayo: 'a maionese', carbonara: 'o macarrão', pasta: 'o macarrão', bacon: 'o bacon', redpasta: 'o macarrão com molho de tomate', meatpasta: 'o macarrão com carne moída', whitepasta: 'o macarrão com molho branco', brocpasta: 'o macarrão com molho branco e brócolis', mince: 'a carne moída', icecream: 'o sorvete', cone: 'a casquinha', strawberry: 'o de morango', chocolate: 'o de chocolate', vanilla: 'o de creme', sprinkles: 'o granulado', syrup: 'a calda', cherry: 'a cereja', steak: 'o bife', beans: 'o feijão', corn: 'o milho', ham: 'o presunto', olive: 'a azeitona', sweetpizza: 'a pizza doce', berry: 'o morango', banana: 'a banana', candy: 'o confeito', cake: 'o bolo', shake: 'o milk-shake', pinkfrost: 'a cobertura de morango', chocofrost: 'a cobertura de chocolate', whitefrost: 'a cobertura branca', acai: 'o açaí', milkpowder: 'o leite em pó' };
 
 export interface Food {
   obj: THREE.Group;

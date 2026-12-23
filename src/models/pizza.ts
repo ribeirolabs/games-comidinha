@@ -439,6 +439,8 @@ const TOPG: Record<TopId, () => Geo> = {
   berry: () => share('mora', () => berrySlab([-.03, .05], true, true).translate(0, 0, -.05).rotateZ(PI / 2).rotateY(PI / 2).scale(.66, 1, .66)),
   banana: () => share('bana', () => leftHalf(round([[0, .07], [.55, .072], [.9, .068], [1, .045], [1.01, .01], [.97, -.02], [0, -.02]], .255, 20, '#ecd49a'))),
 };
+/** a mesma rodela de banana ou fatia de morango, solta: o açaí também usa (acai.ts) */
+export const fruitSlice = (id: 'banana' | 'berry') => ({ geo: TOPG[id](), mat: topM(id) });
 /** onde cai cada pedaço: [fatia, ângulo dentro da fatia, raio] */
 const SPOTS: [number, number, number][] = []; for (let s = 0; s < SLICES; s++) { const k = s % 2 ? 1 : -1; SPOTS.push([s, .5 - .235 * k, .985], [s, .5 + .02 * k, .47], [s, .5 + .25 * k, .93]); }
 const LONE = new Set([4, 9, 14, 17]); // recheio sozinho: deixa uns vãos para o queijo aparecer
