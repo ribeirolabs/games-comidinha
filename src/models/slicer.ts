@@ -34,7 +34,7 @@ export const makeSlicer = (): THREE.Group => cached('fatiador', () => {
 /** O que vai no fatiador. `burger` = o tomate do hambúrguer, com a rodela dele. */
 export type SliceId = 'pepperoni' | 'tomato';
 /** meio tomate comprido: raio, altura e quanto dele vira rodela */
-const TOM = { r: .322, l: .74, cut: .46 };
+const TOM = { r: .322, l: .74, cut: .64 };
 const LOOK = {
   pepperoni: () => ({ half: pepHalfG(), skin: pepM(), face: pepFaceG(), faceM: pepM(), g: pepSliceG(), m: pepM(), ...PEP, grip: PEP.l - .2, gripS: 1, ring: 5, d: .31 }),
   tomato: () => ({ half: tomHalfG(), skin: memo('fatiador:tomateM', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .36 })), face: tomFaceG(), faceM: tomM(), g: tomSliceG(), m: tomM(), ...TOM, grip: .715, gripS: .7, ring: 4, d: .33 }),
