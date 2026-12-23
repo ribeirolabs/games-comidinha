@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { back, project, shot, VH, VW, type Shot } from '../core/engine';
-import { clamp, mix, PI, smooth, smoothstep } from '../core/util';
+import { clamp, dispose, mix, PI, smooth, smoothstep } from '../core/util';
 import { layIntro, makePlay, newIntro, type PlayButton } from '../models/inicio';
 import type { RoomId } from '../models/rooms/types';
 import type { Street } from '../models/street';
@@ -9,8 +9,7 @@ import { sfx, startAudio } from './audio';
 import { did, S, say } from './state';
 
 /**
- * Tela inicial: a rua de sempre, com a câmera perto da chef e um botão de jogar. Aparece uma vez, ao abrir o jogo, enquanto o resto termina de carregar:
- * o prato já está lá, as bolinhas da borda vão aparecendo e, quando tudo está pronto, o botão pula para dentro dele.
+ * Tela inicial: a rua de sempre, com a câmera perto da chef e um botão de jogar. Aparece uma vez, ao abrir o jogo, assim que a rua está pronta.
  * Ao tocar, a câmera recua até a rua. Tudo é calculado a partir do tempo, então girar o tablet no meio não atrapalha.
  */
 interface Place { st: Street; chef: Person; heart: THREE.Object3D; room: RoomId; half(): number; end(): Shot; /** o tablet girou: arruma a rua e avisa */ turned(): boolean; done(): void }
@@ -24,7 +23,7 @@ export function initIntro(at: Place) {
   p = at; on = true; size = p.chef.obj.scale.x; play = makePlay(); play.show(0); p.st.world.scene.add(play.obj); S.mode = 'intro'; S.handlers.intro = { down: press, up: release }; say('Oi! Vamos jogar?'); place(); tickIntro(0, 0);
 }
 /** Uma comidinha para ela mostrar na bandeja. */
-export function giveTray(food: THREE.Object3D) { if (!on) return; tray = food; tray.scale.setScalar(.001); p.chef.carry.add(tray); }
+export function giveTray(food: THREE.Object3D) { if (!on || go >= 0) return false; tray = food; tray.scale.setScalar(.001); p.chef.carry.add(tray); return true; }
 /** Quanto já carregou, 0..1. */
 export function introLoad(k: number) { loaded = k; if (on) play.load(k); }
 /** Tudo pronto: o botão aparece e já vale. */
@@ -84,7 +83,7 @@ function release() {
   startAudio(); /* no iPad e no Android, o som só é liberado quando o dedo sai */ if (!down || go >= 0) return; down = false; go = 0; S.mode = 'busy'; S.hint = null; did('play'); sfx.plop(); sfx.whoosh(); say('Eba! Vamos lá!');
 }
 function finish() {
-  on = false; stop(); p.st.air(false, p.room, 1); const s = p.st.world.scene; s.remove(play.obj); play.obj.traverse(m => { const g = (m as THREE.Mesh).geometry; if (g && !g.userData.shared) g.dispose(); }); tray?.removeFromParent(); tray = undefined; p.chef.obj.position.y = 0; p.chef.walking = false; p.done();
+  on = false; stop(); p.st.air(false, p.room, 1); const s = p.st.world.scene; s.remove(play.obj); play.obj.traverse(m => { const g = (m as THREE.Mesh).geometry; if (g && !g.userData.shared) g.dispose(); }); if (tray) { tray.removeFromParent(); dispose(tray); tray = undefined; } p.chef.obj.position.y = 0; p.chef.walking = false; p.done();
 }
 /** Para os testes: centro do botão (só quando já vale) e da chef, na tela. */
 export const introAt = () => on ? { play: loaded >= 1 && go < 0 ? project(o.play) : null, chef: chefAt() } : null;

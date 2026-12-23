@@ -84,9 +84,6 @@ export interface Person {
   update(dt: number, t: number): void;
 }
 
-/** Monta um ou mais modelos que só aparecem depois, para prepará-los no carregamento. */
-export type Extra = () => THREE.Object3D | THREE.Object3D[];
-
 export interface Salon {
   obj: THREE.Group;
   /** x de cada mesa; todas em z = TABLE_Z */

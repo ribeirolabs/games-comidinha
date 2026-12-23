@@ -1,6 +1,6 @@
 # Jogo de comidinha
 
-Jogo 3D para tablet, feito pelo Igor para a filha de 5 anos. Converse e documente em português do Brasil.
+Jogo 3D para tablet (e celular), feito pelo Igor para a filha de 5 anos. Converse e documente em português do Brasil.
 O estado atual e as próximas etapas estão em `HANDOFF.md`.
 
 ## Regras do jogo
@@ -48,9 +48,11 @@ Depois vem a **ruazinha em miniatura** (`src/models/street.ts`), que desliza par
 - **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe, ovo ou bife) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. Os primeiros pedidos de cada modo têm só 2 coisas.
 
 ## Técnica
-- Three.js, TypeScript e Vite, rodando no navegador do tablet. `npm run dev` para jogar, `npm run build` gera um único `dist/index.html`.
+- Three.js, TypeScript e Vite, rodando no navegador do tablet. `npm run dev` para jogar, `npm run build` gera um único `dist/index.html`; `npm run build:site` gera `site/`, em pedaços, que é o que vai ao ar.
 - Tudo é gerado por código (modelos, texturas e sons). As texturas e os ícones ficam prontos em `src/assets/prontos` para o jogo abrir rápido: depois de mexer em textura ou na aparência de uma comida, rode `npm run assar` (com `npm run dev` ligado).
-- Fluidez vem antes de enfeite: nada de criar geometria ou objetos a cada quadro. Modelo novo entra em `salonExtras()` ou `kitchenExtras()`, para ser preparado no carregamento, dentro de uma função `() => modelo` e em pedaços pequenos: a chef já está na tela enquanto isso.
+- Fluidez vem antes de enfeite: nada de criar geometria ou objetos a cada quadro.
+- **Só se carrega o que vai ser usado.** Abre só a rua; salão, bancada e cada receita são montados e preparados na hora de entrar neles, com a tela coberta pela panelinha. Modelo novo do salão entra em `salonExtras()`; o da cozinha, na parte da receita dele em `src/game/kitchen.ts` (`needs`).
+- **Celular** (`LITE`, em `src/core/device.ts`; `?leve=1` liga em qualquer aparelho): texturas menores (`prontos/leve`), sombra menor, sem verniz nos materiais. Em pé, a bancada se arruma em fileiras embaixo do prato (`src/game/tall.ts`): lugar novo de coisa na bancada passa por `side()`. Confira sempre 390x844 e 844x390.
 - Estilo visual: miniatura realista e fofa. Materiais foscos com textura (`src/core/materials.ts`), luz de janela, sombra suave. Nada de brilho de plástico nem cor de bala.
 - A cozinha vista do salão e a bancada de preparo são a mesma: mesmos materiais e modelos (`makeKitchenMini`), com o forno no lugar do fogão no modo pizza e a chapa no modo lanche. Mudou uma, confira a outra.
 - Medidas e API dos modelos em `src/models/LEIA.md`. Tempos e pedidos em `src/game/config.ts`.

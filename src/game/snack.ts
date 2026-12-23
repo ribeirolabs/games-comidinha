@@ -3,6 +3,7 @@ import { onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { makeBell, makePlate, makeRing, makeSmoke } from '../models/props';
 import { isSauce, makeBottle, makePart, makeSquirt, MAYO_H, SAUSAGE_Y } from '../models/snack';
 import type { ExtraId, Puff, SnackId } from '../models/types';
+import { either, side, side3 } from './tall';
 import { sfx } from './audio';
 import { CFG } from './config';
 import { makeFries, makeFryBox } from '../models/fries';
@@ -14,23 +15,23 @@ import { MEAT, outOf } from './stove';
 
 type Id = 'meat' | ExtraId | 'fries' | 'top';
 interface Src { id: Id; o: THREE.Object3D; home: Vec3; h: number; on: boolean; fit?: (k: number) => void }
-const BELL = [3.35, 1.75], DZ = .1;
+const DZ = .1;
 
 /** Montagem do lanche: a carne primeiro, depois o que está no pedido. O hambúrguer fecha com o pão de cima, e a maionese vai no de baixo, antes ou depois da carne. O que não está no pedido balança e volta. `fries` = ponto da batata, se veio no pedido: vai da cesta para a caixinha, a qualquer hora. */
 export async function snackStage(kind: SnackId, v: number, want: ExtraId[], fries?: number): Promise<Cooked[]> {
   const [CX, cz, SNACK] = snackAt(kind, fries != null), PZ = DZ + cz, [BX, bz] = boxAt(kind), BZ = DZ + bz, card = makeFryBox(), basket = fries != null ? basketOf(makeFries(fries)) : null; // lugar do lanche e da caixinha no prato
-  let fin!: () => void, stage!: THREE.Group; const end = new Promise<void>(r => fin = r), src: Src[] = [], puffs: Puff[] = [], bell = makeBell(), halo = makeRing(1.98), burger = kind === 'burger', base = makePart(burger ? 'bunBottom' : 'hotbun');
+  let fin!: () => void, stage!: THREE.Group; const end = new Promise<void>(r => fin = r), src: Src[] = [], puffs: Puff[] = [], bell = makeBell(), halo = makeRing(1.98), burger = kind === 'burger', base = makePart(burger ? 'bunBottom' : 'hotbun'), BELL = side(3.35, 1.75);
   let pile = .13 + base.h * SNACK;
   await nextStage({ w: 9.6, h: 6, z: -.1 }, g => {
     stage = g; const p = makePlate(1.8); p.position.set(0, 0, DZ); halo.position.set(0, .02, DZ); halo.visible = false; base.obj.position.set(CX, .13, PZ); base.obj.scale.setScalar(SNACK); g.add(p, halo, base.obj);
-    const add = (id: Id, o: THREE.Object3D, x: number, z: number, h: number, dish = .95, fit?: Src['fit']) => { const home: Vec3 = [x, dish ? .08 : 0, z]; if (dish) { const q = makePlate(dish); q.position.set(x, 0, z); g.add(q); } o.position.set(...home); g.add(o); src.push({ id, o, home, h, on: false, fit }); };
+    const add = (id: Id, o: THREE.Object3D, x: number, z: number, h: number, dish = .95, fit?: Src['fit']) => { const home = side3(x, dish ? .08 : 0, z); if (dish) { const q = makePlate(dish); q.position.set(home[0], 0, home[2]); g.add(q); } o.position.set(...home); g.add(o); src.push({ id, o, home, h, on: false, fit }); };
     const addFries = (x: number, z: number) => { if (!basket) return; basket.obj.scale.setScalar(.88); add('fries', basket.obj, x, z, 0, .86); card.position.set(BX, .13, BZ); card.scale.setScalar(BOX); g.add(card); if (fries! > 1.35) { const s = makeSmoke(); s.obj.position.y = .6; basket.obj.add(s.obj); puffs.push(s); } };
     const meat = makePart(burger ? 'patty' : 'sausage', v); meat.obj.scale.setScalar(MEAT);
     if (burger) {
       const list = ['cheese', 'lettuce', ...(want.includes('tomato') ? ['tomato'] : [])] as ('cheese' | 'lettuce' | 'tomato')[], zs = list.length > 2 ? [-1.95, -.62, .71, 2.04] : [-1.6, .2, 2], big = list.length < 3; meat.obj.scale.setScalar(big ? .72 : .56);
       add('meat', meat.obj, -3.35, zs[0], meat.h, big ? .84 : .63); list.forEach((id, i) => { const q = makePart(id); q.obj.scale.setScalar(big ? .66 : .52); add(id, q.obj, -3.35, zs[i + 1], q.h, big ? .84 : .63, q.fit); });
       addFries(3.4, -.15); const t = makePart('bunTop'); t.obj.scale.setScalar(basket ? .9 : .95); add('top', t.obj, 3.35, basket ? -2.1 : -.9, t.h, 0);
-      add('mayo', makeBottle('mayo'), 2.05, -2.35, MAYO_H, 0); src.unshift(src.pop()!); // vai no pão de baixo: na dica, vem antes da carne
+      const [mx, mz] = either([2.05, -2.35], [3.35, basket ? 2.98 : -2.45]); add('mayo', makeBottle('mayo'), mx, mz, MAYO_H, 0); src.unshift(src.pop()!); // vai no pão de baixo: na dica, vem antes da carne
     } else { add('meat', meat.obj, -3.35, basket ? -.9 : .1, 0, 1.15); addFries(-3.35, 1.55); (['ketchup', 'mustard', 'mayo'] as const).forEach((id, i) => add(id, makeBottle(id), 2.32 + i * 1.06, -1.1, 0, 0)); }
     if (v > 1.35) { const s = makeSmoke(); s.obj.position.y = .4; meat.obj.add(s.obj); puffs.push(s); }
     bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(bell.obj);

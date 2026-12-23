@@ -12,6 +12,7 @@ import { CFG } from './config';
 import { isSliced, makeCut, whole, type CutId, type KnifeId } from './food';
 import { at, fly, local, nextStage } from './kitchen';
 import { setSlicer } from './slice';
+import { either, tall } from './tall';
 import { did, helping, hintNow, S, say, teach, type Hint } from './state';
 
 const FY = .26, FZ = .1, BX = -4.1;
@@ -32,13 +33,14 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[],
   const first = !withFish && !!thin.length, board = makeBoard(), dishes = {} as Record<CutId, THREE.Group>, knife = makeKnifeHand(), dots: THREE.Mesh[] = [], full = {} as Record<CutId, THREE.Object3D>, home = {} as Record<CutId, [number, number, number]>;
   const fish = withFish ? makeFood('fish', 0) : null; let food: THREE.Object3D | null = null, c: CutParts | null = null, Q = 1;
   let stage!: THREE.Group;
-  await nextStage({ w: 9.6, h: 5.7, x: -.75, z: -.2 }, g => {
+  const bowlAt = (z: number): [number, number] => tall() ? [(z - .45) * 1.42, 3.35] : [BX, z], REST = either([3, 2.6, 7], [9, 2.6, 7]), FISH: [number, number] = either([3.35, -1.5], [0, 5.3]);
+  await nextStage({ w: 9.6, h: 5.7, x: -.75, z: -.2, tall: { w: 7.3, h: 8, z: .2 } }, g => {
     stage = g; board.position.set(0, 0, first ? -9 : .05); g.add(board);
     if (fish) { fish.obj.scale.setScalar(1.75); fish.obj.position.set(-.2, FY, FZ); g.add(fish.obj); }
     const dm = mat.glow('#ffd84a').clone(); dm.depthTest = false; const dg = ball(.066, 12, 8);
     for (let i = 0; i < 9; i++) { const d = mesh(dg, dm); d.renderOrder = 5; d.visible = d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
-    if (first) knife.position.set(3, 2.6, 7); else knife.position.set(4.5, 2.6, 1.2); g.add(knife);
-    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id, slices.burger), z = BOWL_Z[bowls.length < 2 ? 1 : i]; b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; dishes[id] = b; });
+    if (first) knife.position.set(REST[0], REST[1], REST[2]); else knife.position.set(4.5, 2.6, 1.2); g.add(knife);
+    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id, slices.burger), z = BOWL_Z[bowls.length < 2 ? 1 : i], p = bowlAt(z); b.position.set(p[0], 0, p[1]); home[id] = [p[0] + .04, .2, p[1] + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; dishes[id] = b; });
   });
 
   // pos = onde a faca está na linha (0 = longe, 1 = perto); lo..hi = o trecho já percorrido neste corte
@@ -59,7 +61,7 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[],
       const k = 1 - Math.exp(-dt * (drag || auto ? 30 : 12)), top = FY + size(n).top, rest = !drag && !auto;
       knife.position.x = mix(knife.position.x, lineX(n), k); knife.position.y = mix(knife.position.y, rest ? top + .3 + Math.sin(T * 3) * .05 : mix(top - .05, FY + .02, down), k);
       knife.position.z = mix(knife.position.z, mix(FZ, zAt(pos), .75), k); knife.rotation.x = mix(knife.rotation.x, down > 0 ? .02 : .1, k);
-    } else { const e = 1 - Math.exp(-dt * 7); knife.position.x = mix(knife.position.x, 3, e); knife.position.y = mix(knife.position.y, 2.6, e); knife.position.z = mix(knife.position.z, 7, e); }
+    } else { const e = 1 - Math.exp(-dt * 7); knife.position.x = mix(knife.position.x, REST[0], e); knife.position.y = mix(knife.position.y, REST[1], e); knife.position.z = mix(knife.position.z, REST[2], e); }
     if (c) { const open = .23 / Q; for (let j = 0; j < N(); j++) gaps[j] = mix(gaps[j], j < n ? open : j === n ? open * .4 * down : 0, 1 - Math.exp(-dt * 12)); c.setGaps(gaps); }
     const help = on && !hop && helping('cut');
     dots.forEach((d, j) => {
@@ -85,7 +87,7 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[],
 
   if (fish) {
     say('Vamos cortar o peixe!'); await cutAll(fish.obj, fish.cut!, 1.75); await tween(.45, k => { fish.obj.position.y = FY + Math.sin(k * Math.PI) * .35; }); c = null;
-    if (todo.length) { const d = makePlate(.85); d.position.set(3.35, 0, -1.5); stage.add(d); await fly(fish.obj, [3.35, .08, -1.5], .6, .5, 1); sfx.dish(); }
+    if (todo.length) { const d = makePlate(.85); d.position.set(FISH[0], 0, FISH[1]); stage.add(d); await fly(fish.obj, [FISH[0], .08, FISH[1]], .6, .5, 1); sfx.dish(); }
   }
   let onBoard = !first; const slide = async (inn: boolean) => { if (inn === onBoard) return; onBoard = inn; if (inn) board.visible = true; sfx.whoosh(); await fly(board, [0, 0, inn ? .05 : -9], undefined, .4, 0); board.visible = inn; };
   if (first) board.visible = false;
