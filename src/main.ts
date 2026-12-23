@@ -8,6 +8,7 @@ import { at, initKitchen, KITCHEN_SHOT, kitchenExtras } from './game/kitchen';
 import { P } from './game/progress';
 import { arrive, begin, debug, initSalon, leave, progress, restore, salonExtras, SHOT } from './game/salon';
 import { makeKitchenRoom } from './models/props';
+import { makeSalon } from './models/salon';
 import { ROOM_IDS, ROOMS } from './models/rooms';
 import { S, type Menu } from './game/state';
 import { initStreet, placeAt, playStreet, showStreet, streetExtras, streetShot } from './game/street';
@@ -41,7 +42,7 @@ void boot();
 
 /** Ganchos para os testes automáticos (ferramentas/jogar.mjs). */
 /** Texturas e ícones gerados, para ferramentas/assar.mjs. */
-(window as any).assar = () => { const icons = [...ICONS.map(([id, v]) => [`icone:${id}:${v}`, thumb(id, v)]), ...MENUS.map(m => ['icone:menu:' + m, cover(m)])]; for (const i of ROOM_IDS) makeKitchenRoom(ROOMS[i].look); // passa por todos os restaurantes
+(window as any).assar = () => { const icons = [...ICONS.map(([id, v]) => [`icone:${id}:${v}`, thumb(id, v)]), ...MENUS.map(m => ['icone:menu:' + m, cover(m)])]; for (const i of ROOM_IDS) { makeKitchenRoom(ROOMS[i].look); makeSalon(i); } // passa por todos os restaurantes
   return [...[...made].map(([k, c]) => [k, c.toDataURL('image/webp', k[0] === 'n' ? .95 : .9)]), ...icons]; };
 (window as any).game = { CFG, S, P, debug, place: placeAt, out: (id: string) => outOf[id]().map(p => project(p)), bowl: (i: number) => project(at(-4.1, .4, [-1.1, .45, 2][i])), bell: () => project(at(3.35, .3, 1.55)), get hint() { return S.hint?.(); }, get its() { return S.its.map(i => ({ id: i.id, st: i.st, t: i.t, raw: i.raw, ok: i.ok })); } };
 
