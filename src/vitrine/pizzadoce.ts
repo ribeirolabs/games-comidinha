@@ -3,11 +3,11 @@ import { makeWorld, photo, type Shot } from '../core/engine';
 import { mat } from '../core/materials';
 import { ball } from '../core/shapes';
 import { mesh } from '../core/util';
-import { makeChocoBowl, makeCutTopping, makeLadle, makeOven, makePizza, makeSauceBowl, OVEN_IN, type TopId } from '../models/pizza';
+import { makeChocoBowl, makeCutTopping, makeLadle, makeOven, makePizza, makeSauceBowl, OVEN_IN, type TopId, type KnifeTop } from '../models/pizza';
 import { makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makePlate } from '../models/props';
 import type { View } from '../vitrine';
 
-type New = Exclude<TopId, 'tomato'>;
+type New = KnifeTop;
 const K: Shot = { t: [0, .3, .1], w: 11, h: 6, pitch: .84 }, NEW: New[] = ['ham', 'olive', 'berry', 'banana'];
 const world = () => { const w = makeKitchenWorld(); w.scene.add(makeKitchenRoom()); return w; };
 type W = ReturnType<typeof world>;
@@ -29,8 +29,8 @@ function snap(o: THREE.Object3D, pitch: number, px: number) {
 const icons = (): View => {
   const w = makeWorld(), box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#fdf3e4;display:flex;flex-wrap:wrap;gap:4px;padding:6px;z-index:9;align-content:flex-start';
   const add = (o: THREE.Object3D, p: number, x = 0, y = 0) => { o.rotation.set(x, y, 0); for (const q of [80, 130]) { const i = new Image(); i.src = snap(o, p, q * 2); i.style.cssText = `width:${q}px;height:${q}px`; box.append(i); } };
-  const P: Record<string, [number, number]> = { ham: [.6, .5], olive: [.6, .5], berry: [.85, .25], banana: [.8, .2], pepperoni: [.6, .75], mushroom: [.8, 0] };
-  for (const id of [...NEW, 'pepperoni', 'mushroom'] as New[]) { const f = makeCutTopping(id); if (id === 'pepperoni') f.cut!.setGaps([.32, 0, 0]); add(f.obj, P[id][0], 0, P[id][1]); }
+  const P: Record<string, [number, number]> = { ham: [.6, .5], olive: [.6, .5], berry: [.85, .25], banana: [.8, .2], mushroom: [.8, 0] };
+  for (const id of [...NEW, 'mushroom'] as New[]) { const f = makeCutTopping(id); add(f.obj, P[id][0], 0, P[id][1]); }
   for (const id of NEW) { const f = makeCutTopping(id); f.cut!.serve!(1); add(f.obj, .9); }
   for (const [t, v, s] of [[['ham'], 1, false], [['olive'], 1, false], [['ham', 'pepperoni'], 1, false], [['berry'], 1, true], [['banana'], 1, true], [['berry', 'banana'], 0, true], [['berry', 'banana'], 1, true], [['berry', 'banana'], 2, true]] as [TopId[], number, boolean][]) add(whole(t, v, s).obj, .9);
   document.body.append(box); return { world: w, shot: K };

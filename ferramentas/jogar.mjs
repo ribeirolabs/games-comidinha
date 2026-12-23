@@ -17,6 +17,8 @@ const until = async (f, ms = 50000) => { const t = Date.now(); let s; while (Dat
 const rest = ms => p.waitForTimeout(ms / vel);
 const tap = async a => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.up(); };
 const drag = async (a, c, via) => { await p.mouse.move(...a); await p.mouse.down(); if (via) { await p.mouse.move(...via, { steps: 4 }); await rest(500); for (let k = 1; k <= 10 && await p.evaluate(() => game.S.down); k++) { await p.mouse.move(via[0] + (c[0] - via[0]) * k / 10, via[1] + (c[1] - via[1]) * k / 10); await rest(120); if (k === 3 || k === 6) await shot('passando'); } } else { await p.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 3 }); await p.mouse.move(...c, { steps: 3 }); } await p.mouse.up(); };
+/** Vai e volta com o dedo embaixo, até a etapa acabar. */
+const vaivem = async (a, c, n, m) => { for (let k = 0; k < n && (!m || (await st()).m === m); k++) { const u = .5 - .5 * Math.cos(k * .7); await p.mouse.move(a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u, { steps: 2 }); await rest(60); if (m && k % 4 === 2) await shot('vaivem'); } };
 /** Da rua até o salão: toca no restaurante onde ela está e escolhe a comida. */
 const entrar = async () => { await shot('rua'); await tap(await p.evaluate(() => game.place(game.P.room))); await until(s => s.m === 'title'); await rest(700); await shot('titulo'); await p.click(`[data-menu=${menu}]`); };
 await p.addInitScript(() => { const g = window.engasgos = []; let l = performance.now(); const f = t => { if (t - l > 60) g.push([Math.round(t - l), window.game?.S.mode, window.game?.S.said]); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); window.tarefas = []; new PerformanceObserver(o => o.getEntries().forEach(e => tarefas.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); });
@@ -30,10 +32,15 @@ try {
     for (;;) { // cozinha: segue a dica de cada etapa, com os mesmos gestos dela
       s = await until(s => s.m !== 'busy'); if (s.m === 'salon') break; await novo(s.m); s = await st(); if (!s.h && s.m !== 'stove' && s.m !== 'oven') continue;
       if (s.m === 'cut') { const h = s.h; if (!h) continue; await p.mouse.move(...h.a); await p.mouse.down(); await p.mouse.move((h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, { steps: 4 }); if (put++ === 0) await shot('cortando'); await p.mouse.move(...h.b, { steps: 4 }); await p.mouse.up(); await rest(450); }
-      else if (s.m === 'pick' && mode === 'raw' && put < 90) { put = 90; await tap(await p.evaluate(() => game.bowl(1))); await rest(1200); await shot('errado'); }
+      else if (s.m === 'pick' && s.h?.k === 'pick' && mode === 'raw' && put < 90) { put = 90; await tap(await p.evaluate(() => game.bowl(1))); await rest(1200); await shot('errado'); }
       else if (s.m === 'sauce') { const [x, y] = [(s.h.a[0] + s.h.b[0]) / 2, (s.h.a[1] + s.h.b[1]) / 2], R = (s.h.b[0] - s.h.a[0]) * .62; await p.mouse.move(x - R, y); await p.mouse.down(); for (let k = 0; k < 90 && (await st()).m === 'sauce'; k++) { const r = R * (1 - k / 100); await p.mouse.move(x - r * Math.cos(k * .45), y - r * .75 * Math.sin(k * .45), { steps: 2 }); if (k === 12) await shot('molho'); } await p.mouse.up(); }
       else if (s.m === 'grate' && mode === 'raw' && put < 80) { // só tocar, tocar em outra coisa e parar no meio: nada se perde nem anda sozinho
         put = 80; await tap(s.h.a); await rest(700); await shot('sotocou'); await tap([+W * .5, +H * .85]); await rest(700); await p.mouse.move(...s.h.a); await p.mouse.down(); await p.mouse.move(...s.h.via, { steps: 4 }); await p.mouse.move(...s.h.b, { steps: 4 }); await p.mouse.up(); await rest(900); await shot('parou'); if ((await st()).m !== 'grate') throw Error('ralou sem passear'); }
+      else if (s.m === 'pick' && s.h?.k === 'slice') { // da tigela direto para o fatiador, sem soltar; `raw` solta no meio e só toca
+        const { a, via, b } = s.h; await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + via[0]) / 2, (a[1] + via[1]) / 2, { steps: 4 }); await shot('pegou'); await p.mouse.move(...via, { steps: 4 }); await rest(400);
+        if (mode === 'raw') { await vaivem(via, b, 5); await p.mouse.up(); await rest(700); await shot('parou'); await tap(b); await rest(900); await shot('sotocou'); if ((await st()).m !== 'slice') throw Error('fatiou sem passear'); } else { await vaivem(via, b, 60, 'slice'); await p.mouse.up(); await rest(700); }
+      }
+      else if (s.m === 'slice') { if (!s.h) continue; await p.mouse.move(...s.h.a); await p.mouse.down(); await vaivem(s.h.via, s.h.b, 60, 'slice'); await p.mouse.up(); await rest(700); }
       else if (s.m === 'stir') { const [x, y] = s.h.a, R = s.h.turn; await p.mouse.move(x + R, y); await p.mouse.down(); for (let k = 0; k < 90 && (await st()).m === 'stir'; k++) { await p.mouse.move(x + R * Math.cos(k * .5), y + R * .7 * Math.sin(k * .5), { steps: 2 }); if (k === 6) await shot('mexendo'); } await p.mouse.up(); }
       else if (s.m === 'stove' || s.m === 'oven') {
         const x = s.its.find(x => x.st === 'cook' && (mode === 'raw' ? x.t > 1.2 : mode === 'bad' ? x.t > x.raw + x.ok + 3 : x.t > x.raw + .4));

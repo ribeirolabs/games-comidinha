@@ -3,7 +3,8 @@ import { makeCarbonara } from '../models/carbonara';
 import { makeNoodles, isWhite } from '../models/noodles';
 import { makeIceCream } from '../models/icecream';
 import { makeFood } from '../models/foods';
-import { makeCutTopping, makePizza } from '../models/pizza';
+import { makeCutTopping, makePizza, type KnifeTop } from '../models/pizza';
+import { makeHalfPep } from '../models/slicer';
 import { BLUE, makePlate } from '../models/props';
 import { makeCutCorn } from '../models/meals';
 import { makeSnack } from '../models/snack';
@@ -14,16 +15,20 @@ import { FLAVORS, FROSTS, FRUITS, NOODLES, SWEETS, TOPPINGS, VEG, type ExtraId, 
 
 /** Tamanho do bolo e do copo de milk-shake na bancada e no prato. */
 export const CAKE = 1.3, GLASS = 1.25;
-/** Comidas que ela busca na tigela e corta na tábua. */
-type TopCut = Exclude<ToppingId, 'tomato'> | FruitId;
 export type Veg = 'tomato' | 'carrot' | 'broccoli' | 'corn';
-export type CutId = Veg | TopCut;
-const isTop = (id: FoodId): id is TopCut => id !== 'tomato' && ([...TOPPINGS, ...FRUITS] as FoodId[]).includes(id);
+/** Comidas que ela corta na tábua, com a faca. */
+export type KnifeId = Veg | KnifeTop;
+/** Comidas que ela busca na tigela: as da faca e a calabresa, que vai no fatiador. */
+export type CutId = KnifeId | 'pepperoni';
+const isTop = (id: FoodId): id is KnifeTop => id !== 'tomato' && id !== 'pepperoni' && ([...TOPPINGS, ...FRUITS] as FoodId[]).includes(id);
 export const isNoodle = (id: FoodId): id is NoodleId => (NOODLES as FoodId[]).includes(id);
 export const isVeg = (id: FoodId): id is Veg => (VEG as FoodId[]).includes(id);
-export const makeCut = (id: CutId): Food => isTop(id) ? makeCutTopping(id) : id === 'corn' ? makeCutCorn() : makeCutVeg(id);
+export const makeCut = (id: KnifeId): Food => isTop(id) ? makeCutTopping(id) : id === 'corn' ? makeCutCorn() : makeCutVeg(id);
 /** Inteira, na tigela. */
-export const whole = (id: CutId): THREE.Object3D => isTop(id) ? makeCutTopping(id).obj : makeFood(id).obj;
+export const whole = (id: CutId): THREE.Object3D => id === 'pepperoni' ? halfInBowl() : isTop(id) ? makeCutTopping(id).obj : makeFood(id).obj;
+/** A meia calabresa deitada na tigela, com a face cortada à vista. Em `userData.half`, o modelo que o fatiador gasta. */
+export const LYING = { x: 0, y: .95, z: -1.25, dx: -.38, dy: .24, dz: .44 };
+function halfInBowl() { const h = makeHalfPep(), g = new THREE.Group(); g.add(h.obj); h.obj.rotation.set(LYING.x, LYING.y, LYING.z, 'YXZ'); h.obj.position.set(LYING.dx, LYING.dy, LYING.dz); g.userData.half = h; return g; }
 /** A comida como ela vai no prato: peixe em postas, legumes e recheios cortados. */
 export function served(id: FoodId, v = 1): Food {
   if (isVeg(id) || isTop(id)) { const f = makeCut(id); f.cut!.serve?.(1); return f; }

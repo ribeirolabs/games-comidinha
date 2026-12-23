@@ -38,10 +38,15 @@ const blockGeo = () => share('queijoInteiro', () => {
   }
   weldNormals(g); g.deleteAttribute('uv'); let i = 0; return paint(g, (x, y, z, _n, o) => { o.set('#ffcf5e').lerp(new THREE.Color('#ffe08a'), noise3(x * 5 + 3, y * 5, z * 5)); o.lerp(new THREE.Color('#d98d2b'), smoothstep(BX - .1, BX - .03, x) * .85); o.lerp(new THREE.Color('#cf8a25'), n[i++] * .75); });
 });
+/** Gasta por baixo: o que está abaixo de `u.value` (y da peça) não aparece. `glow` = claridade própria; `lean` = corte inclinado, quanto sobe por unidade de z. */
+export function worn(m: THREE.MeshStandardMaterial, glow = 0, lean = 0) {
+  const u = { value: -9 }; m.customProgramCacheKey = () => 'gasta' + glow + ',' + lean;
+  m.onBeforeCompile = s => { s.uniforms.uCut = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvH = position.y - position.z * ${lean.toFixed(3)};`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH; uniform float uCut;').replace('#include <map_fragment>', 'if (vH < uCut) discard;\n#include <map_fragment>').replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(2)};`); };
+  return { u, m };
+}
 /** Pedaço de queijo com furinhos e casca, apoiado em y=0. `setLeft(k)`: gasta por baixo, com a parte de cima igual; o pedaço desce junto. */
 export function makeCheeseBlock(): { obj: THREE.Group; setLeft(k: number): void } {
-  const u = { value: -9 }, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58 }); m.customProgramCacheKey = () => 'ralador:queijo';
-  m.onBeforeCompile = s => { s.uniforms.uCut = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH; uniform float uCut;').replace('#include <map_fragment>', 'if (vH < uCut) discard;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .12;'); };
+  const { u, m } = worn(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58 }), .12);
   const o = mesh(blockGeo(), m); o.position.y = BY; return { obj: group(o), setLeft(k) { const c = (1 - clamp(k, 0, 1)) * BY * 2; u.value = c > 0 ? c - BY : -9; o.position.y = BY - c; } };
 }
 

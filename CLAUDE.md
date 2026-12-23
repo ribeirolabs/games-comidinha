@@ -31,6 +31,7 @@ O jogo abre numa **ruazinha em miniatura** (`src/models/street.ts`), que desliza
 - **Arroz e feijão:** primeiro a água na panela, depois o grão. Com os dois juntos, um arrasto só da jarra enche as duas panelas.
 - **Molho se põe com movimento**, não com um toque: ela segura a bisnaga (ou a colher, na pizza) e o molho aparece conforme passa por cima.
 - **Ralar o queijo** (pizza salgada, carbonara e macarrões) é um gesto só: ela leva o pedaço ao ralador, que fica em cima da comida, e passeia com o dedo; conta o tempo se mexendo (`CFG.ralar`), não as passadas, e o que já ralou não se perde. A fatia do hambúrguer continua fatia.
+- **Calabresa no fatiador:** meia calabresa vai da tigela até o fatiador e, no mesmo gesto, o dedo passeia para lá e para cá. Conta o tempo se mexendo (`CFG.fatiar`), como no ralador, e as rodelas caem uma a uma. As que caem são as mesmas que vão para a pizza. As outras comidas continuam na faca.
 - **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
 - **Macarrões** só depois dos primeiros pedidos, e vêm sozinhos, sem acompanhamento. O primeiro é o de molho vermelho, o mais simples. Molho branco vai sempre em louça azul.

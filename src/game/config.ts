@@ -32,6 +32,8 @@ export const CFG = {
   chanceMacarrao: .4,
   /** pizza doce: a primeira vem no quarto pedido do modo pizza; depois, com esta chance */
   chanceDoce: .28,
+  /** calabresa no fatiador: segundos com o dedo se mexendo até a meia calabresa acabar */
+  fatiar: 1.6,
   /** sobremesa do mesmo cliente: a primeira vem no segundo prato certo; depois, com esta chance */
   sobremesaDepois: 2, chanceSobremesa: .4,
   /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */

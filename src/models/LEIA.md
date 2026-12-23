@@ -40,7 +40,7 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 
 ## pizza.ts (modo pizza)
 - `PIZZA_R = 1.55` raio da pizza pronta. Tudo apoiado em y=0, centro em x,z
-- `makeCutTopping(id: 'pepperoni' | 'mushroom'): Food` com `cut` e `serve`, mesmas regras de `makeCutVeg` (3 cortes, inteiro com gaps 0 e serve(0); servido cabe em raio .7). Calabresa: gomo deitado ao longo de x, ≈1.4; cogumelo: champignon deitado, ≈.9
+- `makeCutTopping(id: KnifeTop): Food` com `cut` e `serve`, mesmas regras de `makeCutVeg` (3 cortes, inteiro com gaps 0 e serve(0); servido cabe em raio .7). A calabresa não passa pela faca: ver slicer.ts. Cogumelo: champignon deitado, ≈.9
 - `makeDough(): { obj, setOpen(k) }` k=0 bola de massa (raio ≈.7), k=1 disco com borda do tamanho da pizza; farinha em volta
 - `makeRollingPin(): { obj, roll(d) }` rolo ao longo de x, corpo ≈3.2 e raio ≈.28, origem no eixo; `roll(d)` gira como se tivesse andado d em z
 - `makeSauceBowl()`, `makeCheeseBowl(): Group` tigelas de raio ≈.7; `makeLadle(): Group` colher com molho, origem no fundo da concha, cabo para +x -z e para cima
@@ -82,6 +82,12 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeGrater(): Group` ralador de mão ao longo de x, cabo para +x, origem no centro da chapa, inclinado para a câmera; medidas em `GRATER`
 - `makeCheeseBlock(): { obj, setLeft(k) }` pedaço de queijo com furinhos, 1 x .68 x .72, apoiado em y=0; `setLeft` gasta por baixo
 - `makeShreds(): { obj, emit(x, y, z, tx, tz, floor), update(dt) }` fiapos no ar, do ralador até (tx, tz)
+
+## slicer.ts (calabresa no fatiador)
+- `makeSlicer(): Group` rampa com uma lâmina; medidas em `SLICER` (inclinação, altura da lâmina)
+- `makeHalfPep(): { obj, setLeft(k) }` meia calabresa com pegador; `setLeft` gasta pela ponta que encosta na lâmina
+- `makePepPile(n, a?, b?)` as rodelas: `drop()` solta mais uma, que cai de `a` até a tigela; `update(dt)`; `show(k)` mostra só as que sobraram. `n` = `topCount(tops, 'pepperoni')`, quantas a pizza leva
+- `makePepIcon(): Group` meia calabresa com rodelas, para o pedido
 
 ## icecream.ts (sobremesa)
 Tudo apoiado em y=0, centro em x,z, tamanho natural; o jogo aumenta a taça na bancada (escala ≈1.5)

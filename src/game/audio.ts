@@ -40,6 +40,7 @@ export const sfx = {
   /** liquidificador ligado */ blend: () => { noise(2.1, .13, 900, 1.6, 0, 1500); note(170, 2.1, .07, 'sawtooth', 0, 230); }, /** leite caindo */ milk: () => noise(.9, .14, 620, 1.1, 0, 420),
   /** boleador raspando o sorvete */ scoop: () => noise(.32, .2, 900, .8, 0, 380),
   /** queijo no ralador: uma raspada para lá, outra para cá */ grate: (back: boolean) => { noise(.13, .15, back ? 2500 : 3300, 1.3, 0, back ? 3500 : 2100); note(back ? 940 : 820, .05, .03, 'triangle'); },
+  /** uma rodela passando na lâmina: um risco curto e a rodela batendo na tigela */ thin: (n: number) => { noise(.07, .2, 3000, 1.5, 0, 5200); note(520 + (n % 3) * 60, .05, .09, 'triangle', .02, 300); },
   dish: () => { note(2100, .18, .14); note(3300, .12, .06); noise(.05, .15, 1800); },
   yay: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { note(f, .28, .25, 'triangle', i * .11); note(f * 2, .2, .08, 'sine', i * .11); }),
   sad: () => [392, 370, 349, 311].forEach((f, i) => note(f, i === 3 ? .8 : .24, .3, 'triangle', i * .24, i === 3 ? 250 : f * .97)),

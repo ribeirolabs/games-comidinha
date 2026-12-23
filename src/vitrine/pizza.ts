@@ -17,7 +17,7 @@ const ALL: ToppingId[] = ['pepperoni', 'mushroom', 'tomato'];
 const whole = (tops: ToppingId[], v: number) => { const p = makePizza(tops); p.complete(v); return p; };
 const zig = (p: PizzaObj, n: number) => { let c = 0; for (let i = 0; i < n; i++) { const t = i / 60; c = p.paint(-1.1 + 2.2 * (.5 - .5 * Math.cos(t * 9)), -1 + t * 2); } return c; };
 const near = (o: Shot = K): Shot => o;
-const cutView = (id: 'pepperoni' | 'mushroom', shot: Shot, S = 1.9) => (): View => {
+const cutView = (id: 'mushroom', shot: Shot, S = 1.9) => (): View => {
   const w = world(); put(w, makeBoard(), 0, 0, .05); [[-1.6, 0, 0, .6], [0, .13, 0, -.6], [1.65, 0, 1, .5]].forEach(([x, g, s, z], i) => {
     const f = makeCutTopping(id); f.cut!.setGaps([g, g, g]); f.cut!.serve!(s); const q = i === 1 ? S : S * .85; put(w, f.obj, x, .26, z, q); if (i !== 1) return; tris(id, f.obj);
     for (let c = 0; c < 3; c++) { const e = f.cut!.cutSize(c), m = mat.glow('#ffd84a').clone(); m.depthTest = false; for (const [y, h] of [[e.top, 0], [.03, e.half]]) { const d = mesh(ball(.04, 8, 6), m, [x + f.cut!.cutX(c) * q, .26 + y * q, z + h * q]); d.renderOrder = 9; w.scene.add(d); } }
@@ -31,7 +31,7 @@ const oven = (shot: Shot, v: number, fire = true) => (): View => {
 const icons = (px: number) => (): View => {
   const w = makeWorld(), sets: [ToppingId[], number][] = [[['pepperoni'], 1], [['mushroom'], 1], [['tomato'], 1], [ALL, 1], [ALL, 0], [ALL, 2]], box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#fdf3e4;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding:8px;z-index:9;align-content:flex-start';
   const add = (o: THREE.Object3D, s: Shot) => { for (const q of [px, 200]) { const i = new Image(); i.src = photo(o, s, q); i.style.cssText = `width:${q}px;height:${q}px`; box.append(i); } };
-  for (const [t, v] of sets) add(whole(t, v).obj, { t: [0, .1, 0], w: 3.3, h: 3.3, pitch: .95 }); for (const id of ['pepperoni', 'mushroom'] as const) { const f = makeCutTopping(id); f.cut!.serve!(1); add(f.obj, { t: [0, .1, 0], w: 1.6, h: 1.6, pitch: .95 }); }
+  for (const [t, v] of sets) add(whole(t, v).obj, { t: [0, .1, 0], w: 3.3, h: 3.3, pitch: .95 }); for (const id of ['mushroom'] as const) { const f = makeCutTopping(id); f.cut!.serve!(1); add(f.obj, { t: [0, .1, 0], w: 1.6, h: 1.6, pitch: .95 }); }
   document.body.append(box); return { world: w, shot: K };
 };
 export const views: Record<string, () => View> = {
@@ -49,6 +49,6 @@ export const views: Record<string, () => View> = {
   comida: () => { const w = world(); [.2, .5, .84].forEach((k, i) => { const p = whole(['pepperoni', 'tomato'], 1); p.setEaten(k); put(w, makePlate(1.8), -3.6 + i * 3.6, 0, .2); put(w, p.obj, -3.6 + i * 3.6, .14, .2); }); return { world: w, shot: { ...K, w: 12 } }; },
   forno: oven(K, .7), fornoFrio: oven(K, 0, false), fornoFrente: oven({ t: [0, 1.2, 0], w: 7, h: 4.4, pitch: .25 }, 1), fornoMini: oven({ t: [0, 1.2, 0], w: 40, h: 26, pitch: .5 }, 1), fornoPerto: oven({ t: [0, .8, .2], w: 6, h: 4, pitch: .84 }, 1),
   salao: () => { const w = world(); ALL.forEach((id, i) => { put(w, makePlate(.55), -1.5 + i * 1.5, 0, 0); put(w, whole([id], 1).obj, -1.5 + i * 1.5, .06, 0, .3); }); return { world: w, shot: { t: [0, .5, 0], w: 13.3, h: 7.1, pitch: .5 } }; },
-  calabresa: cutView('pepperoni', K), cogumelo: cutView('mushroom', K), calabresaPerto: cutView('pepperoni', { t: [0, .3, 0], w: 5.6, h: 3.6, pitch: .84 }), cogumeloPerto: cutView('mushroom', { t: [0, .3, 0], w: 5.6, h: 3.6, pitch: .84 }),
+  cogumelo: cutView('mushroom', K), cogumeloPerto: cutView('mushroom', { t: [0, .3, 0], w: 5.6, h: 3.6, pitch: .84 }),
   icones: icons(80),
 };
