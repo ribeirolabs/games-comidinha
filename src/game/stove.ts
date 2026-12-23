@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import { onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { dispose, mix } from '../core/util';
 import { makeBacon, makePasta, makePotPasta, makeRawPasta, PASTA_IN_POT, RAW_IN_POT } from '../models/carbonara';
+import { makeMince } from '../models/noodles';
 import { makeFood, makeRawEgg, makeRiceBowlRaw } from '../models/foods';
 import { EGG_CUES, makeEggBreak } from '../models/prep';
 import { makePan, makePlate, makePot, makeSmoke, makeSteam, makeStove, BURNER, STOVE_Z } from '../models/props';
@@ -45,7 +46,7 @@ export async function stoveStage(ids: FoodId[]): Promise<Cooked[]> {
     if (main) {
       const mz = zs[k]; g.add(plateAt(IN_X, mz)); const home: Vec3 = [IN_X, .08, mz];
       if (main === 'egg') add('egg', makeRawEgg(), home, 0);
-      else if (main === 'bacon') { const f = makeBacon(0); f.obj.scale.setScalar(.95); add('bacon', f.obj, home, 0, f.setDone); }
+      else if (main === 'bacon' || main === 'mince') { const f = main === 'mince' ? makeMince(0) : makeBacon(0); f.obj.scale.setScalar(.95); add(main, f.obj, home, 0, f.setDone); }
       else if (main === 'steak' || main === 'fish') { const f = makeFood(main, 0); f.cut?.setGaps([.05, .05, .05, .05]); f.obj.scale.setScalar(.78); add(main, f.obj, home, 0, v => f.setDone(v)); }
       else { const f = makePart(main === 'burger' ? 'patty' : 'sausage', 0); f.obj.scale.setScalar(MEAT); add(main, f.obj, home, 0, f.setDone); }
     }
@@ -53,7 +54,7 @@ export async function stoveStage(ids: FoodId[]): Promise<Cooked[]> {
   S.its = its;
   const val = (i: Item) => i.t < i.raw ? i.t / i.raw * .85 : i.t < i.raw + i.ok ? mix(.95, 1.1, (i.t - i.raw) / i.ok) : Math.min(2, 1.45 + (i.t - i.raw - i.ok) / CFG.queima * .6);
   const next = () => its.some(i => i.id === 'water' && i.st === 'fly') ? undefined : its.find(i => i.st === 'raw' && (!inPot(i.id) || wet));
-  const ask = () => { const r = next(); if (r) say({ water: 'Primeiro, coloca a água na panela!', rice: 'Agora coloca o arroz!', egg: 'Coloca o ovo na frigideira!', fish: 'Coloca o peixe na frigideira!', burger: 'Coloca a carne na frigideira!', hotdog: 'Coloca a salsicha na frigideira!', pasta: 'Agora coloca o macarrão!', bacon: 'Coloca o bacon na frigideira!', steak: 'Coloca o bife na frigideira!', beans: 'Agora coloca o feijão!' }[r.id as 'water']); };
+  const ask = () => { const r = next(); if (r) say({ water: 'Primeiro, coloca a água na panela!', rice: 'Agora coloca o arroz!', egg: 'Coloca o ovo na frigideira!', fish: 'Coloca o peixe na frigideira!', burger: 'Coloca a carne na frigideira!', hotdog: 'Coloca a salsicha na frigideira!', pasta: 'Agora coloca o macarrão!', bacon: 'Coloca o bacon na frigideira!', mince: 'Coloca a carne na frigideira!', steak: 'Coloca o bife na frigideira!', beans: 'Agora coloca o feijão!' }[r.id as 'water']); };
   const hint = () => {
     const k = its.find(i => i.st === 'cook' && i.t >= i.raw); if (k) return { k: 'take', a: project(at(k.x, inPot(k.id) ? 1 : .6, k.pz - .1)), b: project(at(OUT_X, .3, k.z)) };
     const r = next(); return r ? { k: skill(r.id), a: project(at(r.home[0], .4, r.home[2])), b: project(at(r.x, .6, r.pz)) } : null;
@@ -86,7 +87,7 @@ export async function stoveStage(ids: FoodId[]): Promise<Cooked[]> {
       const cues: [number, () => void][] = [...EGG_CUES.knock.map((k): [number, () => void] => [k, sfx.knock]), [EGG_CUES.open, sfx.crack], [EGG_CUES.plop, () => { sfx.plop(); loop('fry'); }]];
       await tween(2.2, k => { b.setTime(k); while (c < cues.length && k >= cues[c][0]) cues[c++][1](); }, k => k);
       dispose(b.obj); const e = makeFood('egg', 0); i.o = e.obj; i.set = v => e.setDone(v); i.o.position.set(i.x, PAN, i.pz); stage.add(i.o);
-    } else { await fly(i.o, [i.x, PAN, i.pz], i.id === 'fish' || i.id === 'steak' ? .86 : i.id === 'bacon' ? 1 : MEAT, .35, .6); loop('fry'); sfx.plop(); }
+    } else { await fly(i.o, [i.x, PAN, i.pz], i.id === 'fish' || i.id === 'steak' ? .86 : i.id === 'bacon' || i.id === 'mince' ? 1 : MEAT, .35, .6); loop('fry'); sfx.plop(); }
     stove.setFlame(i.spot, true); i.g = gauge(i.raw, i.ok, CFG.queima, i.spot > 1 ? at(i.x, 1.2, i.pz - 1.15) : at(i.x, .2, i.pz + 1.35), 22);
     const s = makeSteam(); s.obj.position.set(i.x, inPot(i.id) ? 1.1 : .5, i.pz - .1); stage.add(s.obj); puffs.add(s); i.puff = s; i.st = 'cook'; ask();
   }

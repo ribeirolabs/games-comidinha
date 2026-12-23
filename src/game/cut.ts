@@ -32,7 +32,7 @@ export async function cutStage(withFish: boolean, todo: CutId[], bowls: CutId[])
     const dm = mat.glow('#ffd84a').clone(); dm.depthTest = false; const dg = ball(.066, 12, 8);
     for (let i = 0; i < 9; i++) { const d = mesh(dg, dm); d.renderOrder = 5; d.visible = d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
     knife.position.set(4.5, 2.6, 1.2); g.add(knife);
-    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id), z = BOWL_Z[i]; b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; });
+    bowls.forEach((id, i) => { const b = makeBowl(.74, .4, BOWL_C[i]), o = whole(id), z = BOWL_Z[bowls.length < 2 ? 1 : i]; b.position.set(BX, 0, z); home[id] = [BX + .04, .2, z + .04]; o.position.set(...home[id]); o.scale.setScalar(.88); g.add(b, o); full[id] = o; });
   });
 
   // pos = onde a faca está na linha (0 = longe, 1 = perto); lo..hi = o trecho já percorrido neste corte

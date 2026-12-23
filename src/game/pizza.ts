@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { back, onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { clamp, mix } from '../core/util';
-import { makeCheeseBowl, makeChocoBowl, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl, OVEN_IN, PIZZA_R } from '../models/pizza';
+import { makeCheeseBlock } from '../models/grater';
+import { makeChocoBowl, makeDough, makeLadle, makeOven, makePizza, makeRollingPin, makeSauceBowl, OVEN_IN, PIZZA_R } from '../models/pizza';
 import { makeBell, makeBoard, makeBowl, makePlate, makeRing, makeSmoke } from '../models/props';
 import type { FruitId, Puff, ToppingId } from '../models/types';
 import { loop, sfx, stopLoop } from './audio';
 import { CFG } from './config';
 import { served } from './food';
+import { grate } from './grate';
 import { at, fly, local, nextStage } from './kitchen';
 import { did, hintNow, S, say, teach, type Cooked, type Hint } from './state';
 import { outOf } from './stove';
@@ -14,17 +16,18 @@ import { gauge, type Gauge } from './ui';
 
 const PZ = .1, tapped = (x: number, y: number) => Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14;
 
-/** Massa: abre com o rolo, espalha o molho com o dedo e vira as tigelas de queijo e recheio. */
+/** Massa: abre com o rolo, espalha o molho com o dedo e rala o queijo por cima e vira as tigelas de recheio. */
 export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false) {
   const dough = makeDough(), pin = makeRollingPin(), pizza = makePizza(tops, sweet), sauce = sweet ? makeChocoBowl() : makeSauceBowl(), ladle = makeLadle(sweet), halo = makeRing(PIZZA_R + .15);
-  const bowls: { id: 'cheese' | ToppingId | FruitId; o: THREE.Group; home: Vec3; full: THREE.Object3D | null; on: boolean }[] = []; 
+  const bowls: { id: ToppingId | FruitId; o: THREE.Group; home: Vec3; full: THREE.Object3D; on: boolean }[] = [], cheese = sweet ? null : makeCheeseBlock(), CH: Vec3 = [3.35, .07, 0]; let stage!: THREE.Group;
   await nextStage({ w: 9.4, h: 5.8, z: -.15 }, g => {
-    dough.obj.position.set(0, 0, PZ); dough.setOpen(0); pizza.obj.position.set(0, 0, PZ); pizza.obj.visible = false; halo.position.set(0, .02, PZ); halo.visible = false;
+    stage = g; dough.obj.position.set(0, 0, PZ); dough.setOpen(0); pizza.obj.position.set(0, 0, PZ); pizza.obj.visible = false; halo.position.set(0, .02, PZ); halo.visible = false;
     pin.obj.position.set(0, .95, -1.5); sauce.position.set(-3.3, 0, .1); ladle.position.set(-3.3, .3, .1); g.add(dough.obj, pizza.obj, halo, pin.obj, sauce, ladle);
     const list: ('cheese' | ToppingId | FruitId)[] = sweet ? tops : ['cheese', ...tops];
     list.forEach((id, i) => {
-      const home: Vec3 = [3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][list.length - 1])[i]], o = new THREE.Group(); let full: THREE.Object3D | null = null;
-      if (id === 'cheese') o.add(makeCheeseBowl()); else { full = served(id).obj; full.position.y = .16; full.scale.setScalar(.8); o.add(makeBowl(.74, .4, ['#70a99d', '#edb947'][i % 2]), full); }
+      const home: Vec3 = [3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][list.length - 1])[i]], o = new THREE.Group();
+      if (id === 'cheese') { const p = makePlate(.8); p.position.set(...home); CH[2] = home[2]; cheese!.obj.position.set(...CH); g.add(p, cheese!.obj); return; }
+      const full = served(id).obj; full.position.y = .16; full.scale.setScalar(.8); o.add(makeBowl(.74, .4, ['#70a99d', '#edb947'][i % 2]), full);
       o.position.set(...home); g.add(o); bowls.push({ id, o, home, full, on: false });
     });
   });
@@ -54,13 +57,15 @@ export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false) {
   S.mode = 'sauce'; say(sweet ? 'Agora espalha o chocolate!' : 'Agora espalha o molho!'); hintNow(); S.hint = () => ({ k: 'sauce', a: project(at(-1.1, .15, -.3)), b: project(at(1.1, .15, .5)) });
   await sauceEnd; S.hint = null; lad[0] = -3.3; lad[1] = .3; lad[2] = .1; await tween(.5, u => pizza.fillSauce(u)); sfx.plim(); stopLad();
 
-  // ---- queijo primeiro, depois os recheios: a tigela vira e cai tudo de uma vez ----
+  if (cheese) await grate({ stage, block: cheese, home: CH, z: PZ, r: 1.05, floor: .2, y: 1.25, set: k => pizza.setCheese(k, false) });
+
+  // ---- depois os recheios: a tigela vira e cai tudo de uma vez ----
   let held: typeof bowls[number] | null = null, left = bowls.length, allIn!: () => void; const dropEnd = new Promise<void>(r => allIn = r);
   const next = () => bowls.find(b => !b.on), hint = (): Hint => { const b = next(); return b ? { k: 'drop', a: project(at(b.home[0], .4, b.home[2])), b: project(at(.2, .3, PZ)) } : null; };
   const pour = async (b: typeof bowls[number]) => {
     b.on = true; did('drop'); S.mode = 'busy'; S.hint = null; await fly(b.o, [1.15, 1.5, PZ - .2], undefined, .3, .3); sfx.grains(); let full = 1;
-    await tween(.95, u => { b.o.rotation.z = 1.9 * Math.min(1, u * 2.4); const f = 1 - clamp(u * 2.2, 0, 1); if (f !== full && b.full) { full = f; b.full.scale.setScalar(Math.max(.01, f * .8)); } if (b.id === 'cheese') pizza.setCheese(u); else pizza.setTopping(b.id, u); }, u => u);
-    sfx.plop(); if (b.id === 'cheese') b.o.children[0].visible = false; await tween(.25, u => b.o.scale.setScalar(Math.max(.01, 1 - u))); b.o.visible = false;
+    await tween(.95, u => { b.o.rotation.z = 1.9 * Math.min(1, u * 2.4); const f = 1 - clamp(u * 2.2, 0, 1); if (f !== full) { full = f; b.full.scale.setScalar(Math.max(.01, f * .8)); } pizza.setTopping(b.id, u); }, u => u);
+    sfx.plop(); await tween(.25, u => b.o.scale.setScalar(Math.max(.01, 1 - u))); b.o.visible = false;
     if (--left) { S.mode = 'drop'; S.hint = hint; hintNow(); say('E agora o recheio!'); } else allIn();
   };
   S.handlers.drop = {
@@ -68,11 +73,10 @@ export async function pizzaStage(tops: (ToppingId | FruitId)[], sweet = false) {
     move(x, y) { if (!held) return; const q = local(x, y, .8); held.o.position.set(q[0], .8, q[2]); halo.visible = true; },
     up(x, y) {
       halo.visible = false; if (!held) return; const b = held, q = local(x, y, .8), go = tapped(x, y) || Math.hypot(q[0], q[2] - PZ) < PIZZA_R + .6; held = null;
-      if (go && (sweet || b.id === 'cheese' || bowls[0].on)) return void pour(b);
-      if (go) { sfx.nope(); teach('drop'); say('Primeiro o queijo!'); const c = bowls[0].o; void tween(.5, u => { c.rotation.z = Math.sin(u * Math.PI * 5) * .12; }); } void fly(b.o, b.home, undefined, .3, .3);
+      if (go) return void pour(b); void fly(b.o, b.home, undefined, .3, .3);
     },
   };
-  S.mode = 'drop'; say(sweet ? 'Agora a fruta!' : 'Agora o queijo!'); hintNow(); S.hint = hint; await dropEnd; sfx.plim(); await wait(.5); return pizza;
+  S.mode = 'drop'; say(sweet ? 'Agora a fruta!' : 'E agora o recheio!'); hintNow(); S.hint = hint; await dropEnd; sfx.plim(); await wait(.5); return pizza;
 }
 
 /** Forno: arrasta para dentro, espera o verde, arrasta para o prato e toca o sino. O bolo não tem sino: ainda falta enfeitar. */

@@ -325,15 +325,17 @@ const flat = (g: THREE.LatheGeometry) => {
   const rows = g.parameters.points.length, a = g.attributes.position, u = g.attributes.uv, d = [0]; for (let j = 1; j < rows; j++) d.push(d[j - 1] + Math.hypot(Math.hypot(a.getX(j), a.getZ(j)) - Math.hypot(a.getX(j - 1), a.getZ(j - 1)), a.getY(j) - a.getY(j - 1)));
   for (let i = 0; i < a.count; i++) { const j = i % rows, n = Math.floor(i / rows) / (a.count / rows - 1) * PI * 2, q = Math.min(d[j], d[rows - 1] - d[j]) * .42; u.setXY(i, .5 + Math.sin(n) * q, .5 + Math.cos(n) * q); } return g;
 };
-export const makePlate = (r: number): THREE.Group => cached('prato' + r, () => plateOf(r));
-function plateOf(r: number) {
+/** Louça azul do molho branco: branco sobre branco não se vê. */
+export const BLUE = '#4f86a0';
+export const makePlate = (r: number, color = '#fbf4e8'): THREE.Group => cached(`prato${r},${color}`, () => plateOf(r, color));
+function plateOf(r: number, color: string) {
   const e = .035, h = .08 * r, k = new Kit(), seg = r > 1.3 ? 60 : 48;
   const w = (g: THREE.LatheGeometry) => wobble(g, .007 * Math.sqrt(r), 1.6 / r, r), E = h + .085 * r;
-  k.add(flat(w(lathe([[0, h - .05], [r * .5, h - .05], [r * .56, 0], [r * .62, 0], [r * .64, .05], [r * .9, h * .95], [r, E], [r * 1.004, E + e * .5], [r * .99, E + e], [r * .965, E + e * .8], [r * .84, h + .055 * r], [r * .79, h + .034 * r], [r * .755, h + .008 * r], [r * .72, h], [r * .4, h], [0, h]], seg))), speckled('#fbf4e8'));
+  k.add(flat(w(lathe([[0, h - .05], [r * .5, h - .05], [r * .56, 0], [r * .62, 0], [r * .64, .05], [r * .9, h * .95], [r, E], [r * 1.004, E + e * .5], [r * .99, E + e], [r * .965, E + e * .8], [r * .84, h + .055 * r], [r * .79, h + .034 * r], [r * .755, h + .008 * r], [r * .72, h], [r * .4, h], [0, h]], seg))), speckled(color));
   // filete de barro na borda e um traço pintado à mão na aba
   k.small();
   k.add(w(lathe([[r * .996, E - .012], [r * 1.012, E + e * .5], [r * .994, E + e * 1.12], [r * .972, E + e * .98]], seg)), mat.clay(RAW));
-  k.add(w(lathe([[r * .925, h + .0754 * r + e * .544 + .007], [r * .9, h + .0694 * r + e * .384 + .007]], seg)), mat.ceramic('#70a99d', .4));
+  k.add(w(lathe([[r * .925, h + .0754 * r + e * .544 + .007], [r * .9, h + .0694 * r + e * .384 + .007]], seg)), mat.ceramic(color === BLUE ? '#f3ead9' : '#70a99d', .4));
   return k.build(group(shadowAt(0, 0, r * .86, r * .86, .6)));
 }
 const bowlG = (r: number, h: number, seg = 44) => {

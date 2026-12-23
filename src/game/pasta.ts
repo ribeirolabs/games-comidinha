@@ -3,16 +3,21 @@ import { back, onTick, project, T, tween, wait, type Vec3 } from '../core/engine
 import { mix } from '../core/util';
 import { makeCarbonara, NEST_IN_PAN, makeMixBowl, makePanMix, makePasta, makeSpoon, makeWhisk } from '../models/carbonara';
 import { makeRawEgg } from '../models/foods';
-import { makeCheeseBowl } from '../models/pizza';
+import { makeCheeseBlock } from '../models/grater';
+import { isWhite, makeMince, makeNoodles, SAUCE_Y } from '../models/noodles';
+import { makeLadle, makeSauceBowl, makeWhiteBowl } from '../models/pizza';
 import { EGG_CUES } from '../models/prep';
-import { makeBell, makePan, makePlate, makeRing, makeSmoke } from '../models/props';
-import type { Puff } from '../models/types';
+import { BLUE, makeBell, makePan, makePlate, makeRing, makeSmoke } from '../models/props';
+import type { NoodleId, Puff } from '../models/types';
 import { sfx } from './audio';
+import { bench, type Tool } from './bench';
 import { CFG } from './config';
+import { served } from './food';
+import { grate } from './grate';
 import { at, fly, local, nextStage } from './kitchen';
 import { did, hintNow, S, say, teach, type Cooked } from './state';
 
-/** Carbonara: bater ovo com queijo, cozinhar o macarrão e o bacon (fogão), e juntar tudo na frigideira. */
+/** Macarrões. Carbonara: bater ovo com queijo, cozinhar o macarrão e o bacon (fogão), e juntar tudo na frigideira. Os outros: cozinhar (fogão), molho por cima com a concha e queijo ralado na hora. */
 const PZ = .1, tapped = (x: number, y: number) => Math.hypot(x - S.downAt[0], y - S.downAt[1]) < 14;
 const NEST = [[-.33, .12], [.33, .16], [0, -.36]];
 interface Thing { o: THREE.Object3D; home: Vec3; done?: boolean; drop(): Promise<void> }
@@ -51,11 +56,11 @@ async function stir(tool: THREE.Object3D, X: number, Y: number, R: number, set: 
   S.hint = null; sfx.plim(); stop(); await fly(tool, [X + 2, 3.5, -3], undefined, .4, .2); tool.visible = false;
 }
 
-/** Tigela: ovo, queijo e batedor. */
+/** Tigela: ovo, queijo ralado e batedor. */
 export async function mixStage() {
-  const bowl = makeMixBowl(), eggs = [0, 1, 2].map(makeRawEgg), tray = new THREE.Group(), cheese = makeCheeseBowl(), whisk = makeWhisk(), halo = makeRing(1.6);
+  const bowl = makeMixBowl(), eggs = [0, 1, 2].map(makeRawEgg), tray = new THREE.Group(), cheese = makeCheeseBlock(), whisk = makeWhisk(), halo = makeRing(1.6); let stage!: THREE.Group;
   await nextStage({ w: 9.4, h: 5.8, z: -.15 }, g => {
-    eggs.forEach((e, i) => { e.scale.setScalar(.86); e.position.set(NEST[i][0], .08, NEST[i][1]); }); tray.add(makePlate(.95), ...eggs); tray.position.set(-3.2, 0, .1); cheese.position.set(3.2, 0, .1); bowl.obj.position.set(0, 0, PZ); halo.position.set(0, .02, PZ); halo.visible = whisk.visible = false; g.add(tray, cheese, bowl.obj, halo, whisk);
+    eggs.forEach((e, i) => { e.scale.setScalar(.86); e.position.set(NEST[i][0], .08, NEST[i][1]); }); tray.add(makePlate(.95), ...eggs); tray.position.set(-3.2, 0, .1); const side = makePlate(.95); side.position.set(3.2, 0, .1); cheese.obj.position.set(3.2, .08, .1); bowl.obj.position.set(0, 0, PZ); halo.position.set(0, .02, PZ); halo.visible = whisk.visible = false; stage = g; g.add(tray, side, cheese.obj, bowl.obj, halo, whisk);
   });
   say('Vamos fazer macarrão! Primeiro os ovos!');
   await bring([
@@ -64,12 +69,10 @@ export async function mixStage() {
       await Promise.all(eggs.map(async (e, i) => {
         await wait(i * 1.15); await fly(e, [0, 1.7, PZ], 1, .35, .3); e.visible = false; let c = 0; const cues: [number, () => void][] = [...EGG_CUES.knock.map((k): [number, () => void] => [k, sfx.knock]), [EGG_CUES.open, sfx.crack], [EGG_CUES.plop, sfx.plop]];
         await tween(1.8, k => { bowl.setEgg(k, i); while (c < cues.length && k >= cues[c][0]) cues[c++][1](); }, k => k);
-      })); void fly(tray, [-3.2, 0, .1], undefined, .3, .1); say('Agora o queijo!');
-    } },
-    { o: cheese, home: [3.2, 0, .1], async drop() {
-      await fly(cheese, [1.35, 1.6, PZ - .2], undefined, .3, .3); sfx.grains(); await tween(.95, u => { cheese.rotation.z = 1.9 * Math.min(1, u * 2.4); bowl.setCheese(u); }, u => u); sfx.plop(); await tween(.25, u => cheese.scale.setScalar(Math.max(.01, 1 - u))); cheese.visible = false;
+      })); void fly(tray, [-3.2, 0, .1], undefined, .3, .1);
     } },
   ], 0, 1.35, halo);
+  await grate({ stage, block: cheese, home: [3.2, .08, .1], z: PZ, r: .7, floor: .25, y: 1.5, set: k => bowl.setCheese(k, false) });
   say('Mexe, mexe!'); await stir(whisk, 0, .22, .8, bowl.setMix); await wait(.4);
 }
 
@@ -107,10 +110,33 @@ export async function joinStage(vPasta: number, vBacon: number): Promise<Cooked[
     };
     S.mode = 'plate'; say('Coloca no prato!'); hintNow(); S.hint = () => ({ k: 'take', a: project(at(PX, .5, PZ)), b: project(at(OX, .3, OZ)) });
   });
+  await ring(bell, BELL); stop(); return [{ id: 'carbonara', v: vPasta }, { id: 'bacon', v: vBacon }];
+}
+/** O sino aparece quando o prato está pronto; ela toca e acaba. */
+async function ring(bell: ReturnType<typeof makeBell>, BELL: number[]) {
   S.hint = null; bell.obj.visible = true; sfx.pop(); await tween(.35, k => bell.obj.scale.setScalar(Math.max(.01, k)), back);
   await new Promise<void>(fin => {
     S.handlers.bell = { down(x, y) { const q = local(x, y, .3); if (Math.hypot(q[0] - BELL[0], q[2] - BELL[1]) < 1.1) { S.mode = 'busy'; fin(); } } };
     S.mode = 'bell'; say('Agora toca o sino!'); hintNow(); S.hint = () => ({ k: 'bell', a: project(at(BELL[0], .5, BELL[1])) });
   });
-  did('bell'); S.hint = null; sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5); stop(); return [{ id: 'carbonara', v: vPasta }, { id: 'bacon', v: vBacon }];
+  did('bell'); S.hint = null; sfx.bell(); await tween(.3, k => bell.press(Math.sin(k * Math.PI))); await wait(.5);
+}
+
+/** Prato: o macarrão já chega nele. Molho com a concha, passando por cima; carne ou brócolis; queijo ralado na hora; sino. */
+export async function noodleStage(id: NoodleId, vPasta: number, vMeat = 1): Promise<Cooked[]> {
+  const Y = .13, dish = makeNoodles(id, vPasta, vMeat), white = isWhite(id), extra = id === 'meatpasta' ? 'mince' : id === 'brocpasta' ? 'broccoli' : null, ladle = makeLadle(white && 'white'), cheese = makeCheeseBlock(), bell = makeBell(), BELL = [3.35, 1.95], puffs: Puff[] = [], tools: Tool[] = [];
+  const LAD: Vec3 = [-3.35, .3, extra ? -.95 : .1], TOP: Vec3 = [-3.35, .08, 1.35], CH: Vec3 = [3.35, .08, -.35]; let stage!: THREE.Group;
+  await nextStage({ w: 9.6, h: 6, z: -.35 }, g => {
+    stage = g; const p = makePlate(1.8, white ? BLUE : undefined), pot = white ? makeWhiteBowl() : makeSauceBowl(), side = makePlate(.95); p.position.set(0, 0, PZ); pot.position.set(LAD[0], 0, LAD[2]); ladle.position.set(...LAD); side.position.set(CH[0], 0, CH[2]); cheese.obj.position.set(...CH); dish.obj.position.set(0, Y, PZ); bell.obj.visible = false; bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(p, pot, ladle, side, cheese.obj, dish.obj, bell.obj);
+    tools.push({ o: ladle, home: LAD, on: false, want: true, kind: 'pour', k: 'pour', say: 'Agora o molho!', pour: { tip: .75, lip: [-.34, .24, 0], y: Y + SAUCE_Y, paint: dish.paint, fill: dish.fill, sound: sfx.spread } });
+    if (extra) {
+      const q = makePlate(.95), o = extra === 'mince' ? makeMince(vMeat).obj : served('broccoli').obj; q.position.set(TOP[0], 0, TOP[2]); o.position.set(...TOP); o.scale.setScalar(.9); g.add(q, o);
+      tools.push({ o, home: TOP, on: false, want: true, kind: 'drop', k: 'drop', say: extra === 'mince' ? 'Agora a carne!' : 'Agora o brócolis!', async drop() { await fly(o, [0, 1.95, PZ], .8, .3, .3); o.visible = false; await tween(.8, k => { if (extra === 'mince') dish.setMeat(k); else dish.setBroccoli(k); }, k => k); sfx.plop(); } });
+    }
+    if (Math.max(vPasta, vMeat) > 1.35) { const s = makeSmoke(); s.obj.position.set(0, .9, PZ); g.add(s.obj); puffs.push(s); }
+  });
+  const stop = onTick((dt, t) => { for (const p of puffs) p.update(dt, t); if (S.mode === 'bell') bell.obj.scale.setScalar(1 + Math.abs(Math.sin(T * 5)) * .1); });
+  await bench({ stage, bell: null, z: PZ, r: 1.5, top: .75 }, tools);
+  await grate({ stage, block: cheese, home: CH, z: PZ, r: .75, floor: .8, y: 2, set: dish.setCheese });
+  await tween(.5, dish.setHerb); await ring(bell, BELL); stop(); return extra === 'mince' ? [{ id, v: vPasta }, { id: 'mince', v: vMeat }] : [{ id, v: vPasta }];
 }
