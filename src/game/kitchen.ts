@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { moveShot, pick, setShot, setWorld, tween, type Shot, type Vec3, type World } from '../core/engine';
+import { moveShot, pick, setShot, setWorld, tintWorld, tween, type Shot, type Vec3, type World } from '../core/engine';
 import { dispose, mix } from '../core/util';
 import { makeFood, makeRawEgg, makeRiceBowlRaw } from '../models/foods';
 import { makeEggBreak } from '../models/prep';
@@ -9,6 +9,8 @@ import { makeCheeseBowl, makeChocoBowl, makeCutTopping, makeDough, makeLadle, ma
 import { makeBeansRaw, makePotBeans } from '../models/meals';
 import { makeBottle, makePart, makeSquirt, type PartId } from '../models/snack';
 import { COOK, EXTRAS, FLAVORS, SWEETS, TOPPINGS, VEG, type ExtraId, type FoodId, type ToppingId, FRUITS, type FruitId } from '../models/types';
+import { ROOMS } from '../models/rooms';
+import type { RoomId } from '../models/rooms/types';
 import { makeBell, makeBoard, makeBowl, makeKitchenRoom, makeKitchenWorld, makeKnifeHand, makePan, makePlate, makePot, makeRing, makeSmoke, makeSteam, makeStove } from '../models/props';
 import { makeJug, makePotRice, makePotWater, makeRiceDrop } from '../models/water';
 import { sfx } from './audio';
@@ -25,8 +27,10 @@ import { stoveStage } from './stove';
 import { iris } from './ui';
 
 /** Cozinha em primeira pessoa: cada etapa fica 15 unidades à direita da anterior e a câmera desliza. */
-let world: World, stage: THREE.Group | null = null, SX = 0;
-export function initKitchen() { world = makeKitchenWorld(); world.scene.add(makeKitchenRoom()); return world; }
+let world: World, room: THREE.Group | undefined, stage: THREE.Group | null = null, SX = 0;
+export function initKitchen(id: RoomId) { world = makeKitchenWorld(); dressKitchen(id); return world; }
+/** A bancada com as cores do restaurante. Devolve a antiga, para quem chamou soltar da memória. */
+export function dressKitchen(id: RoomId) { const old = room; if (old) world.scene.remove(old); world.scene.add(room = makeKitchenRoom(ROOMS[id].look)); tintWorld(world, ROOMS[id].sky, true); return old; }
 /** Tudo que ainda vai aparecer na cozinha, para preparar no carregamento. */
 export function kitchenExtras(): THREE.Object3D[] {
   return [makeBoard(), makeKnifeHand(), makePan(), makePot(), makePlate(1.8), makePlate(.95), makeBowl(.74, .4, '#e58560'), makeBowl(.74, .4, '#70a99d'), makeBowl(.74, .4, '#edb947'), makeStove().obj, makeBell().obj, makeRing(1.98), makeSteam().obj, makeSmoke().obj,
@@ -47,6 +51,7 @@ export function local(x: number, y: number, h: number): Vec3 { const q = pick(x,
 export interface Frame { w: number; h: number; x?: number; z?: number }
 const view = (x: number, f: Frame): Shot => ({ t: [x + (f.x ?? 0), .3, f.z ?? .1], w: f.w, h: f.h, pitch: .84 });
 
+export const kitchenWorld = () => world;
 export const KITCHEN_SHOT = view(0, { w: 11, h: 6 });
 
 export async function nextStage(frame: Frame, build: (g: THREE.Group) => void) {

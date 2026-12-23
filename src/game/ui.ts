@@ -9,6 +9,9 @@ import { makeCakeDone, makeFrostBowl, makeShake } from '../models/sweets';
 import { makePizza } from '../models/pizza';
 import { makePlate } from '../models/props';
 import { makeBottle, makePart, makeSnack } from '../models/snack';
+import { ROOM_IDS, ROOMS } from '../models/rooms';
+import type { RoomId } from '../models/rooms/types';
+import { makeSalon } from '../models/salon';
 import { COOK, FLAVORS, FROSTS, NAME, type FoodId, type MealId } from '../models/types';
 import { sfx } from './audio';
 import { makeCut, served, SLOT, whole } from './food';
@@ -48,8 +51,11 @@ export const imgs = (items: FoodId[]) => items.map(i => img(i, look(i, items)));
 export const ICONS: [FoodId, number][] = [...(Object.keys(POSE) as FoodId[]).map(i => [i, 1] as [FoodId, number]), ...(Object.keys(TINT) as FoodId[]).flatMap(i => TINT[i]!.map((_, n) => [i, 3 + n] as [FoodId, number])), ...HOT.flatMap(i => [[i, 0], [i, 2]] as [FoodId, number][])];
 /** Desenhos grandes da tela inicial. */
 export const MENUS: Menu[] = ['meal', 'pizza', 'snack'];
-export function cover(m: Menu) {
+/** Fotos dos restaurantes, para a tela inicial. */
+export const PLACES = ROOM_IDS.map(i => `room:${i}` as const);
+export function cover(m: Menu | `room:${RoomId}`) {
   return thumbs['menu' + m] ??= readyURL('icone:menu:' + m) ?? (() => {
+    if (m.startsWith('room:')) { const id = m.slice(5) as RoomId; return photo(makeSalon(id).obj, { t: [-1.9, 1.75, -1.6], w: 5.6, h: 5.6, pitch: .16 }, 320, ROOMS[id].sky); }
     const g = new THREE.Group(), put = (o: THREE.Object3D, x: number, y: number, z: number, s = 1, r = 0) => { o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r; g.add(o); };
     if (m === 'meal') { put(makePlate(1.8), 0, 0, 0); for (const i of ['fish', 'rice', 'broccoli'] as FoodId[]) { const q = SLOT[i]!; put(served(i).obj, q[0], .13, q[1], q[2]); } return snap(g, .8, 480); }
     if (m === 'pizza') { const p = makePizza(['pepperoni', 'mushroom']); p.complete(1); put(p.obj, 0, 0, 0, 1, .2); return snap(g, .8, 480); }

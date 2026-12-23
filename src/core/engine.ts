@@ -195,8 +195,8 @@ export async function prewarm(w: World, s: Shot, extra: THREE.Object3D[] = []) {
 
 // ---- miniaturas ----
 /** Foto de um objeto com fundo transparente, como data URL. */
-export function photo(o: THREE.Object3D, s: Shot, px = 256): string {
-  const w = makeWorld({ ambient: .95, sunPower: 2.4 }); w.scene.background = null; w.scene.add(o); w.setShadow(s.t, Math.max(s.w, s.h));
+export function photo(o: THREE.Object3D, s: Shot, px = 256, sky?: { sun: string; sunPower: number; ambient: number }): string {
+  const w = makeWorld(sky ?? { ambient: .95, sunPower: 2.4 }); w.scene.background = null; w.scene.add(o); w.setShadow(s.t, Math.max(s.w, s.h));
   const cam = new THREE.PerspectiveCamera(); placeCamera(s, cam, 1);
   renderer.setPixelRatio(1); renderer.setSize(px, px, false); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); renderer.clear(); renderer.shadowMap.needsUpdate = true; renderer.render(w.scene, cam);
   const url = canvas.toDataURL('image/png'); w.scene.remove(o); w.sun.shadow.map?.dispose(); w.sun.dispose(); sw = 0; size(true); return url;

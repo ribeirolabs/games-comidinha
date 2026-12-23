@@ -38,16 +38,47 @@ button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 .gauge.now .ok{background:#32b54a}
 .gauge.late b{background:#7a6660}
 @keyframes now{from{transform:scale(1);box-shadow:0 0 0 0 #5fdc6e,0 8px 18px #4a332850}to{transform:scale(1.09);box-shadow:0 0 0 9px #5fdc6e99,0 8px 18px #4a332850}}
-#start{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:clamp(14px,3vw,40px);padding:0 max(16px,env(safe-area-inset-right,0px)) max(4.5vh,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-#start button{width:min(27vw,46vh,360px);aspect-ratio:1;border-radius:22%;padding:2.5%;background:#fffaf1;border-bottom:clamp(8px,1.6vmin,14px) solid var(--c);box-shadow:0 2px 3px #4a332826,0 12px 28px #4a332850;transition:opacity .3s,transform .12s;animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards}
-#start button:nth-child(1){--c:#2fa594}#start button:nth-child(2){--c:#e8472f;animation-delay:.1s}#start button:nth-child(3){--c:#fbbd2c;animation-delay:.2s}
-#start button:disabled{opacity:0;animation:none}
-#start button:active{transform:translateY(4px) scale(.96)}
-#start img{display:block;width:100%;aspect-ratio:1;border-radius:20%;background:radial-gradient(circle at 50% 40%,#fdf2d8,#f6deb0);pointer-events:none}
+#start{position:absolute;inset:0}
+#cards{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:clamp(14px,3vw,40px);padding:0 max(16px,env(safe-area-inset-right,0px)) max(4.5vh,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#cards button{width:min(27vw,46vh,360px);aspect-ratio:1;border-radius:22%;padding:2.5%;background:#fffaf1;border-bottom:clamp(8px,1.6vmin,14px) solid var(--c);box-shadow:0 2px 3px #4a332826,0 12px 28px #4a332850;transition:opacity .3s,transform .12s;animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards}
+#cards button:nth-child(1){--c:#2fa594}#cards button:nth-child(2){--c:#e8472f;animation-delay:.1s}#cards button:nth-child(3){--c:#fbbd2c;animation-delay:.2s}
+#cards button:disabled{opacity:0;animation:none}
+#cards button:active{transform:translateY(4px) scale(.96)}
+#cards img{display:block;width:100%;aspect-ratio:1;border-radius:20%;background:radial-gradient(circle at 50% 40%,#fdf2d8,#f6deb0);pointer-events:none}
+/* casinhas dos restaurantes: telhado e a foto de dentro; fechada = cinza, colorindo de baixo para cima */
+#rooms{position:absolute;z-index:1;left:max(18px,env(safe-area-inset-left,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:clamp(8px,1.4vw,18px)}
+.casinha{--w:clamp(58px,min(9.2vw,15.5vh),132px);--r:#e58560;position:relative;display:block;width:var(--w);flex:none;filter:drop-shadow(0 3px 5px #4a332845)}
+.casinha[data-room=praia]{--r:#2aa7d6}.casinha[data-room=fazenda]{--r:#cf4433}.casinha[data-room=neve]{--r:#3d5f9e}
+.telhado{display:block;height:calc(var(--w)*.34);background:var(--r);clip-path:polygon(50% 0,100% 82%,100% 100%,0 100%,0 82%)}
+.sala{position:relative;display:block;width:88%;aspect-ratio:1;margin:0 auto;border:calc(var(--w)*.055) solid #fffaf1;border-top:0;border-radius:0 0 18% 18%;overflow:hidden;background:#fffaf1}
+.sala img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cinza{filter:grayscale(1) brightness(1.12) contrast(.7)}
+.cor{clip-path:inset(calc((1 - var(--k))*100%) 0 0 0);transition:clip-path .9s ease-out}
+.casinha.fechada .telhado{background:#b3aba3}
+.casinha.aqui{transform:scale(1.13);margin:0 calc(var(--w)*.07)}.casinha.aqui .sala{border-color:#ffc93c}
+.casinha:active{transform:scale(.95)}
+.cadeado{position:absolute;left:50%;top:62%;width:42%;transform:translate(-50%,-50%);overflow:visible}
+.casinha.nega{animation:nega .45s}
+.casinha.nova{animation:nova .7s infinite alternate ease-in-out}
+@keyframes nega{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@keyframes nova{to{transform:scale(1.14)}}
+#prox{--w:46px;filter:none;margin:-10px -8px -8px 4px}#prox .telhado{background:var(--r)}
+#hearts.ganhou{animation:ganhou .6s}@keyframes ganhou{40%{transform:scale(1.22)}}
+#abriu{position:absolute;inset:0;display:grid;place-items:center;background:#4a332899;pointer-events:auto;animation:surge .3s}
+@keyframes surge{from{opacity:0}}
+#abriu .casinha{--w:min(56vw,52vh);animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards;transition:transform .2s}
+#abriu .cadeado{animation:nega .45s .55s;transition:opacity .4s .25s,translate .6s .15s ease-in}
+#abriu .arco{transition:transform .25s;transform-origin:29px 22px}
+#abriu .soltou .arco{transform:rotate(38deg)}#abriu .soltou .cadeado{opacity:0;translate:0 60%}
+#abriu .pronta{animation:nova .7s infinite alternate ease-in-out}
+#abriu .raios{position:absolute;left:50%;top:55%;width:230%;aspect-ratio:1;transform:translate(-50%,-50%) scale(0);border-radius:50%;background:repeating-conic-gradient(#ffe08a 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(#000 20%,transparent 68%);mask:radial-gradient(#000 20%,transparent 68%);transition:transform .7s cubic-bezier(.3,1.5,.5,1)}
+#abriu .soltou .raios{transform:translate(-50%,-50%) scale(1);animation:gira 14s linear infinite .7s}
+@keyframes gira{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@media(orientation:portrait){#rooms{left:0;right:0;justify-content:center;top:max(88px,env(safe-area-inset-top,0px))}#rooms .casinha{--w:clamp(58px,17vw,150px)}}
 #iris{position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;border-radius:50%;background:#3fa892;transform:scale(0);transition:transform .45s ease-in}
 #iris.on{transform:scale(1)}
 #load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#f3dcb8;transition:opacity .5s}
 #load.fim{opacity:0}
 #load svg{width:clamp(120px,26vmin,220px);animation:panela .7s infinite alternate ease-in-out;will-change:transform}
 @keyframes panela{from{transform:translateY(5px) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
-@media(prefers-reduced-motion:reduce){.pop,.gauge.now>div{animation:none}}
+@media(prefers-reduced-motion:reduce){.pop,.gauge.now>div,.casinha,.raios{animation:none!important}}
