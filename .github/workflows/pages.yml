@@ -29,5 +29,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # Às vezes o GitHub ainda não enxerga o pacote que acabou de subir: espera um pouco e, se falhar, tenta de novo.
+      - run: sleep 15
       - id: pages
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 45
+      - if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v4
