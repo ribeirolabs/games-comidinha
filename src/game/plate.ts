@@ -18,7 +18,7 @@ export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked
   await nextStage(g => {
     const p = makePlate(1.8); p.position.set(0, 0, .1); halo.position.set(0, .02, .1); halo.visible = false; g.add(p, halo);
     VEG.forEach((id, i) => {
-      const z = -1.55 + i * 1.6, b = makeBowl(.74, .4, ['#c9674c', '#4f8f86', '#d9ab4a'][i]); b.position.set(-3.4, 0, z); g.add(b);
+      const z = -1.55 + i * 1.6, b = makeBowl(.74, .4, ['#c98a6c', '#7f9f94', '#d6b069'][i]); b.position.set(-3.4, 0, z); g.add(b);
       if (i < 2) { const f = makeFood(id); f.obj.position.set(-3.6, .1, z - .2); f.obj.scale.setScalar(.7); f.obj.rotation.y = 2; g.add(f.obj); }
       const f = makeFood(id); f.obj.position.set(-3.28, .2, z + .1); f.obj.scale.setScalar(.85); g.add(f.obj); src.push({ id, v: 1, o: f.obj, home: [-3.28, .2, z + .1], s0: .85, on: false });
     });

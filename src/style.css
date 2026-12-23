@@ -15,7 +15,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#e8d5c0;color:#4a3328;
 .bub i{font-style:normal;color:#d8503f;font-size:clamp(36px,8vmin,66px);line-height:1;padding:0 10px}
 .pop{animation:pop .4s cubic-bezier(.3,1.7,.5,1) backwards}
 @keyframes pop{from{transform:scale(0)}}
-#tk{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));border-radius:20px;padding:16px 12px 10px;display:flex;gap:8px;background-image:linear-gradient(#c98a4b,#b87639);background-size:100% 8px;background-repeat:no-repeat;overflow:hidden}
+#tk{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));border-radius:20px;padding:9px 12px 10px;display:flex;gap:8px;border-top:9px solid #c0813f}
 #tk img{width:clamp(52px,11vmin,96px)}
 #rt{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center}
 #hearts{display:flex;align-items:center;gap:8px;border-radius:99px;padding:8px 18px 8px 14px;font-size:28px;line-height:1}

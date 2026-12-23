@@ -21,9 +21,9 @@ export async function cutStage() {
   await nextStage(g => {
     const board = makeBoard(); board.position.set(0, 0, .05);
     fish.obj.scale.setScalar(Q); fish.obj.position.set(-.2, FY, FZ); g.add(board, fish.obj);
-    for (let i = 0; i < 9; i++) { const d = mesh(ball(.062, 12, 8), mat.glow('#ffd84a')); d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
+    for (let i = 0; i < 9; i++) { const m = mat.glow('#ffd84a').clone(); m.depthTest = false; const d = mesh(ball(.066, 12, 8), m); d.renderOrder = 5; d.castShadow = d.receiveShadow = false; g.add(d); dots.push(d); }
     knife.position.set(-1, 2.4, 1); g.add(knife);
-    const b = makeBowl(.72, .42, '#4f8f86'); b.position.set(-4.05, 0, 1); g.add(b);
+    const b = makeBowl(.72, .42, '#7f9f94'); b.position.set(-4.05, 0, 1); g.add(b);
     for (const [x, z, r] of [[-.2, .06, 1.1], [.24, -.1, 1]]) { const t = makeFood('tomato'); t.obj.scale.setScalar(.72 * r); t.obj.position.set(-4.05 + x, .12, 1 + z); t.obj.rotation.y = x * 9; g.add(t.obj); }
   });
   const lineX = (i: number) => fish.obj.position.x + f.cutX(i) * Q, size = (i: number) => { const s = f.cutSize(i); return { top: s.top * Q, half: s.half * Q }; };
@@ -34,12 +34,12 @@ export async function cutStage() {
     hop = Math.max(0, hop - dt); const i = Math.min(n, N - 1), s = size(i), k = 1 - Math.exp(-dt * 20);
     if (auto && !hop && n < N) p += dt * 3.2;
     if (n < N && p >= 1) cut();
-    const down = clamp(p, 0, 1), up = FY + s.top + .32 + Math.sin(T * 3) * .05, x = n < N ? lineX(n) : 3.6;
+    const down = clamp(p, 0, 1), up = FY + s.top + .3 + Math.sin(T * 3) * .05, x = n < N ? lineX(n) : 3.6;
     // logo depois do corte a faca fica embaixo um instante, sobe e só então vai para o lado
     if (n < N || hop < .2) {
       const kx = hop > .2 ? 0 : k, y = hop > .2 ? FY + .02 : n >= N ? 2.6 : mix(up, FY + .02, down);
       knife.position.x = mix(knife.position.x, x, kx); knife.position.y = mix(knife.position.y, y, hop > .2 ? .6 : k);
-      knife.position.z = mix(knife.position.z, FZ + .1 - Math.sin(down * Math.PI * 2) * .3, k); knife.rotation.x = mix(knife.rotation.x, down > 0 ? .02 : .1, k);
+      knife.position.z = mix(knife.position.z, FZ + (n < N && !drag && !auto ? .75 : .1) - Math.sin(down * Math.PI * 2) * .3, k); knife.rotation.x = mix(knife.rotation.x, down > 0 ? .02 : .1, k);
     }
     for (let j = 0; j < N; j++) gaps[j] = mix(gaps[j], j < n ? .13 : j === n ? .03 * down : 0, 1 - Math.exp(-dt * 12)); f.setGaps(gaps);
     dots.forEach((d, j) => {

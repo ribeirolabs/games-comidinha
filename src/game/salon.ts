@@ -16,7 +16,7 @@ import { S, say, type Cooked } from './state';
 import { $, bubble, img, iris, mark, ticket, type Bubble } from './ui';
 
 const PI = Math.PI;
-export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.05, 1.3, -.8], w: 13.3, h: 7.1, pitch: .5 }, title: { t: [.2, 1.15, 1.7], w: 5, h: 3.5, pitch: .16 } };
+export const SHOT: Record<'salon' | 'title', Shot> = { salon: { t: [.05, 1.5, -.8], w: 13.3, h: 7.1, pitch: .5 }, title: { t: [.2, 1.15, 1.7], w: 5, h: 3.5, pitch: .16 } };
 const near = (c: Customer): Shot => ({ t: [c.x + .35, 1.45, -.6], w: 5.4, h: 3.7, pitch: .2 });
 const KIT = [4.4, -1.55], LANE = 1.25;
 
@@ -80,7 +80,7 @@ function hint() {
   S.idle = S.served < 1 ? 1e3 : 0; ring.visible = true;
   if (order && !carry) { ring.position.set(4.4, .03, -1.1); ringS = [1.35, .8]; S.hint = () => ({ a: project([4.4, 1.2, -2.4]) }); return; }
   const c = carry ? order!.c : cust.find(c => c.st === 'wait'); if (!c) { ring.visible = false; S.hint = null; return; }
-  ringS = [1, 1]; ring.position.set(c.x, .03, TABLE_Z); S.hint = () => ({ a: project([c.x, 1.3, CHAIR_Z + .4]) });
+  ringS = [1, 1]; ring.position.set(c.x, .03, TABLE_Z); S.hint = () => ({ a: project([c.x, 1.05, CHAIR_Z + .5]) });
 }
 async function goKitchen() {
   S.mode = 'busy'; S.hint = null; ring.visible = false; sfx.tap(); await walk(route(KIT[0], KIT[1]), PI);

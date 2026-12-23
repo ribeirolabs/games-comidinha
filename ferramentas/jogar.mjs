@@ -1,7 +1,8 @@
 // Joga sozinho e fotografa cada etapa. Uso: node ferramentas/jogar.mjs [good|bad|raw|veg] [rodadas] [largura altura] [vel qualidade] [url]
+// Usa dist/index.html: rode npm run build antes.
 // good = tudo certo; bad = queima; raw = tira cru; veg = esquece a verdura. Capturas em capturas/<modo>/
 import { createRequire } from 'module'; import { mkdirSync } from 'fs'; const { chromium } = createRequire(import.meta.url)('playwright');
-const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = 'http://localhost:5173/'] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}`; mkdirSync(dir, { recursive: true });
+const [mode = 'good', rounds = 1, W = 900, H = 620, vel = 3, q = 0, base = new URL('../dist/index.html', import.meta.url).href] = process.argv.slice(2), dir = `capturas/${mode}_${W}x${H}`; mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +W, height: +H }, hasTouch: true });
 let errs = 0, n = 0; p.on('pageerror', e => { errs++; console.log('ERRO', e.stack?.slice(0, 500)); }); p.on('console', m => { if (m.type() === 'error') { errs++; console.log('console', m.text().slice(0, 300)); } });
 const shot = s => p.screenshot({ path: `${dir}/${String(n++).padStart(2, '0')}_${s}.png` });
