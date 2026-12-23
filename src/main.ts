@@ -14,7 +14,7 @@ import { makeSalon } from './models/salon';
 import { ROOM_IDS, ROOMS } from './models/rooms';
 import { side, tall } from './game/tall';
 import { S, type Menu } from './game/state';
-import { initStreet, placeAt, showStreet, streetExtras, streetShot } from './game/street';
+import { initStreet, placeAt, streetExtras, streetShot } from './game/street';
 import { plated } from './game/food';
 import { giveTray, introAt, introReady } from './game/inicio';
 import { $, cover, ICONS, MENUS, thumb, updateUI } from './game/ui';
@@ -35,7 +35,7 @@ async function boot() {
   opening(); const bar = setInterval(() => { const [a, b] = textureCount(); $('load').style.setProperty('--k', String(b ? .15 + .55 * a / b : .1)); }, 120), k = (v: number) => { clearInterval(bar); $('load').style.setProperty('--k', String(v)); };
   await breath(); const tw = initStreet(arrive), ex = streetExtras(); await breath(); await texturesReady(); k(.75); await breath();
   await prewarm(tw, streetShot(), ex); k(.9); await breath(); const post = quality > 0; setWorld(tw); setShot(streetShot()); chooseLevel(); if (post !== quality > 0) await prewarm(tw, streetShot(), ex); ex.forEach(dispose); k(1); await breath();
-  showStreet(false); draw(); run(updateUI); $('load').classList.add('fim'); setTimeout(() => $('load').classList.remove('abrindo'), 450); opened(); clearTimeout(late); introReady(); void snack(tw);
+  draw(); run(updateUI); $('load').classList.add('fim'); setTimeout(() => $('load').classList.remove('abrindo'), 450); opened(); clearTimeout(late); introReady(); void snack(tw);
   for (const b of cards) { const i = b.querySelector('img')!; i.src = cover(b.dataset.menu as Menu); b.disabled = false; }
   if ('requestIdleCallback' in window) requestIdleCallback(offline, { timeout: 8000 }); else setTimeout(offline, 4000);
 }

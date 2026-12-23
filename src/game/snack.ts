@@ -3,7 +3,7 @@ import { onTick, project, T, tween, wait, type Vec3 } from '../core/engine';
 import { makeBell, makePlate, makeRing, makeSmoke } from '../models/props';
 import { isSauce, makeBottle, makePart, makeSquirt, MAYO_H, SAUSAGE_Y } from '../models/snack';
 import type { ExtraId, Puff, SnackId } from '../models/types';
-import { either, side, side3 } from './tall';
+import { side, side3, tall } from './tall';
 import { sfx } from './audio';
 import { CFG } from './config';
 import { makeFries, makeFryBox } from '../models/fries';
@@ -31,7 +31,8 @@ export async function snackStage(kind: SnackId, v: number, want: ExtraId[], frie
       const list = ['cheese', 'lettuce', ...(want.includes('tomato') ? ['tomato'] : [])] as ('cheese' | 'lettuce' | 'tomato')[], zs = list.length > 2 ? [-1.95, -.62, .71, 2.04] : [-1.6, .2, 2], big = list.length < 3; meat.obj.scale.setScalar(big ? .72 : .56);
       add('meat', meat.obj, -3.35, zs[0], meat.h, big ? .84 : .63); list.forEach((id, i) => { const q = makePart(id); q.obj.scale.setScalar(big ? .66 : .52); add(id, q.obj, -3.35, zs[i + 1], q.h, big ? .84 : .63, q.fit); });
       addFries(3.4, -.15); const t = makePart('bunTop'); t.obj.scale.setScalar(basket ? .9 : .95); add('top', t.obj, 3.35, basket ? -2.1 : -.9, t.h, 0);
-      const [mx, mz] = either([2.05, -2.35], [3.35, basket ? 2.98 : -2.45]); add('mayo', makeBottle('mayo'), mx, mz, MAYO_H, 0); src.unshift(src.pop()!); // vai no pão de baixo: na dica, vem antes da carne
+      add('mayo', makeBottle('mayo'), 2.05, -2.35, MAYO_H, 0); if (tall()) { const m = src.at(-1)!; m.home = [2.62, 0, -.9]; m.o.position.set(...m.home); } // em pé, ao lado do prato: a fileira de baixo já está cheia
+      src.unshift(src.pop()!); // vai no pão de baixo: na dica, vem antes da carne
     } else { add('meat', meat.obj, -3.35, basket ? -.9 : .1, 0, 1.15); addFries(-3.35, 1.55); (['ketchup', 'mustard', 'mayo'] as const).forEach((id, i) => add(id, makeBottle(id), 2.32 + i * 1.06, -1.1, 0, 0)); }
     if (v > 1.35) { const s = makeSmoke(); s.obj.position.y = .4; meat.obj.add(s.obj); puffs.push(s); }
     bell.obj.position.set(BELL[0], 0, BELL[1]); g.add(bell.obj);
