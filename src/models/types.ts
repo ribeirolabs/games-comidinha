@@ -76,7 +76,7 @@ export interface Salon {
   /** x de cada mesa; todas em z = TABLE_Z */
   update(dt: number, t: number): void;
   /** o que fica aceso na bancada: fogão ou forno de pizza */
-  setKitchen(k: 'stove' | 'oven'): void;
+  setKitchen(k: 'stove' | 'oven' | 'griddle'): void;
 }
 
 /** Fumaça ou vapor: chame update todo quadro. */

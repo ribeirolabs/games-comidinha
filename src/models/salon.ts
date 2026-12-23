@@ -3,9 +3,11 @@ import { makeWorld, type World } from '../core/engine';
 import { mat } from '../core/materials';
 import { ball, rbox, tube } from '../core/shapes';
 import { colorTex, drawTex, hex, memo, mixRGB, normalTex } from '../core/textures';
-import { fbm, mix, PI, rng, smoothstep } from '../core/util';
+import { mesh, fbm, mix, PI, rng, smoothstep } from '../core/util';
 import { cbox } from './leve';
 import { makeOven } from './pizza';
+import { makeBasket } from './fries';
+import { GRIDDLE, makeGriddle } from './griddle';
 import { makeKitchenMini, makePan, makePot, makeStove, BURNER, STOVE_Z, tileWall } from './props';
 import { box, Build, drape, floorSheet, grain, HIGH, KX, M, plant, resetGrain, SPAN, SUN, WALL, wood } from './rooms/kit';
 import { ROOMS } from './rooms';
@@ -46,8 +48,8 @@ function kitchen(b: Build, soft: Build, flat: Build, look: Look) {
   const mini = makeKitchenMini((KW + .04) / K, (F + .05 - WALL) / K - 3.3, look); mini.position.set(RX, 1.1, WALL + 3.3 * K); mini.scale.setScalar(K); mini.updateMatrixWorld(true);
   const addAll = (b: Build, o: THREE.Object3D) => o.traverseVisible(o => { const m = o as THREE.Mesh, k = m.material as THREE.Material; if (m.isMesh && !m.userData.noShadow && !k.transparent) b.add(k, m.geometry.clone().applyMatrix4(m.matrixWorld)); });
   addAll(b, mini);
-  const cookers = { stove: new THREE.Group(), oven: new THREE.Group() }; // fogão ou forno de pizza, conforme o que ela escolheu
-  for (const k of ['stove', 'oven'] as const) { const c = makeCookerMini(k), q = new Build(); c.position.copy(mini.position); c.scale.copy(mini.scale); c.updateMatrixWorld(true); addAll(q, c); q.done(cookers[k]); }
+  const cookers = { stove: new THREE.Group(), oven: new THREE.Group(), griddle: new THREE.Group() }; // fogão, forno de pizza ou chapa, conforme o que ela escolheu
+  for (const k of ['stove', 'oven', 'griddle'] as const) { const c = makeCookerMini(k), q = new Build(); c.position.copy(mini.position); c.scale.copy(mini.scale); c.updateMatrixWorld(true); addAll(q, c); q.done(cookers[k]); }
   // forno embutido, embaixo do fogão
   const fz = F + .03; b.add(cream, box(RW, .93, D - .02, .03), [RX, .54, Z]);
   b.add(mat.paint('#3f4a42'), box(RW - .08, .1, D - .1, .01), [RX, .05, Z]);
@@ -83,19 +85,19 @@ function dust() {
   o.onBeforeRender = rr => { m.uniforms.h.value = rr.getRenderTarget()?.height ?? rr.domElement.height; };
   return { o, m };
 }
-/** O que fica no meio da bancada em miniatura: fogão com panelas, ou o forno de pizza. */
-function makeCookerMini(kind: 'stove' | 'oven'): THREE.Group {
+/** O que fica no meio da bancada em miniatura: fogão com panelas, o forno de pizza ou a chapa do lanche com a cesta. */
+function makeCookerMini(kind: 'stove' | 'oven' | 'griddle'): THREE.Group {
   const g = new THREE.Group(), put = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); g.add(o); };
-  if (kind === 'oven') { const o = makeOven(); o.setFire(true); put(o.obj, 0, 0, -.35); } else { put(makeStove().obj, 0, 0, STOVE_Z); [makePan(), makePot(), makePot()].forEach((o, i) => put(o, BURNER[i][0], .2, BURNER[i][1] + STOVE_Z)); }
+  if (kind === 'oven') { const o = makeOven(); o.setFire(true); put(o.obj, 0, 0, -.35); } else if (kind === 'griddle') { const [x, z] = GRIDDLE.spots[1]; put(makeGriddle().obj, 0, 0, STOVE_Z); put(makeBasket(), x, GRIDDLE.fry + .07, z + STOVE_Z); put(mesh(new THREE.CircleGeometry(.9, 24).rotateX(-PI / 2), mat.paint('#dc9a30')), x, GRIDDLE.fry + .5, z + STOVE_Z); /* o óleo do preparo é transparente e não entra na miniatura */ } else { put(makeStove().obj, 0, 0, STOVE_Z); [makePan(), makePot(), makePot()].forEach((o, i) => put(o, BURNER[i][0], .2, BURNER[i][1] + STOVE_Z)); }
   return g;
 }
 export function makeSalon(id: RoomId = 'casa'): Salon {
   const room = ROOMS[id], obj = new THREE.Group(), b = new Build(), soft = new Build(), flat = new Build(); resetGrain();
-  const move = room.build({ b, soft, flat, obj }), cookers = kitchen(b, soft, flat, room.look); cookers.oven.visible = false;
-  obj.add(cookers.stove, cookers.oven); b.done(obj); soft.done(obj, false, M.leaf()); flat.done(obj, false);
+  const move = room.build({ b, soft, flat, obj }), cookers = kitchen(b, soft, flat, room.look); cookers.oven.visible = cookers.griddle.visible = false;
+  obj.add(cookers.stove, cookers.oven, cookers.griddle); b.done(obj); soft.done(obj, false, M.leaf()); flat.done(obj, false);
   const still = new Set(obj.children), d = dust(); obj.add(d.o); still.forEach(o => { if (!o.userData.moves) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   const leaf = M.leaf();
-  return { obj, update(_dt, t) { leaf.userData.t.value = t; d.m.uniforms.t.value = t; move?.(t); }, setKitchen(k) { cookers.stove.visible = k === 'stove'; cookers.oven.visible = k === 'oven'; } };
+  return { obj, update(_dt, t) { leaf.userData.t.value = t; d.m.uniforms.t.value = t; move?.(t); }, setKitchen(k) { cookers.stove.visible = k === 'stove'; cookers.oven.visible = k === 'oven'; cookers.griddle.visible = k === 'griddle'; } };
 }
 export function makeSalonWorld(id: RoomId = 'casa'): World {
   const w = makeWorld({ ...ROOMS[id].sky, dir: SUN });

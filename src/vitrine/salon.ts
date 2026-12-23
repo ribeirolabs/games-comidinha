@@ -17,9 +17,10 @@ function dummy(x: number, z: number, c: string, sit = false) {
   g.position.set(x, 0, z); return g;
 }
 const room = (new URLSearchParams(location.search).get('r') ?? 'casa') as RoomId; // &r=praia mostra outro restaurante
+const kit = new URLSearchParams(location.search).get('k'); // &k=griddle (lanche) ou &k=oven (pizza)
 await loadTextures(room);
 function view(shot: Shot, people = true): View {
-  const world = makeSalonWorld(room), t0 = performance.now(), s = makeSalon(room), ms = Math.round(performance.now() - t0); world.scene.add(s.obj);
+  const world = makeSalonWorld(room), t0 = performance.now(), s = makeSalon(room), ms = Math.round(performance.now() - t0); world.scene.add(s.obj); if (kit) s.setKitchen(kit as 'stove');
   if (people) world.scene.add(dummy(TABLE_X[0], CHAIR_Z, '#b7654f', true), dummy(TABLE_X[2], CHAIR_Z, '#47617f', true), dummy(2.3, 1.2, '#efe7da'));
   let n = 0, d = 0; s.obj.traverse(o => { const g = (o as any).isMesh && (o as any).geometry; if (g) d++, n += (g.index?.count ?? g.attributes.position.count) / 3; }); console.info(`salão: ${Math.round(n)} triângulos, ${d} malhas, ${ms} ms`);
   return { world, shot, update: (dt, t) => s.update(dt, t) };

@@ -66,7 +66,7 @@ export async function arrive(id: RoomId) { if (id !== shown) await changeRoom(id
 
 /** Começo do jogo: ela escolheu o que vai cozinhar. */
 export async function begin(menu: Menu) {
-  S.menu = menu; $('casa').hidden = true; paintDay(); room.setKitchen(menu === 'pizza' ? 'oven' : 'stove'); sfx.yay(); say('Oi! Vamos cozinhar?'); chef.face = 'yay';
+  S.menu = menu; $('casa').hidden = true; paintDay(); room.setKitchen(menu === 'pizza' ? 'oven' : menu === 'snack' ? 'griddle' : 'stove'); sfx.yay(); say('Oi! Vamos cozinhar?'); chef.face = 'yay';
   await moveShot(SHOT.salon, 1.1); chef.face = 'ok'; chef.pose = 'idle'; await spawn(); S.mode = 'salon'; say('Um cliente chegou! Toca nele!'); hint();
 }
 /** Volta para a rua e esvazia o salão. `end` = acabou o expediente; senão, o dia continua de onde parou. */
