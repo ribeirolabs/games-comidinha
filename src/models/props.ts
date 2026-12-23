@@ -492,6 +492,13 @@ function badgeOf(ok: boolean) {
   else { s([[-.2, -.2, z], [0, 0, z], [.2, .2, z]]); s([[-.2, .2, z], [0, 0, z], [.2, -.2, z]]); }
   return k.build();
 }
+/** Estrela de experiência, de frente, com 1,3 de largura: massinha dourada, cantos bem redondos. */
+export const makeStar = (): THREE.Group => cached('estrela', () => {
+  const s = new THREE.Shape(), P = Array.from({ length: 10 }, (_, i) => { const a = i * PI / 5 + PI / 2, r = i % 2 ? .33 : .6; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); }), on = (i: number, k: number) => P[i].clone().lerp(P[(i + 1) % 10], k);
+  P.forEach((p, i) => { const c = i % 2 ? .25 : .3, a = P[(i + 9) % 10].clone().lerp(p, 1 - c), b = on(i, c); if (i) s.lineTo(a.x, a.y); else s.moveTo(a.x, a.y); s.quadraticCurveTo(p.x, p.y, b.x, b.y); }); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelThickness: .09, bevelSize: .09, bevelSegments: 8, curveSegments: 8 }); g.translate(0, 0, -.035);
+  const q = new Kit(); q.add(g, mat.ceramic('#eeb02c', .36)); return q.build();
+});
 /** Anel de destino no chão: faixa macia, clara e quente. O jogo pulsa a escala. */
 export function makeRing(r: number): THREE.Group {
   const t = drawTex('anel', 256, 256, (g, w) => {

@@ -17,6 +17,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#f3dcb8;color:#4a3328;
 @keyframes pop{from{transform:scale(0)}}
 #tk{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));border-radius:20px;padding:9px 12px 10px;display:flex;gap:8px;border-top:9px solid #e58b34}
 #tk img{width:clamp(52px,11vmin,96px)}
+.bub{max-width:calc(100vw - 20px)}.bub img{flex:0 1 auto;min-width:0}
 /* casquinha: desenho em pé e maior, para a ordem das bolas ficar clara */
 #tk img[data-alto],.bub img[data-alto]{aspect-ratio:.52;object-fit:cover;border-radius:22%/11.5%}#tk:has([data-alto]){align-items:center}
 #rt{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center}
@@ -51,8 +52,9 @@ button:focus-visible{outline:4px solid #3f6f68;outline-offset:3px}
 @keyframes now{from{transform:scale(1);box-shadow:0 0 0 0 #5fdc6e,0 8px 18px #4a332850}to{transform:scale(1.09);box-shadow:0 0 0 9px #5fdc6e99,0 8px 18px #4a332850}}
 #start{position:absolute;inset:0}
 #cards{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:clamp(14px,3vw,40px);padding:0 max(16px,env(safe-area-inset-right,0px)) max(4.5vh,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-#cards button{width:min(27vw,46vh,360px);aspect-ratio:1;border-radius:22%;padding:2.5%;background:#fffaf1;border-bottom:clamp(8px,1.6vmin,14px) solid var(--c);box-shadow:0 2px 3px #4a332826,0 12px 28px #4a332850;transition:opacity .3s,transform .12s;animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards}
+#cards button{position:relative;width:min(27vw,46vh,360px);aspect-ratio:1;border-radius:22%;padding:2.5%;background:#fffaf1;border-bottom:clamp(8px,1.6vmin,14px) solid var(--c);box-shadow:0 2px 3px #4a332826,0 12px 28px #4a332850;transition:opacity .3s,transform .12s;animation:pop .5s cubic-bezier(.3,1.7,.5,1) backwards}
 #cards button:nth-child(1){--c:#2fa594}#cards button:nth-child(2){--c:#e8472f;animation-delay:.1s}#cards button:nth-child(3){--c:#fbbd2c;animation-delay:.2s}
+#cards .estrelas{position:absolute;left:0;right:0;bottom:-3%;display:flex;justify-content:center;gap:1.5%;pointer-events:none}#cards .estrelas svg{width:19%;filter:drop-shadow(0 2px 2px #4a332840)}
 #cards button:disabled{opacity:0;animation:none}
 #cards button:active{transform:translateY(4px) scale(.96)}
 #cards img{display:block;width:100%;aspect-ratio:1;border-radius:20%;background:radial-gradient(circle at 50% 40%,#fdf2d8,#f6deb0);pointer-events:none}

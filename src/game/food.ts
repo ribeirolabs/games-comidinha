@@ -43,7 +43,12 @@ export function served(id: FoodId, v = 1): Food {
 }
 /** Lugar de cada comida no prato de raio 1.8: [x, z, escala]. */
 /** Arroz e feijão juntos ficam lado a lado, no fundo do prato. */
-export const slotOf = (id: FoodId, all: FoodId[]) => id === 'beans' && all.includes('rice') ? [-.72, -.68, .85] as const : SLOT[id]!;
+export function slotOf(id: FoodId, all: FoodId[]): readonly [number, number, number] {
+  const big = !isVeg(id) && id !== 'rice' && id !== 'beans', sides = all.filter(i => isVeg(i) || i === 'rice' || i === 'beans');
+  if (sides.length > 2) return big ? [-.05, .74, .76] : ([[-1.02, -.36, .7], [0, -.95, .7], [1.02, -.36, .7]] as const)[sides.indexOf(id)]; // prato cheio: três acompanhamentos em arco atrás
+  if (sides.length > 1 && isVeg(id) && isVeg(sides[0]) && id === sides[1]) return [.72, -.7, .95]; // dois legumes: o segundo à direita
+  return id === 'beans' && all.includes('rice') ? [-.72, -.68, .85] : SLOT[id]!;
+}
 export const SLOT: Partial<Record<FoodId, [number, number, number]>> = { fish: [-.12, .55, .85], egg: [-.1, .62, .92], rice: [.72, -.68, .85], broccoli: [-.72, -.72, .95], tomato: [-.72, -.72, .95], carrot: [-.72, -.72, .95], corn: [-.72, -.72, .95], steak: [-.12, .55, .85], beans: [.72, -.68, .85] };
 
 /** Onde fica o lanche no prato, e o tamanho: [x, z, escala]. Com batata ele abre espaço para a caixinha. */

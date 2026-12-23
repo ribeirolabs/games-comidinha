@@ -8,6 +8,10 @@ export const CFG = {
   expediente: 4,
   /** corações somados para abrir cada restaurante. Um expediente dá 4, mais um por sobremesa: uns 5 */
   metas: { casa: 0, praia: 4, fazenda: 14, neve: 24, arvore: 35, trem: 47, castelo: 59, mar: 72, espaco: 85 } as Record<RoomId, number>,
+  /** experiência: quantos pratos certos num modo (comida, pizza ou lanche) para ganhar cada estrela dele. Com mais estrelas, os pedidos simples param de chegar */
+  niveis: [3, 8, 15, 25],
+  /** quantas coisas vêm além do prato principal, com 0, 1, 2, 3 e 4 estrelas: de menos a mais; `chanceTres` = chance de vir o maior */
+  complementos: [[1, 2], [1, 2], [2, 3], [3, 3], [3, 4]] as [number, number][],
   /** raw = até ficar no ponto; ok = quanto dura o ponto */
   ponto: { fish: { raw: 4.5, ok: 5.5 }, egg: { raw: 3.5, ok: 5.5 }, rice: { raw: 7, ok: 8 }, burger: { raw: 5, ok: 5.5 }, hotdog: { raw: 4, ok: 5.5 }, pizza: { raw: 6, ok: 6 }, pasta: { raw: 7, ok: 8 }, bacon: { raw: 5, ok: 6 }, mince: { raw: 5, ok: 6 }, steak: { raw: 5, ok: 5.5 }, beans: { raw: 7, ok: 8 }, cake: { raw: 6, ok: 6.5 }, fries: { raw: 6.5, ok: 8.5 } } as Record<string, { raw: number; ok: number }>,
   /** depois do ponto, até queimar de vez */
@@ -48,13 +52,15 @@ export const CFG = {
   chanceBatata: .5,
   /** sobremesa do mesmo cliente: a primeira vem no segundo prato certo; depois, com esta chance */
   sobremesaDepois: 2, chanceSobremesa: .4,
+  /** com duas estrelas ou mais, chance de a taça, o bolo ou o milk-shake virem com dois enfeites */
+  doisEnfeites: .5,
   /** casquinha: chance de já ser a segunda sobremesa (senão, é a terceira); depois ela e a taça se revezam. `bolas` = chance de 1, 2 e 3 bolas; a primeira tem sempre 2 */
   casquinhaLogo: .7, bolas: [.15, .45, .4],
-  /** nos primeiros pedidos são só 2 comidas; depois podem vir 3 */
+  /** nos primeiros pedidos são só 2 comidas; depois podem vir 3. Só enquanto ela não tem nenhuma estrela naquele modo */
   faceis: 3,
-  /** quando já tem arroz ou feijão, chance de a terceira ser o par (senão, um legume) */
+  /** com três acompanhamentos, chance de virem arroz e feijão juntos (com dois, metade disso) */
   arrozFeijao: .6,
-  /** chance de vir a terceira comida depois dos fáceis */
+  /** chance de vir o pedido maior de cada nível, depois dos fáceis */
   chanceTres: .6,
 };
 
@@ -75,7 +81,11 @@ function kind(): Kind {
   return lastKind = line.shift()!;
 }
 /** Pedido de sobremesa. A primeira é sempre sorvete, a mais curta. Sorvete: na taça, uma bola (duas depois dos fáceis) e uma cobertura; na casquinha, bolas empilhadas, sem repetir sabor, na ordem do pedido (de baixo para cima). Bolo: cobertura e enfeite. Milk-shake: sabor, chantilly às vezes, e enfeite. */
-export function randomDessert(): FoodId[] {
+export function randomDessert(lvl = 0): FoodId[] {
+  const o = dessertOrder(); if (lvl > 1 && ['icecream', 'cake', 'shake'].includes(o[0]) && Math.random() < CFG.doisEnfeites) { const x = SWEETS.filter(i => !o.includes(i)), i = x[Math.floor(Math.random() * x.length)], l = [...o, i]; return [...l.filter(q => !(SWEETS as FoodId[]).includes(q)), ...SWEETS.filter(q => l.includes(q))]; }
+  return o;
+}
+function dessertOrder(): FoodId[] {
   const k = nSweet ? kind() : 'icecream'; if (k !== 'icecream') { nSweet++; return [k, k === 'cake' ? frost() : flavor(), ...(k === 'shake' && Math.random() < CFG.chantilly.chance ? ['whipped' as const] : []), sweet()]; }
   if (nSweet && !wasCone) { nSweet++; wasCone = true; const r = Math.random(), n = !cones++ ? 2 : r < CFG.bolas[0] ? 1 : r < CFG.bolas[0] + CFG.bolas[1] ? 2 : 3; return ['cone', ...shuffle([...FLAVORS]).slice(0, n), sweet()]; }
   wasCone = false; const o: FoodId[] = ['icecream', flavor()]; if (nSweet++ >= CFG.faceis - 1 && Math.random() < CFG.chanceTres) o.push(flavor()); return [...o, sweet()];
@@ -83,18 +93,25 @@ export function randomDessert(): FoodId[] {
 /** Depois do prato certo número `n`, o cliente fica para a sobremesa? */
 export const wantsDessert = (n: number) => n >= CFG.sobremesaDepois && (!nSweet || Math.random() < CFG.chanceSobremesa);
 const PASTAS: FoodId[] = [...NOODLES, 'carbonara'], noodle = bag<FoodId>(PASTAS, 'redpasta'); let before = '', sweets = 0;
-/** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve. */
-export function randomOrder(menu: Menu, n: number): FoodId[] {
-  const more = n >= CFG.faceis && Math.random() < CFG.chanceTres;
-  if (menu === 'meal' && !PASTAS.includes(before as FoodId) && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { const p = noodle(); before = p; return [p]; }
-  if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && n > 0 && (!sweets && n >= CFG.doceAte - 1 || Math.random() < CFG.chanceDoce)) { before = 'sweet'; return ['sweetpizza', ...(!sweets++ || n < CFG.faceis || Math.random() < CFG.doceUm ? [fill()] : pair())]; }
-  // a batata entra no lugar de um dos complementos: lanche, batata e, quando são três coisas, mais um
-  const side = menu === 'snack' && !before.includes('fries') && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceBatata));
+/** Os macarrões mais simples: param de chegar quando ela já tem três estrelas. */
+const PLAIN: FoodId[] = ['redpasta', 'whitepasta'], SOLID: FoodId[] = ['cheese', 'lettuce', 'tomato', 'onion'];
+/** `n` nomes diferentes de um sorteio. */
+function some<T>(next: () => T, n: number): T[] { const s = new Set<T>(); while (s.size < n) s.add(next()); return [...s]; }
+/** Acompanhamentos da comida: um; dois (arroz com feijão, ou um grão e um legume, ou dois legumes); três (arroz, feijão e legume, ou um grão e dois legumes). */
+function sides(n: number, lvl: number): FoodId[] {
+  if (n < 2) return [sideDish()]; if (n > 2) return Math.random() < CFG.arrozFeijao ? ['rice', 'beans', veg()] : [pot(), ...some(veg, 2)];
+  if (lvl > 1 && Math.random() < .25) return some(veg, 2); return Math.random() < CFG.arrozFeijao / 2 ? ['rice', 'beans'] : [pot(), veg()];
+}
+/** Pedido aleatório do modo escolhido: sempre um prato principal e alguma coisa. `n` = quantos pedidos já houve; `lvl` = estrelas que ela tem neste modo: mais estrelas, mais coisas (`CFG.complementos`). */
+export function randomOrder(menu: Menu, n: number, lvl = 0): FoodId[] {
+  const [few, many] = CFG.complementos[Math.min(lvl, CFG.complementos.length - 1)], count = !lvl && n < CFG.faceis ? 1 : Math.random() < CFG.chanceTres ? many : few;
+  if (menu === 'meal' && !PASTAS.includes(before as FoodId) && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceMacarrao))) { let p = noodle(); while (lvl > 2 && PLAIN.includes(p)) p = noodle(); before = p; return [p]; }
+  if (menu === 'pizza' && before.slice(0, 5) !== 'sweet' && n > 0 && (!sweets && n >= CFG.doceAte - 1 || Math.random() < CFG.chanceDoce)) { const first = !sweets++; before = 'sweet'; return ['sweetpizza', ...(lvl > 2 && Math.random() < .6 ? FILLS : lvl < 2 && (first || n < CFG.faceis || Math.random() < CFG.doceUm) ? [fill()] : pair())]; }
+  // a batata entra no lugar de um dos complementos
+  const fries = menu === 'snack' && !before.includes('fries') && (n === CFG.faceis || (n > CFG.faceis && Math.random() < CFG.chanceBatata));
   for (;;) {
-    const o: FoodId[] = menu === 'pizza' ? ['pizza', top()] : menu === 'snack' ? [snack()] : [protein(), sideDish()];
-    if (menu === 'snack' && (!side || more)) o.push(extra[o[0] as SnackId]());
-    if (side) o.push('fries'); else if (more) o.push(menu === 'pizza' ? top() : menu === 'snack' ? extra[o[0] as SnackId]() : o[1] === 'rice' || o[1] === 'beans' ? Math.random() < CFG.arrozFeijao ? o[1] === 'rice' ? 'beans' : 'rice' : veg() : pot());
-    if (new Set(o).size < o.length) continue;
+    const m: FoodId = menu === 'pizza' ? 'pizza' : menu === 'snack' ? snack() : protein(), c = count - (fries ? 1 : 0), o: FoodId[] = [m, ...(menu === 'pizza' ? some(top, Math.min(3, c)) : menu === 'snack' ? some(extra[m as SnackId], c) : sides(Math.min(3, c), lvl)), ...(fries ? ['fries' as const] : [])];
+    if (o.filter(i => SOLID.includes(i)).length > 3) continue; // na bancada do hambúrguer cabem três louças além da carne
     o.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); const k = o.join(); if (k !== before) { before = k; return o; }
   }
 }

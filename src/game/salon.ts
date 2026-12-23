@@ -5,7 +5,7 @@ import { disc } from '../core/shapes';
 import { clamp, dispose, mesh, mix } from '../core/util';
 import { plated, type Bite } from './food';
 import { makePerson } from '../models/people';
-import { makeBadge, makeRing, makeSmoke } from '../models/props';
+import { makeBadge, makeRing, makeSmoke, makeStar } from '../models/props';
 import { CHAIR_Z, makeSalon, makeSalonWorld, TABLE_H, TABLE_X, TABLE_Z } from '../models/salon';
 import { ROOMS } from '../models/rooms';
 import type { RoomId } from '../models/rooms/types';
@@ -15,7 +15,7 @@ import { confetti } from './confetti';
 import { eatPasta } from './garfada';
 import { bag, CFG, randomDessert, randomOrder, wantsDessert } from './config';
 import { dressKitchen, initKitchen, kitchen, prepareKitchen } from './kitchen';
-import { addHeart, cheerDay, dayOver, enterRoom, newDay, P, paintDay } from './progress';
+import { addHeart, cheerDay, dayOver, enterRoom, learnDish, level, newDay, P, paintDay } from './progress';
 import { playStreet, showStreet } from './street';
 import { did, helping, S, say, type Cooked, type Menu } from './state';
 import { $, bubble, busyWith, iconsReady, img, imgs, iris, mark, ticket, type Bubble } from './ui';
@@ -47,7 +47,7 @@ export function initSalon() {
   S.handlers.salon = input; onTurn.add(() => { if (active && S.mode === 'salon') setShot(roomShot()); });
 }
 /** Gente, balões e festa que ainda vão entrar no salão, para preparar antes. O prato é preparado quando fica pronto. */
-export const salonExtras = (): THREE.Object3D[] => [...[1, 2, 3, 4, 5].map(i => makePerson(i).obj), makeBadge(true), makeBadge(false), makeSmoke().obj, confetti([0, 0, 0]).obj];
+export const salonExtras = (): THREE.Object3D[] => [...[1, 2, 3, 4, 5].map(i => makePerson(i).obj), makeBadge(true), makeBadge(false), makeStar(), makeSmoke().obj, confetti([0, 0, 0]).obj];
 /** Um prato de cada, para o `npm run assar` passar por todas as texturas. */
 const MEALS: FoodId[][] = [['fish', 'rice', 'tomato'], ['egg', 'broccoli'], ['egg', 'carrot'], ['carbonara'], ['redpasta'], ['meatpasta'], ['whitepasta'], ['brocpasta'], ['icecream', 'strawberry', 'sprinkles'], ['cone', 'strawberry', 'chocolate', 'vanilla', 'syrup'], ['pizza', 'pepperoni', 'mushroom', 'tomato'], ['burger', 'cheese', 'lettuce', 'tomato'], ['hotdog', 'ketchup', 'mustard'], ['burger', 'fries'], ['burger', 'mayo'], ['hotdog', 'mayo'], ['steak', 'beans', 'corn'], ['egg', 'rice', 'beans'], ['pizza', 'ham', 'olive'], ['sweetpizza', 'berry', 'banana', 'candy'], ['cake', 'pinkfrost', 'sprinkles'], ['shake', 'chocolate', 'cherry']];
 export const allDishes = () => MEALS.map(m => plated(m.map(id => ({ id, v: 1 }))).obj);
@@ -98,7 +98,7 @@ async function spawn() {
   const c: Customer = { i, x, p, st: 'in' }; cust.push(c); sfx.door(); await tween(.5, k => p.obj.scale.setScalar(Math.max(.01, k)), back);
   c.st = 'wait'; p.pose = 'wave'; c.b = bubble(() => [x + .4, 2.35, CHAIR_Z], [mark('!')]); sfx.pop();
 }
-const newItems = () => { const o = forced ? [...forced] : randomOrder(S.menu, nOrd[S.menu]); nOrd[S.menu]++; return o; };
+const newItems = () => { const o = forced ? [...forced] : randomOrder(S.menu, Math.max(nOrd[S.menu], P.xp[S.menu]), level(S.menu)); nOrd[S.menu]++; return o; };
 const lista = (a: FoodId[]) => a.map(i => NAME[i]).join(', ').replace(/, ([^,]*)$/, ' e $1');
 
 // ---- andar ----
@@ -152,6 +152,13 @@ export function judge(want: FoodId[], got: Cooked[]): { ok: boolean; s: string; 
   const x = got.find(g => !want.includes(g.id) && g.id !== 'bacon' && g.id !== 'mince'); if (x) return { ok: false, s: `Ué, eu não pedi ${NAME[x.id]}!`, show: [x.id, 1] };
   return { ok: true, s: ['Hummm! Que delícia!', 'Nossa, que gostoso!', 'Uau! Adorei!'][S.served % 3] };
 }
+/** Ganhou uma estrela: ela desce girando até ficar em cima do cliente, sem tampar ninguém, brilha e voa para o alto. Os próximos pedidos vêm mais completos. */
+async function giveStar(c: Customer) {
+  const s = makeStar(), x = c.x - .02, y = 2.32, z = TABLE_Z - .1, big = .72; world.scene.add(s); sfx.whoosh(); chef.pose = 'yay'; chef.face = 'yay';
+  await tween(.7, k => { s.position.set(x, mix(3.5, y, k), z); s.rotation.y = (1 - k) * PI * 3; s.scale.setScalar(Math.max(.01, k * big)); }, back); sfx.yay(); sfx.plim(); const f = confetti([x, y, z], world.scene);
+  await tween(1.5, k => { s.rotation.y = Math.sin(k * PI * 2) * .4; s.scale.setScalar(big * (1 + Math.sin(k * PI) * .12)); }, k => k);
+  await tween(.5, k => { s.position.y = mix(y, 3.6, k * k); s.rotation.y = k * PI * 2; s.scale.setScalar(Math.max(.01, (1 - k) * big)); }, k => k); f.stop(); dispose(s);
+}
 async function deliver(c: Customer) {
   const d = dish!; d.removeFromParent(); d.position.set(c.x, TABLE_H, TABLE_Z + .12); d.rotation.set(0, 0, 0); world.scene.add(d); sfx.dish(); chef.pose = 'proud'; c.b?.rm(); ticket(null); c.p.pose = 'table'; say('Aqui está!');
   const fork = eat[0].fork; await moveShot(fork ? plateShot(c) : near(c)); const j = judge(order!.items, carry!); await wait(fork ? .1 : .4); c.p.face = 'chew'; c.p.pose = eat[0].hold ? 'table' : 'eat';
@@ -162,11 +169,11 @@ async function deliver(c: Customer) {
   else { sfx.munch(); await wait(1.6); }
   c.p.face = j.ok ? 'yay' : 'yuck'; c.p.pose = j.ok ? 'yay' : 'no'; chef.face = j.ok ? 'yay' : 'ok'; say(j.s);
   const b = makeBadge(j.ok); b.position.set(c.x - 1.4, 1.95, TABLE_Z - .1); world.scene.add(b); void tween(.45, k => b.scale.setScalar(Math.max(.01, k)), back); let bb: Bubble | undefined, conf: { stop(): void } | undefined;
-  if (j.ok) { sfx.yay(); conf = confetti([c.x, 2.1, -.7], world.scene); S.served++; await wait(.5); addHeart(!c.sweet); cheerDay(); sfx.coin(); await wait(2.3); }
+  if (j.ok) { sfx.yay(); conf = confetti([c.x, 2.1, -.7], world.scene); S.served++; await wait(.5); addHeart(!c.sweet); cheerDay(); sfx.coin(); const star = !c.sweet && learnDish(S.menu); await wait(star ? 1.3 : 2.3); if (star) await giveStar(c); }
   else { sfx.sad(); if (j.show) bb = bubble(() => [c.x - 1.95, .75, TABLE_Z + .3], [img(...j.show!), ...(j.q ? [mark('?')] : [])]); await wait(3); }
   bb?.rm(); dispose(b); dispose(d); conf?.stop(); puffs.clear(); carry = dish = null; chef.pose = 'idle'; chef.face = 'ok';
   if (j.ok && !c.sweet && (forcedSweet || wantsDessert(S.served))) { // gostou e fica para a sobremesa
-    c.sweet = true; c.p.face = 'ok'; c.p.pose = 'table'; chef.pose = 'note'; order = { c, items: c.items = forcedSweet?.[0] ? [...forcedSweet] : randomDessert() }; await iconsReady(order.items); say('Agora eu quero a sobremesa!'); await showOrder(c, order.items);
+    c.sweet = true; c.p.face = 'ok'; c.p.pose = 'table'; chef.pose = 'note'; order = { c, items: c.items = forcedSweet?.[0] ? [...forcedSweet] : randomDessert(level(S.menu)) }; await iconsReady(order.items); say('Agora eu quero a sobremesa!'); await showOrder(c, order.items);
     ticket(order.items); chef.pose = 'idle'; await moveShot(roomShot); S.mode = 'salon'; hint();
   } else if (j.ok) {
     order = null; c.st = 'out'; say('Tchau! Obrigado!'); c.p.pose = 'wave'; c.p.face = 'ok'; await moveShot(roomShot); await tween(.4, k => c.p.obj.scale.setScalar(Math.max(.01, 1 - k))); dispose(c.p.obj); cust.splice(cust.indexOf(c), 1); lastSeat = c.i;

@@ -47,7 +47,8 @@ Depois vem a **ruazinha em miniatura** (`src/models/street.ts`), que desliza par
 - **Macarrões** só depois dos primeiros pedidos, e vêm sozinhos, sem acompanhamento. O primeiro é o de molho vermelho, o mais simples. Molho branco vai sempre em louça azul.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.
 - **O próximo cliente nunca senta na mesa de quem acabou de sair:** a chef ainda está lá, e ela teria que sair e voltar.
-- **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe, ovo ou bife) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. A pizza doce vem até o terceiro pedido e depois é umas 4 em cada 10, nunca duas seguidas. Os primeiros pedidos de cada modo têm só 2 coisas.
+- **Experiência:** cada prato certo conta para o modo dele (comida, pizza ou lanche), em qualquer restaurante, e nunca diminui. Ao chegar aos números de `CFG.niveis` ela ganha uma estrela, e os pedidos daquele modo ficam mais completos (`CFG.complementos`): os simples param de chegar. As estrelas aparecem embaixo de cada comida na hora de escolher, com a próxima enchendo. Nada de texto nem número.
+- **Pedidos e clientes são sorteados.** Na comida, sempre uma proteína (peixe, ovo ou bife) e mais alguma coisa, nunca só legumes. Pizza e lanche: o prato e um ou dois recheios. A pizza doce vem até o terceiro pedido e depois é umas 4 em cada 10, nunca duas seguidas. Os primeiros pedidos de cada modo têm só 2 coisas; quantas vêm depois depende das estrelas.
 
 ## Técnica
 - Three.js, TypeScript e Vite, rodando no navegador do tablet. `npm run dev` para jogar, `npm run build` gera um único `dist/index.html`; `npm run build:site` gera `site/`, em pedaços, que é o que vai ao ar.

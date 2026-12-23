@@ -50,7 +50,8 @@ Molhos (ketchup, mostarda, maionese, calda e granulado do sorvete): ela segura a
 
 ### Rua, expediente e progresso
 - A rua (`src/game/street.ts`, modelos em `src/models/street.ts`, vitrine `street/dia`, `street/tarde`, `street/emPe`) vem depois da tela inicial e é também o fim do expediente. O Igor adorou os prédios.
-- Metas somadas em `CFG.metas`; um expediente dá 4 corações, mais um por sobremesa. O progresso fica no aparelho (`src/game/progress.ts`): corações, restaurantes abertos e o ponto do dia.
+- Metas somadas em `CFG.metas`; um expediente dá 4 corações, mais um por sobremesa. O progresso fica no aparelho (`src/game/progress.ts`): corações, restaurantes abertos, o ponto do dia e a experiência.
+- **Experiência** (`P.xp`, `level()`, `learnDish()`): pratos certos por modo, sem contar sobremesa; quatro estrelas em 3, 8, 15 e 25 (`CFG.niveis`). Quantas coisas vêm com o prato em cada nível: `CFG.complementos`. Com duas estrelas, taça, bolo e milk-shake podem vir com dois enfeites; com três, os macarrões simples param e a pizza doce pode vir com os três recheios. Para testar: `?admin-nivel=3` (três estrelas em tudo) ou `?admin-xp=2` (o próximo prato certo já dá a primeira estrela).
 - Cada prédio lembra o salão dele (nave de aço rebitado e laranja, trem azul-marinho e dourado). A rua usa `light` e `ao` como a praia, para ter contraste. As texturas `rua-…` entram no `npm run assar`.
 - Testes, sem gravar nada: `?admin-coracoes=14` (o último restaurante alcançado espera o toque para abrir), `?admin-restaurante=praia` (tudo aberto), `?admin-expediente=1` (o dia acaba depois de um cliente).
 

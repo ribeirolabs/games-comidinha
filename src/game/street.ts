@@ -8,7 +8,7 @@ import { DAY, DUSK, heartGeo, heartMat, LOTS, makeStreet, STREET_SHOT, type Stre
 import type { Person } from '../models/types';
 import { sfx, startAudio } from './audio';
 import { confetti } from './confetti';
-import { deliverHearts, filled, isOpen, openRoom, P, ready, target } from './progress';
+import { deliverHearts, filled, isOpen, openRoom, P, paintStars, ready, target } from './progress';
 import { did, S, say } from './state';
 import { $, iris } from './ui';
 import { stroll } from './walk';
@@ -124,5 +124,5 @@ async function visit(id: RoomId) {
   S.mode = 'busy'; S.hint = null; fresh = null; did('place'); sfx.tap(); chef.pose = 'idle'; const { r, d } = near(id);
   await stroll(chef, r, PI, Math.max(4.5, d / 1.5)); sfx.door(); const [x, , z] = st.at(id, 0, 0, 0); // a câmera chega perto da porta
   void moveShot({ t: [x, 1.4, z + .6], w: 4.6, h: 4.2, pitch: .2 }, .6); await wait(.12); await iris(true);
-  await enter(id); on = false; $('start').hidden = false; $('casa').hidden = false; S.mode = 'title'; await iris(false);
+  await enter(id); on = false; paintStars(); $('start').hidden = false; $('casa').hidden = false; S.mode = 'title'; await iris(false);
 }

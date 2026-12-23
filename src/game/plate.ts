@@ -16,7 +16,7 @@ export async function plateStage(done: Cooked[], want: FoodId[]): Promise<Cooked
   await nextStage({ w: 9.4, h: 5.9, z: -.4 }, g => {
     const p = makePlate(1.8); p.position.set(0, 0, .1); halo.position.set(0, .02, .1); halo.visible = false; g.add(p, halo);
     done.forEach((d, i) => { // tudo à esquerda; o sino fica sozinho à direita
-      const z = [[.1], [-.95, 1.15], [-1.6, .25, 2.1]][done.length - 1][i], f = served(d.id, d.v), q = makePlate(done.length > 2 ? .86 : .95), s0 = d.id === 'fish' || d.id === 'steak' ? .72 : isVeg(d.id) ? .85 : .9;
+      const z = [[.1], [-.95, 1.15], [-1.6, .25, 2.1], [-1.95, -.62, .71, 2.04]][done.length - 1][i], f = served(d.id, d.v), q = makePlate(done.length > 3 ? .66 : done.length > 2 ? .86 : .95), s0 = done.length > 3 ? .6 : d.id === 'fish' || d.id === 'steak' ? .72 : isVeg(d.id) ? .85 : .9;
       const home = side3(-3.4, .08, z); q.position.set(home[0], 0, home[2]); f.obj.position.set(...home); f.obj.scale.setScalar(s0); g.add(q, f.obj); src.push({ ...d, o: f.obj, home, s0, on: false });
       if (d.v > 1.35) { const s = makeSmoke(); s.obj.position.y = .4; f.obj.add(s.obj); puffs.push(s); }
     });
