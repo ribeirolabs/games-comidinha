@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { makeCarbonara } from '../models/carbonara';
 import { makeNoodles, isWhite } from '../models/noodles';
+import { FORKS } from '../models/comido';
+import type { Forkful } from '../models/garfada';
 import { makeIceCream } from '../models/icecream';
 import { makeFood } from '../models/foods';
 import { makeCutTopping, makePizza, type KnifeTop } from '../models/pizza';
@@ -48,15 +50,18 @@ export const snackAt = (id: SnackId, fries: boolean): readonly [number, number, 
 /** Onde fica a caixinha: ao lado do hambúrguer ou atrás do cachorro-quente. */
 export const boxAt = (id: SnackId): readonly [number, number] => id === 'burger' ? [1.02, -.12] : [.1, -.66];
 /** Comida que o cliente come: `bite(k)` = quanto já comeu (0..1); `at` = onde sai a fumaça, se queimou. */
-export interface Bite { bite(k: number): void; v: number; at: [number, number] }
+/** `fork` = macarrão, que se come em garfadas (garfada.ts), no lugar de `bite`. */
+export interface Bite { bite(k: number): void; v: number; at: [number, number]; fork?: Forkful }
+/** Só o prato, sem ninguém comendo: garfadas de 0 a 1 (vitrine). */
+const byFork = (f: Forkful) => (k: number) => { const n = k * FORKS.length + 1e-4, i = Math.floor(n); f.eat(i, n - i, 1); };
 /** Prato pronto, como sai da cozinha. */
 export function plated(items: { id: FoodId; v: number; sauce?: Uint8Array }[]): { obj: THREE.Group; bites: Bite[] } {
   const obj = new THREE.Group(), bites: Bite[] = [], { id, v } = items[0], rest = items.slice(1).map(i => i.id); obj.add(makePlate(1.8, isNoodle(id) && isWhite(id) ? BLUE : undefined));
   if (id === 'icecream') { const c = makeIceCream(rest.filter((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)), rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .14; c.obj.scale.setScalar(1.5); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'cake') { const c = makeCakeDone(rest.find((i): i is FrostId => (FROSTS as FoodId[]).includes(i)) ?? 'whitefrost', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i)), v); c.obj.position.y = .13; c.obj.scale.setScalar(CAKE); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
   else if (id === 'shake') { const c = makeShake(rest.find((i): i is FlavorId => (FLAVORS as FoodId[]).includes(i)) ?? 'vanilla', rest.filter((i): i is SweetId => (SWEETS as FoodId[]).includes(i))); c.obj.position.y = .13; c.obj.scale.setScalar(GLASS); obj.add(c.obj); bites.push({ bite: c.setEaten, v, at: [0, 0] }); }
-  else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
-  else if (isNoodle(id)) { const b = items[1]?.v ?? 1, c = makeNoodles(id, v, b); c.complete(); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: c.setEaten, v: Math.max(v, b), at: [0, 0] }); }
+  else if (id === 'carbonara') { const b = items[1]?.v ?? 1, c = makeCarbonara(v, b); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
+  else if (isNoodle(id)) { const b = items[1]?.v ?? 1, c = makeNoodles(id, v, b); c.complete(); c.obj.position.y = .13; obj.add(c.obj); bites.push({ bite: byFork(c.fork), fork: c.fork, v: Math.max(v, b), at: [0, 0] }); }
   else if (id === 'pizza' || id === 'sweetpizza') { const p = makePizza(rest as ToppingId[], id === 'sweetpizza'); p.complete(v, items[0].sauce); p.obj.position.y = .15; obj.add(p.obj); bites.push({ bite: p.setEaten, v, at: [0, 0] }); }
   else if (id === 'burger' || id === 'hotdog') { const fr = items.find(i => i.id === 'fries'), [x, z, k] = snackAt(id, !!fr), o = makeSnack(id, rest.filter(i => i !== 'fries') as ExtraId[], v, e => items.find(i => i.id === e)?.sauce); o.position.set(x, .13, z); o.scale.setScalar(k); obj.add(o); bites.push({ bite: biter(o, fr ? 3 : 6), v, at: [x, z] });
     if (fr) { const b = makeFryBoxFull(fr.v), [bx, bz] = boxAt(id); b.obj.position.set(bx, .13, bz); b.obj.scale.setScalar(BOX); obj.add(b.obj); bites.push({ bite: friesBite(b.fries), v: fr.v, at: [bx, bz] }); } }

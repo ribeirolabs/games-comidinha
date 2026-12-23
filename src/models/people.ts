@@ -597,6 +597,8 @@ const basis = (x: THREE.Vector3, y: THREE.Vector3, o: THREE.Quaternion) => { _x.
 /** Malha de sombra da pessoa (a geometria é dividida entre as cópias). */
 const memoCaster = (n: number, l: THREE.BufferGeometry[]) => { const g = memo('pg:sombra' + n, () => { const q = mergeGeometries(l)!; q.userData.shared = true; return q; }); return shadowOnly(new THREE.SkinnedMesh(g)); };
 
+/** garfada de macarrão: garfo maior, e a que distância da ponta a mão o segura */
+const BIG = 1.9, GRIP = .25;
 export function makePerson(i: number): Person {
   const n = ((i % PEOPLE) + PEOPLE) % PEOPLE, L = LOOK[n], P = parts(n), X = shoulderX(L), obj = new THREE.Group(), root = new THREE.Group(); root.scale.setScalar(L.size); obj.add(root);
   // esqueleto: em repouso nenhum osso tem rotação
@@ -638,20 +640,20 @@ export function makePerson(i: number): Person {
   const carry = new THREE.Object3D(); carry.position.set(0, sh - .19, .5); chest.add(carry);
 
   // ---- animação ----
-  const ph = n * 1.71 + Math.random() * 2, st = { walk: 0, sit: 0, step: 0, note: 0, eat: 0, up: 50, low: -58, puff: 0, cheek: 0, jaw: 0, by: 0, br: 0, pop: 1, yaw: 0, pitch: 0, roll: 0, lean: 0, gx: 0, gy: 0, hop: 0, sway: 0 };
-  const arms = SIDES.map(() => ({ p: v(), f: v(), n: v(), pole: v(), curl: .4 })); let shown: Face | '' = '', first = true, delta = 0;
+  const ph = n * 1.71 + Math.random() * 2, st = { walk: 0, sit: 0, step: 0, note: 0, eat: 0, up: 50, low: -58, puff: 0, cheek: 0, jaw: 0, by: 0, br: 0, pop: 1, yaw: 0, pitch: 0, roll: 0, lean: 0, gx: 0, gy: 0, hop: 0, sway: 0, scoot: 0 };
+  const arms = SIDES.map(() => ({ p: v(), f: v(), n: v(), pole: v(), curl: .4 })); let shown: Face | '' = '', first = true, big = false, delta = 0;
   const K = (r: number) => first ? 1 : 1 - Math.exp(-delta * r), go = (k: keyof typeof st, to: number, r = 9) => { st[k] += (to - st[k]) * K(r); };
   const p: Person = {
     obj, pose: 'idle', walking: false, sitting: false, face: 'ok', carry,
     update(dt, t) {
-      delta = dt; const T = t + ph, pose = p.pose, fc = p.face;
+      delta = dt; const T = t + ph, pose = p.pose, fc = p.face, D = pose === 'eat' ? p.dine : undefined;
       go('walk', p.walking && !p.sitting ? 1 : 0, 10); go('sit', p.sitting ? 1 : 0, 7); go('note', pose === 'note' ? 1 : 0, 10); go('eat', pose === 'eat' ? 1 : 0, 12); go('hop', pose === 'yay' && !p.sitting ? 1 : 0, 8);
       const w = st.walk, sit = st.sit; if (w > .01) st.step += dt * 10.5; else st.step = 0; const s1 = Math.sin(st.step), c2 = Math.abs(Math.cos(st.step));
       // tronco
       const seat = (SEAT + .085) / L.size - HIP, bounce = pose === 'yay' ? Math.abs(Math.sin(T * 6.5)) : 0;
       const hips = bones[B.hips]; hips.position.y = HIP + sit * seat + w * (c2 * .035 - .02) + st.hop * bounce * .09 + sit * (pose === 'yay' ? bounce * .02 : 0) - (1 - sit) * .004 * (1 + Math.sin(T * 1.9));
-      hips.rotation.set(0, w * s1 * -.1, w * s1 * .035 + (1 - w) * (1 - sit) * Math.sin(T * .7) * .012);
-      const br = Math.sin(T * 1.9); go('lean', pose === 'proud' ? -.07 : pose === 'note' ? .05 : pose === 'carry' ? -.03 : pose === 'no' ? -.05 : pose === 'eat' ? .06 : pose === 'blow' ? .09 : 0, 7);
+      go('scoot', D ? .13 : 0, 8); hips.position.z = st.scoot; hips.rotation.set(0, w * s1 * -.1, w * s1 * .035 + (1 - w) * (1 - sit) * Math.sin(T * .7) * .012);
+      const br = Math.sin(T * 1.9); go('lean', pose === 'proud' ? -.07 : pose === 'note' ? .05 : pose === 'carry' ? -.03 : pose === 'no' ? -.05 : D ? D.lean : pose === 'eat' ? .06 : pose === 'blow' ? .09 : 0, D ? 13 : 7);
       chest.rotation.set(st.lean + w * .05 + br * .006, w * s1 * .16, -hips.rotation.z * 1.3); chest.scale.set(1 + br * .006, 1 + br * .004, 1 + br * .014);
       // cabeça
       const drift = Math.sin(T * .53) + .5 * Math.sin(T * 1.13 + 1);
@@ -667,8 +669,11 @@ export function makePerson(i: number): Person {
       }
       // braços: alvo da pose, suavizado, e depois a conta do cotovelo
       chest.updateMatrix(); hips.updateMatrix(); const bodyY = hips.position.y - HIP;
+      if (D) { // ponta do garfo: do lugar pedido até a boca
+        face.updateWorldMatrix(true, false); face.localToWorld(D.lips.set(0, MOUTH - .012, .3)); _a.set(0, .1, -1).transformDirection(face.matrixWorld); D.tip.copy(D.at).lerp(_b.copy(D.lips).addScaledVector(_a, D.deep), D.mouth); D.lips.addScaledVector(_a, -.012);
+      }
       for (let k = 0; k < 2; k++) {
-        const s = SIDES[k], g = ARMS[pose][k], q = arms[k], r = K(pose === 'eat' ? 14 : 9), wh = pose === 'wave' && k === 1, tk = Math.sin(T * 7.5);
+        const s = SIDES[k], g = ARMS[pose][k], q = arms[k], r = K(D && !k ? 30 : pose === 'eat' ? 14 : 9), wh = pose === 'wave' && k === 1, tk = Math.sin(T * 7.5);
         _a.set(g.p[0], g.p[1], g.p[2]); let fx = g.f[0], fy = g.f[1], fz = g.f[2], cu = g.curl;
         if (g.abs) _a.y = (TABLE + .042) / L.size - SHOULDER - bodyY; // mão na altura do tampo
         if (wh) { _a.x += tk * .05; fx += tk * .42; }
@@ -676,7 +681,9 @@ export function makePerson(i: number): Person {
         if (pose === 'idle') { const f = -s1 * s * w; _a.z += f * -.2 + w * .05; _a.y += w * (.05 + .06 * Math.max(0, -f)); fz += -f * .5; cu += w * .25; _a.y += .004 * br; }
         if (pose === 'no') { const m = Math.sin(T * 8 + k * PI); _a.x += m * .055; fx += m * .25; }
         if (pose === 'note' && k === 0) { _a.x += Math.sin(T * 13) * .016; _a.y += Math.sin(T * 17) * .009; }
-        if (pose === 'eat' && k === 0) { const m = smoothstep(-.35, .35, Math.sin(T * 2.6)); bite += (m - bite) * r; _a.copy(mouthAt).add(_b.set(-.115, -.135, .05)); _a.x = -_a.x - X; _a.y -= sh; _a.addScaledVector(_c.set(g.f[0], g.f[1], g.f[2]).normalize(), -.09); _a.lerp(_b.set(-.06, (TABLE + .13) / L.size - SHOULDER - bodyY, .42), 1 - m); fy = mix(-.35, fy, m); fz = mix(.75, fz, m); }
+        if (D && k) { _a.x += .17; _a.z = .36; fx = -.3; } // a outra mão segura a mesa, ao lado do prato
+        if (D && !k) { bite = D.mouth; fy = mix(-.3, fy, bite); fz = mix(.75, fz, bite); chest.worldToLocal(_a.copy(D.tip)).addScaledVector(D.dir, -GRIP / L.size); _a.x = -_a.x - X; _a.y -= sh; _a.addScaledVector(_c.set(fx, fy, fz).normalize(), -.095); }
+        else if (pose === 'eat' && k === 0) { const m = smoothstep(-.35, .35, Math.sin(T * 2.6)); bite += (m - bite) * r; _a.copy(mouthAt).add(_b.set(-.115, -.135, .05)); _a.x = -_a.x - X; _a.y -= sh; _a.addScaledVector(_c.set(g.f[0], g.f[1], g.f[2]).normalize(), -.09); _a.lerp(_b.set(-.06, (TABLE + .13) / L.size - SHOULDER - bodyY, .42), 1 - m); fy = mix(-.35, fy, m); fz = mix(.75, fz, m); }
         _a.x *= s; q.p.lerp(_a, r); q.f.lerp(_a.set(fx * s, fy, fz).normalize(), r); q.n.lerp(_a.set(g.n[0] * s, g.n[1], g.n[2]).normalize(), r); q.pole.lerp(_a.set(g.pole[0] * s, g.pole[1], g.pole[2]).normalize(), r); q.curl += (cu - q.curl) * r;
         const len = clamp(q.p.length(), .12, UP + FORE - .004); _d.copy(q.p).normalize(); _c.crossVectors(_d, q.pole).normalize(); // eixo da dobra
         const ca = clamp((UP * UP + len * len - FORE * FORE) / (2 * UP * len), -1, 1), al = Math.acos(ca); _b.copy(_d).applyAxisAngle(_c, -al); // direção do braço de cima (para o lado do cotovelo)
@@ -687,13 +694,17 @@ export function makePerson(i: number): Person {
       }
       if (st.note > .01) pencil.position.copy(arms[0].p).addScaledVector(arms[0].f, .105).add(_a.set(-X + .012, sh - .045, .035));
       pad.scale.setScalar(Math.max(.001, st.note)); pencil.scale.setScalar(Math.max(.001, st.note)); pad.visible = pencil.visible = st.note > .03 && n === 0; fork.scale.setScalar(Math.max(.001, st.eat)); fork.visible = st.eat > .03;
-      if (fork.visible) { fork.position.copy(arms[0].p).addScaledVector(arms[0].f, .095).add(_a.set(-X, sh, .02)); _b.set(.3, -.55, .75).normalize(); fork.quaternion.setFromUnitVectors(_y.set(0, 1, 0), _a.copy(mouthAt).sub(fork.position).normalize().lerp(_b, 1 - bite).normalize()); }
+      if (fork.visible && D) { // da mão até a ponta: os dois sempre se encontram
+        const q = arms[0]; _a.copy(q.p).setLength(clamp(q.p.length(), .12, UP + FORE - .004)).addScaledVector(q.f, .095).add(_b.set(-X, sh, 0)); chest.worldToLocal(_b.copy(D.tip)); _c.copy(_b).sub(_a).normalize(); D.aim.copy(_c).transformDirection(chest.matrixWorld);
+        fork.scale.multiplyScalar(BIG / L.size); fork.quaternion.setFromUnitVectors(_y.set(0, 1, 0), _c); fork.position.copy(_b).addScaledVector(_c, -.18 * fork.scale.x); fm.rotation.y = D.spin;
+      } else if (fork.visible) { fork.position.copy(arms[0].p).addScaledVector(arms[0].f, .095).add(_a.set(-X, sh, .02)); _b.set(.3, -.55, .75).normalize(); fork.quaternion.setFromUnitVectors(_y.set(0, 1, 0), _a.copy(mouthAt).sub(fork.position).normalize().lerp(_b, 1 - bite).normalize()); }
       // expressão
       if (fc !== shown) { for (const k in ff) { const on = k === fc; ff[k as Face].mouth.visible = on; const m = ff[k as Face].marks; if (m) m.visible = on; } tongue.visible = fc === 'yuck'; shown = fc; if (!first) st.pop = .35; }
-      go('pop', 1, 16); const mo = ff[fc].mouth, ch = Math.sin(T * 9); mo.scale.set(mix(.8, 1, st.pop), st.pop, 1); mo.position.x = 0;
+      if (big !== (!!D && D.gape > .04)) { big = !big; ff[fc].mouth.visible = !big; ff.yay.mouth.visible = big || fc === 'yay'; }
+      go('pop', 1, 16); const mo = ff[fc].mouth, ch = Math.sin(T * (D ? 13 : 9)) * (D ? D.chew : 1); if (big) ff.yay.mouth.scale.set(D!.wide, D!.gape, 1); mo.scale.set(mix(.8, 1, st.pop), st.pop, 1); mo.position.x = 0;
       if (fc === 'chew') { mo.scale.set(1 - .12 * ch, 1 + .35 * ch, 1); mo.position.x = Math.sin(T * 4.5) * .008; }
       tongue.scale.set(1, st.pop * (1 + .08 * Math.sin(T * 6)), 1); tongue.rotation.z = .1 * Math.sin(T * 5) - .08;
-      go('puff', fc === 'chew' ? .8 + .3 * ch : 0, 14); go('cheek', fc === 'yay' ? 1 : fc === 'yuck' ? .8 : fc === 'chew' ? .3 : 0, 14); go('jaw', fc === 'yay' ? 1 : 0, 18); morph[0] = st.puff; morph[1] = st.cheek; morph[2] = st.jaw;
+      go('puff', fc === 'chew' ? (.8 + .3 * ch) * (D ? D.chew : 1) : 0, 14); go('cheek', fc === 'yay' ? 1 : fc === 'yuck' ? .8 : fc === 'chew' ? .3 : 0, 14); go('jaw', D ? D.gape : fc === 'yay' ? 1 : 0, 18); morph[0] = st.puff; morph[1] = st.cheek; morph[2] = st.jaw;
       go('up', LID[fc][0], 22); go('low', LID[fc][1], 22); const bt = (T * .29) % 1, bl = fc === 'ok' || fc === 'chew' ? gauss((bt - .5) * 3.45, .07) + (Math.floor(T * .29) % 3 === 0 ? gauss((bt - .58) * 3.45, .06) : 0) : 0, k = clamp(bl * 1.15, 0, 1);
       const gz = Math.floor(T * .45), look = pose === 'note' || pose === 'proud' || fc !== 'ok' ? 0 : 1; go('gx', look * (((gz * 37) % 5) - 2) * .035, 14); go('gy', pose === 'note' ? .3 : look * (((gz * 23) % 3) - 1) * .03, 14);
       lidA.set(-mix(st.up, -20, k) * PI / 180, -mix(st.low, -20, k) * PI / 180); gaze.set(st.gy, st.gx); balls.visible = st.up - st.low > 4;

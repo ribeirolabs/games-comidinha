@@ -5,6 +5,8 @@ import { contact, mat } from '../core/materials';
 import { ball, lathe, paint, tube } from '../core/shapes';
 import { drawTex, memo } from '../core/textures';
 import { clamp, fbm, group, mesh, mix, noise3, PI, rng, smooth, smoothstep } from '../core/util';
+import { EAT, eatU, FORKS, goTo, pullOf, type EatU } from './comido';
+import { makeForkful, type Forkful } from './garfada';
 import { cached, tidy, weldNormals } from './leve';
 import { EGG_CUES, makeEggBreak } from './prep';
 import { makeBowl } from './props';
@@ -90,10 +92,6 @@ export const paths = (): Paths => memo('carb:caminhos', () => {
   return { tex, top(x, z) { let m = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) m = Math.max(m, nest[clamp(cell(z) + v, 0, G - 1) * G + clamp(cell(x) + u, 0, G - 1)]); return Math.max(m, domeY(Math.hypot(x, z)) * .8); } };
 });
 
-// ---- mordida ----
-/** Frente da mordida, em dentadas, avançando da frente para trás. 0 = inteiro, 1 = comido. Igual em JS e no shader. */
-export const BITE = `float bite(vec2 p, float k) { if (k <= 0.) return 0.; float a = dot(p, vec2(.5, .866)), b = dot(p, vec2(.866, -.5)); float d = a + .2 * abs(sin(b * 2.6 + .5)) - .1; float th = mix(1.5, -1.62, k); return smoothstep(th, th + .34, d); }`;
-export const bite = (x: number, z: number, k: number) => { if (k <= 0) return 0; const a = x * .5 + z * .866, b = x * .866 - z * .5, th = mix(1.5, -1.62, k); return smoothstep(th, th + .34, a + .2 * Math.abs(Math.sin(b * 2.6 + .5)) - .1); };
 export const NOISE = `float th(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float tn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(th(i), th(i + vec3(1,0,0)), f.x), mix(th(i + vec3(0,1,0)), th(i + vec3(1,1,0)), f.x), f.y), mix(mix(th(i + vec3(0,0,1)), th(i + vec3(1,0,1)), f.x), mix(th(i + vec3(0,1,1)), th(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
@@ -108,10 +106,12 @@ function uniforms() {
   return {
     /** pose e escala (raio, altura, subida) de onde sai e para onde vai */
     uA: { value: new THREE.Vector4(4, 1, 1, 0) }, uB: { value: new THREE.Vector4(4, 1, 1, 0) }, uK: { value: 1 }, uH: { value: 0 },
-    uFk: { value: 1 }, uSway: { value: 0 }, uPh: { value: 0 }, uWid: { value: .024 }, uEat: { value: 0 }, uTurn: { value: new THREE.Vector3() },
+    uFk: { value: 1 }, uSway: { value: 0 }, uPh: { value: 0 }, uWid: { value: .024 }, uTurn: { value: new THREE.Vector3() },
     uD: { value: 1 }, uCr: { value: 0 }, uPo: { value: new THREE.Vector2(0, 0) }, uWy: { value: -9 },
     /** molho: máscara e quanto completar; cor, sombra entre os fios e na beirada deles */
     uMa: { value: none() as THREE.Texture }, uFi: { value: 0 }, uCream: { value: lin(CREAM) }, uDp: { value: new THREE.Vector3(.74, .5, .22) }, uDe: { value: new THREE.Vector3(.72, .52, .26) },
+    /** o que já foi comido (comido.ts) */
+    ...eatU(),
   };
 }
 type PU = ReturnType<typeof uniforms>;
@@ -120,34 +120,34 @@ function pastaMat(u: PU, base: boolean) {
   const c = [lin('#e2ac45'), lin('#efbd55'), lin('#7a3c14'), lin('#24160f')], blue = lin('#4fa8cf');
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { tP: { value: paths().tex }, uC: { value: c }, uBlue: { value: blue } });
-    const vary = 'varying vec4 vQ; varying vec4 vR; varying float vX;'; // vQ: ponto, luz; vR: ruído largo, ruído fino, tom do fio, mordida
+    const vary = 'varying vec4 vQ; varying vec4 vR; varying float vX; varying vec2 vG;'; // vQ: ponto, luz; vR: ruído largo, ruído fino, tom do fio, já comido; vG: quanto correu para o garfo, fio esticado
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        ${vary} varying vec3 vSd, vNz; uniform highp sampler2D tP; uniform vec4 uA, uB; uniform float uK, uH, uFk, uSway, uPh, uWid, uEat; uniform vec3 uTurn; ${BITE} ${NOISE}
+        ${vary} varying vec3 vSd, vNz; uniform highp sampler2D tP; uniform vec4 uA, uB; uniform float uK, uH, uFk, uSway, uPh, uWid; uniform vec3 uTurn; float gN, gP; ${EAT} ${NOISE}
         vec4 pose(vec4 q, int i, int s) { vec4 a = texelFetch(tP, ivec2(i, int(q.x) * ${N} + s), 0); if (q.x > 3.5 && uH > 0.) a = mix(a, texelFetch(tP, ivec2(i, ${POSE.hard * N} + s), 0), uH); return vec4(a.x, a.y * q.y, a.z * q.z + q.w, a.w); }
-        // ponto do fio s no trecho i, já com queda, giro da colher, balanço e mordida
+        // ponto do fio s no trecho i, já com queda, giro da colher, balanço e garfada
         vec4 way(int i, int s, float e) {
           i = clamp(i, 0, ${S}); float k = clamp(uK * 1.3 - e * .3, 0., 1.); vec4 q = mix(pose(uA, i, s), pose(uB, i, s), k);
           q.x += uTurn.x + uTurn.y * (1. - q.y); q.z += uTurn.z * (.5 + .5 * sin(q.x * 3. + q.y * 5.)) * smoothstep(0., .3, q.y);
           q.x += uSway * .035 * sin(uPh * .9 + q.x * 2. + q.y * 3.); q.z += uSway * .014 * sin(uPh * 1.4 + q.x * 3.);
           float f = clamp(uFk * 1.2 - e * .2, 0., 1.); q.z += 1.55 * (1. - f * f);
-          vec2 p = vec2(cos(q.x), sin(q.x)) * q.y; if (uEat > 0.) q.z = mix(q.z, .02, bite(p / uB.y, uEat + (e - .5) * .05 * step(uEat, .97)));
-          return vec4(p.x, q.z, p.y, q.w); }`)
+          vec3 p = vec3(cos(q.x) * q.y, q.z, sin(q.x) * q.y); gN = gP = 0.; if (uEa.x + uEa.y > 0.) { if (eGone(p.xz)) gN = 1.; else { gP = ePull(p.xz); if (gP > 0.) p = eGo(p, gP); } }
+          return vec4(p, q.w); }`)
       .replace('#include <beginnormal_vertex>', base ? '#include <beginnormal_vertex>' : 'vec3 objectNormal = vec3(0., 1., 0.);')
-      .replace('#include <project_vertex>', (base ? `vec4 wP = vec4(position, 1.); vQ = vec4(position, .42); vX = 0.; float e = .5; vR.w = bite(position.xz, uEat); wP.y = mix(wP.y, -.03, vR.w); vSd = vNz = vec3(0.); vec4 mvPosition = modelViewMatrix * wP;`
-        : `int si = int(position.z + .5), i = int(position.x + .5); float e = fract(position.z * .618034); vec4 c1 = way(i, si, e), wP = vec4(c1.xyz, 1.);
-          vec4 mvPosition = modelViewMatrix * wP; vec3 tg = mat3(modelViewMatrix) * (way(i + 1, si, e) - way(i - 1, si, e)).xyz; vec3 V = normalize(-mvPosition.xyz), sd = cross(tg, V); float L = length(sd); sd = L > 1e-5 ? sd / L : vec3(1., 0., 0.);
+      .replace('#include <project_vertex>', (base ? `vec4 wP = vec4(position, 1.); vQ = vec4(position, .42); vX = 0.; float e = .5; vR.w = 0.; vG = vec2(0.); wP.y = mix(wP.y, -.03, eHole(position.xz)); vQ.y = wP.y; vSd = vNz = vec3(0.); vec4 mvPosition = modelViewMatrix * wP;`
+        : `int si = int(position.z + .5), i = int(position.x + .5); float e = fract(position.z * .618034); vec4 c1 = way(i, si, e), wP = vec4(c1.xyz, 1.); vR.w = gN; vG.x = gP;
+          vec4 mvPosition = modelViewMatrix * wP; vec3 tg = mat3(modelViewMatrix) * (way(i + 1, si, e) - way(i - 1, si, e)).xyz; vG.y = uEa.y > 0. ? smoothstep(.75, .9, length(way(i + 1, si, e).xyz - way(i - 1, si, e).xyz)) * step(.17, e) : 0.; vec3 V = normalize(-mvPosition.xyz), sd = cross(tg, V); float L = length(sd); sd = L > 1e-5 ? sd / L : vec3(1., 0., 0.);
           vSd = sd; vNz = normalize(cross(sd, tg)); if (dot(vNz, V) < 0.) vNz = -vNz; vX = position.y; mvPosition.xyz += sd * position.y * uWid * length(modelViewMatrix[1].xyz);
-          vQ = c1; vR.w = uEat > 0. ? bite(c1.xz / uB.y, uEat + (e - .5) * .05 * step(uEat, .97)) : 0.;`) + `
+          vQ = c1;`) + `
         vR.x = tn(vQ.xyz * vec3(3.1, 2., 3.1) + 7.); vR.y = tn(vQ.xyz * 9. + 3.); vR.z = fract(e * 7.31); gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * wP;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        ${vary} varying vec3 vSd, vNz; uniform float uD, uCr, uWy; uniform vec2 uPo; uniform vec3 uC[4], uCream, uBlue, uDp, uDe; uniform mat3 normalMatrix; float cv, tk, bn; ${SAUCE}`)
-      .replace('#include <color_fragment>', `if (vR.w > .965) discard;
+        ${vary} varying vec3 vSd, vNz; uniform float uD, uCr, uWy; uniform vec4 uEa; uniform vec2 uPo; uniform vec3 uC[4], uCream, uBlue, uDp, uDe; uniform mat3 normalMatrix; float cv, tk, bn; ${SAUCE}`)
+      .replace('#include <color_fragment>', `if (vR.w > .5 || vG.x > .985 || vG.y > .5 || (uEa.w > 0. && vG.x > .02 && vG.x < uEa.w * 1.02)) discard; // comido, já no novelo, esticado demais, ou solto do prato
         float n = vR.x * .7 + vR.y * .3; bn = smoothstep(1., 1.12, uD) * clamp((uD - 1.) * 2.1 - n * .95 + .22 * smoothstep(.4, .9, length(vQ.xz)), 0., 1.);
         vec3 c = mix(uC[0], uC[1], smoothstep(.15, .9, uD)) * (.93 + .14 * vR.z);
         // creme: poça derramada por cima e, depois de misturar, um banho em todos os fios
         float po = uPo.y * smoothstep(.09, -.09, length(vQ.xz) + (vR.x - .5) * .5 - uPo.x), th = uCr * smoothstep(.5, .8, vR.x * .6 + vR.y * .4 + .1 * vQ.w); po = max(po, smoothstep(.2, .6, sauce(vQ.xz))); cv = max(po, uCr * (.55 + .3 * vR.y)); tk = max(po, th * .8);
-        c = mix(c, uCream, max(cv * .72, tk * .95)); c = mix(c, uC[2], smoothstep(0., .5, bn)); c = mix(c, uC[3], smoothstep(.35, .9, bn));
+        cv *= 1. - .3 * vG.x; tk *= 1. - .75 * vG.x; c = mix(c, uCream, max(cv * .72, tk * .95));${base ? ' if (uEa.x + uEa.y > 0.) c = mix(c, mix(uC[1], uCream, .55), .55) * (1.2 + .22 * sin(vQ.y * 110. + vR.x * 14. + vR.y * 5.)); // parede do buraco: fios cortados' : ''} c = mix(c, uC[2], smoothstep(0., .5, bn)); c = mix(c, uC[3], smoothstep(.35, .9, bn));
         // entre os fios: sombra quente; com creme, mais clara e amarela
         vec3 deep = mix(vec3(.5, .29, .12), uDp, cv); c *= mix(deep, vec3(1.), vQ.w); float x2 = vX * vX; c *= mix(vec3(1.), mix(vec3(.62, .42, .22), uDe, cv), x2 * x2 * (1. - tk * .8));
         float wet = smoothstep(0., .5, uWy - vQ.y); c = mix(c, uBlue * (.35 + .65 * c.g), wet * .03) * mix(vec3(1.), vec3(1.02, 1., .5), wet); diffuseColor.rgb = c;`)
@@ -269,11 +269,11 @@ function baconSet(v: number) {
   const uD = { value: v }, uCr = { value: 0 }, o = new THREE.InstancedMesh(baconGeo(), baconMat(uD, uCr), BN), A = panSpots(), B = nestSpots(); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = o.receiveShadow = true;
   const rot = (q: THREE.Quaternion, a: Float32Array, i: number) => q.setFromEuler(E.set(a[i + 3], 0, a[i + 5])).multiply(Q2.setFromAxisAngle(UP, a[i + 4]));
   const qa = new THREE.Quaternion();
-  /** k = da frigideira para o ninho (escala sx, sy), `turn` = giro da mistura, eat = mordida */
-  const place = (k: number, sx = 1, sy = 1, turn = 0, eat = 0) => {
+  /** k = da frigideira para o ninho (escala sx, sy), `turn` = giro da mistura, `eu` = as garfadas */
+  const place = (k: number, sx = 1, sy = 1, turn = 0, eu?: EatU) => {
     for (let i = 0; i < BN; i++) {
-      const j = i * 7, e = (i * .618034) % 1, q = smooth(clamp(k * 1.7 - e * .7, 0, 1)), x = mix(A[j], B[j] * sx, q), z = mix(A[j + 2], B[j + 2] * sx, q), y = mix(A[j + 1], B[j + 1] * sy, q) + Math.sin(q * PI) * .1, c = Math.cos(turn), s = Math.sin(turn), b = eat ? bite(B[j], B[j + 2], eat) : 0;
-      rot(qa, A, j); rot(Q, B, j); qa.slerp(Q, q); if (turn) qa.premultiply(Q2.setFromAxisAngle(UP, -turn)); M4.compose(P.set(x * c - z * s, mix(y, .06, b), x * s + z * c), qa, SZ.setScalar(b > .6 ? 0 : mix(A[j + 6], B[j + 6], q))); o.setMatrixAt(i, M4);
+      const j = i * 7, e = (i * .618034) % 1, q = smooth(clamp(k * 1.7 - e * .7, 0, 1)), x = mix(A[j], B[j] * sx, q), z = mix(A[j + 2], B[j + 2] * sx, q), y = mix(A[j + 1], B[j + 1] * sy, q) + Math.sin(q * PI) * .1, c = Math.cos(turn), s = Math.sin(turn), b = eu ? pullOf(eu, B[j], B[j + 2]) : 0;
+      rot(qa, A, j); rot(Q, B, j); qa.slerp(Q, q); if (turn) qa.premultiply(Q2.setFromAxisAngle(UP, -turn)); P.set(x * c - z * s, y, x * s + z * c); if (b > 0) goTo(eu!, P, b); M4.compose(P, qa, SZ.setScalar(b < 0 || b > .97 ? 0 : mix(A[j + 6], B[j + 6], q))); o.setMatrixAt(i, M4);
     }
     o.instanceMatrix.needsUpdate = true;
   };
@@ -299,9 +299,9 @@ const garnishGeo = () => share('tempero', () => {
   for (let i = 0; i < 64; i++) { const a = i * 2.39996 + 1 + r(), d = Math.sqrt((i + .5) / 64) * 1.08, x = Math.cos(a) * d, z = Math.sin(a) * d, s = .011 + r() * .011, g = new THREE.OctahedronGeometry(s); g.deleteAttribute('uv'); c.set(r() > .3 ? '#2a1d17' : '#5a4030'); const n = g.attributes.position.count; g.setIndex(Array.from({ length: n }, (_, k) => k)); add(g, x, f.top(x, z) + .028, z, c, r() * 3, r() * 3, 0); }
   return mergeGeometries(l)!;
 });
-export function garnish(geo = garnishGeo()) {
-  const u = { uShow: { value: 1 }, uEat: { value: 0 } }, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'carb:tempero';
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO; uniform float uShow, uEat; ${BITE}`).replace('#include <begin_vertex>', 'float gb = bite(aO.xz, uEat); vec3 transformed = aO.xyz + (position - aO.xyz) * smoothstep(0., .25, uShow * 1.25 - aO.w) * step(gb, .6); transformed.y = mix(transformed.y, .03, gb);').replace('#include <common>', '#include <common>'); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .16;'); };
+export function garnish(geo = garnishGeo(), eu = eatU()) {
+  const u = { uShow: { value: 1 }, uEa: eu.uEa, uTip: eu.uTip }, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'carb:tempero';
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO; uniform float uShow; ${EAT}`).replace('#include <begin_vertex>', 'float gb = eGone(aO.xz) ? 1. : ePull(aO.xz); vec3 transformed = (gb > 0. ? eGo(aO.xyz, gb) : aO.xyz) + (position - aO.xyz) * smoothstep(0., .25, uShow * 1.25 - aO.w) * step(gb, .97);'); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .16;'); };
   const o = quiet(new THREE.Mesh(geo, m)); o.receiveShadow = true; return { o, u, m };
 }
 
@@ -338,10 +338,13 @@ export function makePanMix(vPasta: number, vBacon: number): { obj: THREE.Group; 
 
 /** Prato pronto (sem o prato): ninho alto e cremoso com bacon, queijo e pimenta. */
 /** `vBacon` = ponto do bacon, que cozinha separado; sem ele, acompanha o macarrão. */
-export function makeCarbonara(v: number, vBacon = mix(.75, 1, Math.min(v, 1)) + Math.max(0, v - 1)): { obj: THREE.Group; setEaten(k: number): void } {
-  v = clamp(v, 0, 2); const p = pasta(), b = baconSet(clamp(vBacon, 0, 2)), t = garnish(), w = puddle(); p.done(v); p.from(POSE.nest); p.to(POSE.nest); p.place(SC.nest); p.u.uCr.value = 1; b.uCr.value = 1; b.place(1); if (v > 1) { t.m.color.setScalar(1 - .97 * (v - 1)); w.material = memo('carb:cremeQ', () => { const m = creamM().clone(); m.color.set('#a8733a'); m.emissiveIntensity = .03; return m; }); }
-  return { obj: group(w, p.obj, b.o, t.o), setEaten(k) { k = clamp(k, 0, 1); p.u.uEat.value = t.u.uEat.value = k; b.place(1, 1, 1, 0, k); p.obj.visible = b.o.visible = t.o.visible = k < 1; p.core.castShadow = k < .45; const z = 1 - .36 * k; w.scale.set(z, 1, z); w.position.set(-.1 * k, 0, -.18 * k); } };
+export function makeCarbonara(v: number, vBacon = mix(.75, 1, Math.min(v, 1)) + Math.max(0, v - 1)): { obj: THREE.Group; fork: Forkful } {
+  v = clamp(v, 0, 2); const p = pasta(), b = baconSet(clamp(vBacon, 0, 2)), t = garnish(undefined, p.u), w = puddle(); p.done(v); p.from(POSE.nest); p.to(POSE.nest); p.place(SC.nest); p.u.uCr.value = 1; b.uCr.value = 1; b.place(1); if (v > 1) { t.m.color.setScalar(1 - .97 * (v - 1)); w.material = memo('carb:cremeQ', () => { const m = creamM().clone(); m.color.set('#a8733a'); m.emissiveIntensity = .03; return m; }); }
+  const bits = few(b.o, [[.02, -.17, .02, .3, .4, .2, .85], [.17, .05, .09, .5, 1.2, 1, .8], [-.15, .02, .12, 1, 2.4, .4, .75]]), fork = makeForkful('cream', v, p.u, [bits], (n, k) => { b.place(1, 1, 1, 0, p.u); w.visible = n + k <= 0; p.obj.visible = b.o.visible = t.o.visible = n < FORKS.length; p.core.castShadow = n < 1; });
+  return { obj: group(w, p.obj, b.o, t.o, fork.obj), fork };
 }
+/** Uns poucos pedaços iguais aos de `o`, para subir na garfada: [x, y, z, giros, tamanho]. */
+export function few(o: THREE.InstancedMesh, spots: number[][]) { const m = new THREE.InstancedMesh(o.geometry, o.material, spots.length); spots.forEach((s, i) => m.setMatrixAt(i, M4.compose(P.set(s[0], s[1], s[2]), Q.setFromEuler(E.set(s[3], s[4], s[5])), SZ.setScalar(s[6])))); return m; }
 
 // ---- tigela ----
 const BR = 1.35, BH = .75, LIP = BH - .02;

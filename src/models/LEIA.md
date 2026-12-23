@@ -68,15 +68,20 @@ Tipos em `types.ts`. Cada arquivo tem um dono; `src/core/*` é compartilhado.
 - `makeMixBowl(): { obj, setEgg(k, i), setCheese(k), setMix(k), setPour(k) }` tigela funda e aberta, raio ≈1.35, altura ≈.75, apoiada em y=0. `setEgg(k, i)` = o ovo i (0 a 2), inteiro em (0, 1.7, 0) bate na borda, quebra e cai dentro (sons em `EGG_CUES`); `setCheese` = queijo ralado caindo de y≈1.7; `setMix` = gema, clara e queijo virando creme amarelo liso; `setPour` = esvazia enquanto a tigela vira (quem inclina é o jogo)
 - `makeWhisk()`, `makeSpoon(): Group` batedor de arame e colher de pau, origem na ponta que mexe, cabo para +x -z e para cima
 - `makePanMix(vPasta, vBacon): { obj, setPasta(k), setCream(k), setMix(k) }` dentro da frigideira (raio útil ≈1, origem no fundo interno): começa só com o bacon; o macarrão cai; o creme é derramado por cima; misturando, tudo fica envolvido e brilhante
-- `makeCarbonara(v, vBacon?): { obj, setEaten(k) }` pronto no prato de raio 1.8, sem o prato: ninho alto de raio ≈1.15 com bacon, queijo e pimenta. v 0 = duro e pálido, 1 = no ponto, 2 = queimado. `setEaten` some aos poucos, parecendo mordido, sem encolher igual a um balão
+- `makeCarbonara(v, vBacon?): { obj, fork }` pronto no prato de raio 1.8, sem o prato: ninho alto de raio ≈1.15 com bacon, queijo e pimenta. v 0 = duro e pálido, 1 = no ponto, 2 = queimado. `fork` = as garfadas (garfada.ts)
 
 - `setCheese(k, fall?)` da tigela e da pizza: com `fall` = false os fiapos só aparecem já pousados, porque quem cai são os de `makeShreds`
 - O ninho de fios (`pasta`, `domeY`, `SAUCE`) é usado também por noodles.ts
 
+## comido.ts e garfada.ts (comer o macarrão)
+- `comido.ts`: `FORKS` = lugar e alcance de cada garfada no ninho. A conta de quem já foi comido ou está correndo para o garfo existe no shader (`EAT`) e em JS (`pullOf`, `goTo`): mudou uma, mude a outra
+- `makeForkful(molho, v, u, load, apply): Forkful`, no espaço do ninho: `eat(n, w, rel)` garfadas comidas e quanto a de agora enrolou; `gather` e `hold` novelinho preso à ponta do garfo; `hang` fios pendurados, do garfo ou da boca, sugados de baixo para cima; `size` tamanho do bocado. `load` = pedaços que sobem espetados
+- Quem move tudo é `src/game/garfada.ts`. A pessoa segue `Person.dine` (`Dine`, em types.ts): recebe a ponta do garfo e responde onde ela, o garfo e a boca ficaram
+
 ## noodles.ts (macarrão com molho por cima)
 - `makeNoodles(id: NoodleId, v, vMeat): Noodles` ninho no prato de raio 1.8, sem o prato, começando sem molho. `isWhite(id)` = molho branco, que vai em louça azul (`makePlate(1.8, BLUE)`)
   - `paint(x, z, dt)` molho caindo de `SAUCE_Y` (com o fio) e ficando onde a concha passou; devolve quanto já cobriu, 0..1. `fill(k)` completa o que falta
-  - `setMeat(k)`, `setBroccoli(k)` pedaços caindo; `setCheese(k)` fiapos já pousados; `setHerb(k)` manjericão ou salsinha no fim; `complete()` pronto de uma vez; `setEaten(k)` some em dentadas
+  - `setMeat(k)`, `setBroccoli(k)` pedaços caindo; `setCheese(k)` fiapos já pousados; `setHerb(k)` manjericão ou salsinha no fim; `complete()` pronto de uma vez; `fork` = as garfadas (garfada.ts)
 - `makeMince(v): { obj, setDone(v) }` carne moída na frigideira, raio ≈.8: montinho rosado cru, que se solta e doura; 2 = queimada
 - Tigela e concha do molho branco: `makeWhiteBowl()` e `makeLadle('white')`, em pizza.ts
 

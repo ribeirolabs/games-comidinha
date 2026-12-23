@@ -25,6 +25,7 @@ Este é o jogo de verdade, em Three.js (`src/`), do pedido à reação do client
 ### O que dá para cozinhar hoje
 - **Comida:** peixe, ovo frito, bife, arroz, feijão, tomate, cenoura, brócolis e milho. Arroz e feijão podem vir juntos (`CFG.arrozFeijao`): o fogão tem quatro bocas, frigideira na frente à esquerda e até duas panelas à direita, e a jarra enche as duas num arrasto só. Para testar: `?admin-pedido=egg,rice,beans`.
 - **Macarrões** (dentro de comida): molho vermelho, vermelho com carne moída, branco, branco com brócolis e carbonara. O primeiro, no quarto pedido, é sempre o vermelho; depois aparece um de vez em quando (`CFG.chanceMacarrao`), sem repetir até passar por todos. Para testar: `?admin-pedido=redpasta`, `meatpasta`, `whitepasta`, `brocpasta` ou `carbonara`.
+- **Comer macarrão:** quatro garfadas de verdade, em uns 5 s, com a câmera um pouco mais perto. Tempos em `src/game/garfada.ts`; para conferir quadro a quadro: `node ferramentas/garfada.mjs pasta "prato=redpasta&quem=1&mesa=1"` (vitrine `comer/garfada`).
 - **Queijo ralado na hora** na pizza salgada, na carbonara e nos macarrões (`src/game/grate.ts`, `CFG.ralar`): o ralador fica em cima da comida e os fiapos já caem nela.
 - **Pizza:** molho e queijo sempre; calabresa, cogumelo, tomate, presunto e azeitona conforme o pedido. Calabresa e tomate vão no **fatiador** (`src/game/slice.ts`, `CFG.fatiar`), também na comida e no hambúrguer; o resto, na faca. A massa abre em umas três idas e voltas (`CFG.massa`) e o molho fica só onde ela passou (`CFG.molho`, `PizzaObj.sauce`). Para testar: `?admin-pedido=pizza,pepperoni,tomato`.
 - **Pizza doce** (dentro de pizza): creme de chocolate, morango e banana. A primeira vem no quarto pedido, depois às vezes (`CFG.chanceDoce`). Para testar: `?admin-pedido=sweetpizza,berry`.
@@ -67,7 +68,7 @@ https://ribeirolabs.github.io/games-comidinha/ (GitHub Pages, repositório públ
 
 ## Falta verificar
 - **Fluidez e carregamento em tablet de verdade.** Aqui só há navegador sem placa de vídeo. `?q=0`, `1` ou `2` fixa a qualidade.
-- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador, leite, queijo no ralador, fatiador e batata (cortador e óleo).
+- **Sons**: o Igor gostou dos que ouviu (água, fritura). Falta ouvir os novos: rolo, molho, bisnaga, batedor, creme, liquidificador, leite, queijo no ralador, fatiador, batata (cortador e óleo), garfo girando e o sluuurp do macarrão.
 
 ## Ideias de melhoria
 - Diálogos falados: `say()` em `src/game/state.ts` já recebe o texto de cada fala na hora certa.

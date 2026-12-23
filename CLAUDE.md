@@ -40,6 +40,7 @@ Depois vem a **ruazinha em miniatura** (`src/models/street.ts`), que desliza par
 - **Molho da pizza fica exatamente onde ela passou** (e o creme da doce), até a mesa do cliente. Nada se completa sozinho, e faltar um cantinho não piora a avaliação (`CFG.molho` diz quando acaba).
 - **O cliente come em pedaços:** a comida some em mordidas ou fatias, nunca encolhe.
 - **Batata frita** (só no lanche, no lugar de um dos complementos, nunca nos primeiros pedidos): um arrasto só empurra o topo do cortador para baixo; o que já desceu não volta. Os palitos são os mesmos do cortador até o prato. Tem ponto próprio, e faltar no prato é erro.
+- **Macarrão se come em garfadas:** ele puxa o prato, o garfo enrola os fios num novelinho, vai à boca, o último fio é sugado e ele mastiga. São quatro garfadas (`src/game/garfada.ts`); o buraco cresce no ninho e sobram molho borrado e uns fiozinhos. Prato errado: só uma provinha.
 - **Mexer** é um gesto só: o dedo passeia dentro da tigela até misturar, e o que já mexeu não se perde.
 - **Macarrões** só depois dos primeiros pedidos, e vêm sozinhos, sem acompanhamento. O primeiro é o de molho vermelho, o mais simples. Molho branco vai sempre em louça azul.
 - **Ovo:** sempre mostrar o ovo quebrando antes de fritar.
