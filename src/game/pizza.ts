@@ -27,11 +27,11 @@ export async function pizzaStage(tops: (ToppingId | FruitId | CandyId)[], sweet 
     stage = g; dough.obj.position.set(0, 0, PZ); dough.setOpen(0); pizza.obj.position.set(0, 0, PZ); pizza.obj.visible = false; halo.position.set(0, .02, PZ); halo.visible = false;
     pin.obj.position.set(0, .95, -1.5); sauce.position.set(BOWL[0], 0, BOWL[2]); ladle.position.set(...BOWL); g.add(dough.obj, pizza.obj, halo, pin.obj, sauce, ladle);
     const list: ('cheese' | ToppingId | FruitId | CandyId)[] = sweet ? tops : ['cheese', ...tops];
-    list.forEach((id, i) => {
-      const home = side3(3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1]][list.length - 1])[i]), o = new THREE.Group();
-      if (id === 'cheese') { const p = makePlate(.8); p.position.set(...home); CH[0] = home[0]; CH[2] = home[2]; cheese!.obj.position.set(...CH); g.add(p, cheese!.obj); return; }
+    const four = list.length > 3; list.forEach((id, i) => { // queijo e três recheios: louça um pouco menor, para caberem os quatro
+      const home = side3(3.35, 0, ([[.1], [-.95, 1.15], [-1.7, .2, 2.1], [-1.95, -.62, .71, 2.04]][list.length - 1])[i]), o = new THREE.Group();
+      if (id === 'cheese') { const p = makePlate(four ? .66 : .8); p.position.set(...home); CH[0] = home[0]; CH[2] = home[2]; cheese!.obj.position.set(...CH); g.add(p, cheese!.obj); return; }
       const pile = id === 'candy' ? makeCandyPile() : isSliced(id) ? makePile(id, topCount(tops, id)) : undefined, full = pile?.obj ?? served(id).obj; if (pile) pile.show(pile.n); /* as rodelas que saíram do fatiador, ou os confeitos */ else { full.position.y = .16; full.scale.setScalar(.8); } o.add(makeBowl(.74, .4, colors[tops.indexOf(id)] ?? '#70a99d'), full);
-      o.position.set(...home); g.add(o); bowls.push({ id, o, home, full, on: false, pile });
+      o.position.set(...home); if (four) o.scale.setScalar(.86); g.add(o); bowls.push({ id, o, home, full, on: false, pile });
     });
   });
 
@@ -71,7 +71,7 @@ export async function pizzaStage(tops: (ToppingId | FruitId | CandyId)[], sweet 
   const pour = async (b: typeof bowls[number]) => {
     b.on = true; did('drop'); S.mode = 'busy'; S.hint = null; await fly(b.o, [1.15, 1.5, PZ - .2], undefined, .3, .3); sfx.grains(); let full = 1;
     await tween(.95, u => { b.o.rotation.z = 1.9 * Math.min(1, u * 2.4); const f = 1 - clamp(u * 2.2, 0, 1); if (b.pile) b.pile.show(Math.round(b.pile.n * (1 - clamp(u / .6, 0, 1)))); /* cada rodela que cai some da tigela */ else if (f !== full) { full = f; b.full.scale.setScalar(Math.max(.01, f * .8)); } pizza.setTopping(b.id, u); }, u => u);
-    sfx.plop(); await tween(.25, u => b.o.scale.setScalar(Math.max(.01, 1 - u))); b.o.visible = false;
+    sfx.plop(); const s0 = b.o.scale.x; await tween(.25, u => b.o.scale.setScalar(Math.max(.01, s0 * (1 - u)))); b.o.visible = false;
     if (--left) { S.mode = 'drop'; S.hint = hint; hintNow(); say('E agora o recheio!'); } else allIn();
   };
   S.handlers.drop = {
